@@ -112,6 +112,21 @@ try {
   await client.query("delete from ward_description_review where member_id in (${residents})");
   await client.query("delete from backing where member_id in (${residents})");
   await client.query("delete from comment where author_id in (${residents})");
+  await client.query(
+    "delete from search_document where submission_id in (select id from submission where author_id in (${residents}))",
+  );
+  await client.query(
+    "delete from legal_review where submission_id in (select id from submission where author_id in (${residents}))",
+  );
+  await client.query(
+    "delete from decision_draft where submission_id in (select id from submission where author_id in (${residents}))",
+  );
+  await client.query(
+    "delete from commitment where submission_id in (select id from submission where author_id in (${residents}))",
+  );
+  await client.query(
+    "delete from decision where submission_id in (select id from submission where author_id in (${residents}))",
+  );
   await client.query("delete from submission where author_id in (${residents})");
   await client.query(
     "delete from ward_description_review where description like 'zzodp%' or description like 'qzxv%'",

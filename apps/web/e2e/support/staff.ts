@@ -38,6 +38,12 @@ async function readEnrolmentSecret(page: Page): Promise<string> {
   return secret;
 }
 
+/** A staff sign-in the flow supplies itself, for an account the fixture created. */
+export interface StaffAccount {
+  readonly username: string;
+  readonly password: string;
+}
+
 /**
  * Sign a seeded staff member in and satisfy the second factor, ending on `/admin`.
  *
@@ -45,9 +51,25 @@ async function readEnrolmentSecret(page: Page): Promise<string> {
  * @param role - Which seeded account signs in.
  */
 export async function signInStaff(page: Page, role: StaffRole): Promise<void> {
+  await signInStaffAccount(page, {
+    username: USERNAMES[role],
+    password: STAFF_PASSWORDS[role],
+  });
+}
+
+/**
+ * Sign one staff account in and satisfy its first-time second factor (`C-092`).
+ *
+ * A flow that needs a staff session of its own creates a credential through the fixture and passes
+ * it here, so it never depends on the seeded account's one-time enrolment.
+ *
+ * @param page - The staff member's page.
+ * @param account - The sign-in name and its disposable password.
+ */
+export async function signInStaffAccount(page: Page, account: StaffAccount): Promise<void> {
   await page.goto('/staff/sign-in');
-  await page.getByLabel('Username', { exact: true }).fill(USERNAMES[role]);
-  await page.getByLabel('Password', { exact: true }).fill(STAFF_PASSWORDS[role]);
+  await page.getByLabel('Username', { exact: true }).fill(account.username);
+  await page.getByLabel('Password', { exact: true }).fill(account.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/staff\/2fa$/);
 
