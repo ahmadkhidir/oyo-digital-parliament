@@ -23,6 +23,9 @@ export {
 } from './gateway/contract.ts';
 export {
   createInferenceGateway,
+  type CapabilityRequest,
+  type CapabilityResult,
+  type CapabilityResultMap,
   type GatewayDependencies,
   type InferenceGateway,
 } from './gateway/invoke.ts';
@@ -34,6 +37,22 @@ export {
   type CapabilityFlagName,
   type CapabilityMetric,
 } from './capabilities/definition.ts';
+export {
+  MANIFESTO_PILLARS,
+  readSimilarSubmissionPayload,
+  readSimilarSubmissionResult,
+  similarSubmissionCapability,
+  SIMILAR_CANDIDATE_LIMIT_MAX,
+  SIMILAR_DRAFT_BODY_MAX_LENGTH,
+  SIMILAR_SUBMISSION_INSTRUCTION,
+  SIMILAR_SUBMISSION_INSTRUCTION_VERSION,
+  SUBMISSION_TYPES,
+  type ManifestoPillar,
+  type SimilarSubmissionCandidate,
+  type SimilarSubmissionPayload,
+  type SimilarSubmissionResult,
+  type SubmissionType,
+} from './capabilities/similar_submission/index.ts';
 export {
   readWardCandidatePayload,
   readWardCandidateResult,

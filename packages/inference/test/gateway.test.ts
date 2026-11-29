@@ -10,10 +10,11 @@ import {
   createInferenceGateway,
   defineInferenceConfig,
   type CapabilityName,
+  type CapabilityRequest,
+  type CapabilityResult,
   type InferenceConfigInput,
   type InvokeRequest,
   type InvokeResult,
-  type WardCandidateResult,
 } from '../src/index.ts';
 import {
   forbiddenFetch,
@@ -42,7 +43,9 @@ function wardRequest(
 }
 
 interface GatewayHarness {
-  invoke(request: InvokeRequest): Promise<InvokeResult<WardCandidateResult>>;
+  invoke(
+    request: CapabilityRequest<CapabilityName>,
+  ): Promise<InvokeResult<CapabilityResult<CapabilityName>>>;
   readonly requests: ReturnType<typeof recordingTelemetry>['requests'];
   readonly fallbacks: ReturnType<typeof recordingTelemetry>['fallbacks'];
   readonly auditEvents: ReturnType<typeof recordingAudit>['events'];
