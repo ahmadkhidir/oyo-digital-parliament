@@ -2,16 +2,17 @@
  * The cache pre-warm: contract, request validation and registration (`C-086`; `NFR-001`, `NFR-002`,
  * `NFR-003`, `NFR-010`, `architecture.md` Reporting Service).
  *
- * The job keeps the pages a resident is most likely to open warm, so a read does not wait on a cold
- * render and the record keeps serving while a dependency is degraded. It **renders nothing itself**:
- * `C-086`'s authority is "re-renders what the reporting boundary already produces", so each target is
- * handed to the renderer port, which owns the page and the cache entry it writes.
+ * The job verifies that the public record pages a resident is most likely to open still render, so a
+ * broken read path surfaces before a resident meets it. It **renders nothing itself**: `C-086`'s
+ * authority is "re-renders what the reporting boundary already produces", so each target is handed to
+ * the renderer port, which owns the page. The read path owns the read cache and its invalidation, so a
+ * pass writes no cache entry and reports no stored size.
  *
  * Two rules the contract states outright are enforced here:
  *
  * - **A suppressed figure is never published unsuppressed.** A target that would render one is
- *   skipped and the run answers `POLICY_VIOLATION` naming it, rather than caching a page that leaks a
- *   small count (`FEAT-009`).
+ *   skipped and the run answers `POLICY_VIOLATION` naming it, rather than rendering a page that leaks
+ *   a small count (`FEAT-009`).
  * - **An unknown target is refused at the door.** A target names one of the five public surfaces the
  *   contract prints; a name outside that set is `VALIDATION_FAILED`, not a silent no-op that leaves a
  *   page cold while the run reports success.
@@ -74,7 +75,6 @@ export interface CachePrewarmResponse {
   readonly pagesRendered: number;
   readonly pagesFailed: number;
   readonly oldestRenderedAt: string;
-  readonly bytesWritten: number;
 }
 
 /** The field reasons this job's request validation uses, from the frozen `C-001` set. */

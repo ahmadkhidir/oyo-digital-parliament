@@ -73,8 +73,8 @@ const SCHEDULER_AUTHORISATION: WorkerAuthorisation = { kind: 'worker-secret' };
 /**
  * The targets one cache pre-warm pass renders, from `C-086`'s own request example.
  *
- * The ledger target names the run's Lagos month; a pass that runs on the first minute of a month warms
- * the new month, which is exactly the page a reader asks for next.
+ * The ledger target names the run's Lagos month; a pass that runs on the first minute of a month
+ * renders the new month, which is exactly the page a reader asks for next.
  *
  * @param at - The run instant, as `C-001` formats it.
  */
@@ -129,7 +129,6 @@ function prewarmOutcome(result: CachePrewarmRunResult): ScheduledOutcome {
       counts: {
         pagesRendered: result.response.pagesRendered,
         pagesFailed: result.response.pagesFailed,
-        bytesWritten: result.response.bytesWritten,
       },
     };
   }

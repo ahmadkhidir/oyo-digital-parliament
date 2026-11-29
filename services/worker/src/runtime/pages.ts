@@ -8,13 +8,12 @@
  * the Record Home's two first pages — with the same use cases and the same suppression rule the public
  * route uses. It composes no figure, applies no filter of its own and publishes nothing.
  *
- * **The cache entry belongs to the reporting boundary, not here.** The read cache's key scheme and
+ * **The cache entry belongs to the read path, not here.** The read cache's key scheme and
  * generations live in `packages/platform` (`keys.ts`), and the area manual is explicit that a key
- * builder in a caller is a defect. So the renderer does not compose a key: it asks the reporting
- * boundary to re-produce the page and reports the bytes that read produced, which is what the
- * contract's `bytesWritten` counts for a pass. Writing the entry to Redis is the reporting boundary's
- * own step, and wiring that producer remains a coordination item rather than something this adapter
- * may invent by duplicating the key scheme.
+ * builder in a caller is a defect. So the renderer does not compose a key and writes no cache entry:
+ * it asks the reporting boundary to re-produce the page and reports that the read succeeded, which is
+ * what the contract's `pagesRendered` counts for a pass. Caching and invalidation stay with the read
+ * path rather than something this adapter may invent by duplicating the key scheme.
  *
  * `ward-report` and `report-card` are named by the contract's target vocabulary but are not produced by
  * the reporting boundary in this phase (no ward report or report card read exists yet). A pass that
@@ -23,8 +22,6 @@
  *
  * @module runtime/pages
  */
-import { Buffer } from 'node:buffer';
-
 import type { ClockPort, ReadCommitmentRegisterResult, ReportingPorts } from '@odp/domain';
 import { readCommitmentRegister, readPublicLedger } from '@odp/domain';
 
@@ -49,11 +46,6 @@ export interface ReportingPageRendererOptions {
 /** The `C-001` instant, seconds resolution, as every exchanged instant is formatted. */
 function isoSeconds(instant: Date): string {
   return instant.toISOString().replace(/\.\d{3}Z$/, 'Z');
-}
-
-/** The bytes a rendered payload holds, which is what one pass reports as written. */
-function sizeOf(payload: unknown): number {
-  return Buffer.byteLength(JSON.stringify(payload), 'utf8');
 }
 
 /** The qualifiers of a target after its family, in the order the target printed them. */
@@ -117,11 +109,7 @@ export function createReportingPageRenderer(
   const renderRegister = async (target: string): Promise<PageRenderOutcome> => {
     const result = await registerPage(registerPageOf(target));
     if (!result.ok) return { ok: false, reason: 'STORE_UNAVAILABLE' };
-    return {
-      ok: true,
-      renderedAt: isoSeconds(options.clock.now()),
-      bytes: sizeOf(result),
-    };
+    return { ok: true, renderedAt: isoSeconds(options.clock.now()) };
   };
 
   const renderLedger = async (target: string): Promise<PageRenderOutcome> => {
@@ -132,11 +120,7 @@ export function createReportingPageRenderer(
       month === null ? { limit: PAGE_LIMIT } : { limit: PAGE_LIMIT, month },
     );
     if (!result.ok) return { ok: false, reason: 'STORE_UNAVAILABLE' };
-    return {
-      ok: true,
-      renderedAt: isoSeconds(options.clock.now()),
-      bytes: sizeOf(result),
-    };
+    return { ok: true, renderedAt: isoSeconds(options.clock.now()) };
   };
 
   const renderRecordHome = async (): Promise<PageRenderOutcome> => {
@@ -147,11 +131,7 @@ export function createReportingPageRenderer(
       readCommitmentRegister(caller, options.reporting, { limit: PAGE_LIMIT }),
     ]);
     if (!ledger.ok || !register.ok) return { ok: false, reason: 'STORE_UNAVAILABLE' };
-    return {
-      ok: true,
-      renderedAt: isoSeconds(options.clock.now()),
-      bytes: sizeOf({ ledger, register }),
-    };
+    return { ok: true, renderedAt: isoSeconds(options.clock.now()) };
   };
 
   return {
