@@ -32,10 +32,11 @@ export type DirectIdentifierField = (typeof DIRECT_IDENTIFIER_FIELDS)[number];
 /**
  * The fields each capability may send to a provider (`C-079` to `C-082`).
  *
- * Only `ward_candidate` is registered in this release, but the table stays keyed by the contract's
- * capability names so the next capability adds a row rather than a second boundary.
+ * Keyed by the contract's capability names so each capability adds a row rather than a second
+ * boundary; a capability with no row sends nothing.
  */
 export const CAPABILITY_ALLOW_LIST: Readonly<Partial<Record<CapabilityName, readonly string[]>>> = {
+  similar_submission: ['draftBody', 'wardId', 'type', 'pillar', 'candidateLimit'],
   ward_candidate: ['description', 'localGovernmentArea', 'candidateLimit'],
 };
 
@@ -43,11 +44,12 @@ export const CAPABILITY_ALLOW_LIST: Readonly<Partial<Record<CapabilityName, read
  * Values a capability needs structurally but must not receive from the caller.
  *
  * Omission is preferred; a constant is the fallback for a field whose absence would break the
- * provider's request shape. `ward_candidate` needs no substitute, so its entry is empty — and the
- * mechanism exists for the capability that does.
+ * provider's request shape. Neither registered capability needs a substitute, so both entries are
+ * empty — and the mechanism exists for the capability that does.
  */
 export const CAPABILITY_SUBSTITUTIONS: Readonly<
   Partial<Record<CapabilityName, Readonly<Record<string, string>>>>
 > = {
+  similar_submission: {},
   ward_candidate: {},
 };

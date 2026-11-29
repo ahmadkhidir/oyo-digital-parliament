@@ -22,6 +22,7 @@
 import { createHttpModelAdapter } from '../adapters/http/adapter.ts';
 import { noneModelAdapter } from '../adapters/none/adapter.ts';
 import type { ModelAdapter, ModelAdapterResult, ModelUsage } from '../adapters/types.ts';
+import type { SimilarSubmissionResult } from '../capabilities/similar_submission/index.ts';
 import type { WardCandidateResult } from '../capabilities/ward_candidate/index.ts';
 import type { InferenceConfig } from '../config/index.ts';
 import { callCostMicros } from '../cost/cost.ts';
@@ -57,12 +58,35 @@ export interface InferenceGateway {
   /**
    * Runs one capability call.
    *
-   * `ward_candidate` is the only capability this release registers, so its result is the only one
-   * an `ok` answer can carry. The other three answer `CAPABILITY_UNAVAILABLE` until their own
-   * release registers them.
+   * The answer is typed by the capability named in the request, so a caller reading a result reads
+   * the shape that capability's contract declares. An unbuilt capability is declared `never`: it
+   * answers `CAPABILITY_UNAVAILABLE` and never carries a result.
    */
-  invoke(request: InvokeRequest): Promise<InvokeResult<WardCandidateResult>>;
+  invoke<Name extends CapabilityName>(
+    request: CapabilityRequest<Name>,
+  ): Promise<InvokeResult<CapabilityResult<Name>>>;
 }
+
+/**
+ * The result each capability's `ok` answer carries (`C-079` to `C-082`).
+ *
+ * A capability this build does not register is `never`, because no answer can reach a caller with a
+ * result attached. Registering one adds its declared result type here at the same time.
+ */
+export interface CapabilityResultMap {
+  readonly similar_submission: SimilarSubmissionResult;
+  readonly ward_candidate: WardCandidateResult;
+  readonly moderation_routing: never;
+  readonly budget_line_extraction: never;
+}
+
+/** The result type of one capability. */
+export type CapabilityResult<Name extends CapabilityName> = CapabilityResultMap[Name];
+
+/** A `C-078` request whose capability names the result the answer will carry. */
+export type CapabilityRequest<Name extends CapabilityName> = Omit<InvokeRequest, 'capability'> & {
+  readonly capability: Name;
+};
 
 const CORRELATION_ID_PATTERN = /^req_[0-9A-Z]{4,32}$/;
 const COMPONENT_PATTERN = /^[a-z][a-z0-9_]{1,59}$/;
@@ -239,7 +263,7 @@ async function runInvoke(
   adapter: ModelAdapter,
   ledger: CostLedger,
   request: InvokeRequest,
-): Promise<InvokeResult<WardCandidateResult>> {
+): Promise<InvokeResult<CapabilityResult<CapabilityName>>> {
   const now = deps.now ?? Date.now;
   const startedAt = now();
 
@@ -403,7 +427,7 @@ async function runInvoke(
     removedFields: identified.removedFields,
   };
 
-  let result: InvokeResult<WardCandidateResult>;
+  let result: InvokeResult<CapabilityResult<CapabilityName>>;
   if (answer.outcome === 'ok' && !timedOut) {
     const read = capability.readResult(answer.raw, payload.value);
     result =
@@ -414,7 +438,7 @@ async function runInvoke(
             'MALFORMED_OUTPUT',
             `${capability.name} returned an answer that does not meet its result contract; nothing is used.`,
           )
-        : okOutcome(facts, read as WardCandidateResult);
+        : okOutcome(facts, read as CapabilityResult<CapabilityName>);
   } else {
     const failure = adapterFailure(
       capability,
@@ -466,6 +490,11 @@ export function createInferenceGateway(deps: GatewayDependencies): InferenceGate
   });
 
   return {
-    invoke: (request: InvokeRequest) => runInvoke(deps, adapter, ledger, request),
+    /**
+     * The result is read by the capability whose payload reader produced it, so the erased answer
+     * is the one the request names; a call carries exactly one capability.
+     */
+    invoke: <Name extends CapabilityName>(request: CapabilityRequest<Name>) =>
+      runInvoke(deps, adapter, ledger, request) as Promise<InvokeResult<CapabilityResult<Name>>>,
   };
 }
