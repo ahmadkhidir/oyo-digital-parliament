@@ -1474,6 +1474,7 @@ export const enNG = {
     offline: 'You are offline. What is on this page is the last thing the record sent.',
     search: {
       label: 'Search the record',
+      headingShort: 'Find a submission',
       hint: 'Words from a submission. It searches what has been published, never a draft.',
       submit: 'Search',
       heading: 'Results for “{query}”',

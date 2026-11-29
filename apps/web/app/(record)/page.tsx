@@ -268,7 +268,7 @@ export default async function RecordHomePage({
           {/* The record's one search (`C-038`, `NFR-009`): a plain GET form, so it works without scripting. */}
           <section aria-labelledby="record-search-heading" className="flex flex-col gap-sm">
             <h2 id="record-search-heading" className="font-display text-h2 text-text-primary">
-              {copy.search.label}
+              {copy.search.headingShort}
             </h2>
             <form method="get" action="/" className="flex flex-wrap items-end gap-md">
               <div className="flex flex-col gap-xs">

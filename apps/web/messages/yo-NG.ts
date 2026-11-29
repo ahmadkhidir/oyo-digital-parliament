@@ -1461,6 +1461,7 @@ export const yoNG: Messages = {
     offline: 'O kò sí lórí íńtánẹ́ẹ̀tì. Ohun tó wà lórí ojú yìí ni ohun tí ìwé ìṣirò ránṣẹ́ kẹ́yìn.',
     search: {
       label: 'Ṣe àwárí nínú ìwé ìṣirò',
+      headingShort: 'Wá ìfilọ́lẹ̀ kan',
       hint: 'Àwọn ọ̀rọ̀ láti inú ìfilọ́lẹ̀ kan. Ó ń wo ohun tí a tẹ̀ jáde, kì í wo àkọsílẹ̀ tí a kò tíì tẹ̀.',
       submit: 'Wá',
       heading: 'Àwọn èsì fún “{query}”',
