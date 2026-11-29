@@ -116,8 +116,8 @@ function harness(
 } {
   const renderer = scriptedRenderer(
     options.outcomes ?? {
-      'record-home': { ok: true, renderedAt: '2026-11-19T10:10:04Z', bytes: 10 },
-      'commitment-register:page:1': { ok: true, renderedAt: '2026-11-19T10:10:05Z', bytes: 20 },
+      'record-home': { ok: true, renderedAt: '2026-11-19T10:10:04Z' },
+      'commitment-register:page:1': { ok: true, renderedAt: '2026-11-19T10:10:05Z' },
     },
   );
   const audit = recordingAudit(options.auditFails === true ? { fail: true } : {});
@@ -228,11 +228,9 @@ describe('a completed pass (C-086)', () => {
       pagesRendered: 2,
       pagesFailed: 0,
       oldestRenderedAt: '2026-11-19T10:10:04Z',
-      bytesWritten: 30,
     });
     expect(Object.keys(result.response).sort()).toEqual(
       [
-        'bytesWritten',
         'job',
         'oldestRenderedAt',
         'outcome',
@@ -272,7 +270,7 @@ describe('a completed pass (C-086)', () => {
   it('answers 200 with pagesFailed when some pages were left cold', async () => {
     const h = harness({
       outcomes: {
-        'record-home': { ok: true, renderedAt: '2026-11-19T10:10:04Z', bytes: 10 },
+        'record-home': { ok: true, renderedAt: '2026-11-19T10:10:04Z' },
         'commitment-register:page:1': { ok: false, reason: 'STORE_UNAVAILABLE' },
       },
     });
@@ -307,7 +305,7 @@ describe('a refused pass (C-086)', () => {
   it('refuses POLICY_VIOLATION and names the target that would expose a suppressed figure', async () => {
     const h = harness({
       outcomes: {
-        'record-home': { ok: true, renderedAt: '2026-11-19T10:10:04Z', bytes: 10 },
+        'record-home': { ok: true, renderedAt: '2026-11-19T10:10:04Z' },
         'commitment-register:page:1': { ok: false, reason: 'SUPPRESSED_FIGURE' },
       },
     });

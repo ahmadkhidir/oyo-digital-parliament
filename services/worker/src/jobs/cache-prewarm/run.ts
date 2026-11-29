@@ -5,14 +5,15 @@
  *
  * 1. **Validate** the request; a malformed or unknown target is `VALIDATION_FAILED` and nothing is
  *    rendered.
- * 2. **Take the scope lock.** Another instance warming the same pages means this one skips cleanly.
+ * 2. **Take the scope lock.** Another instance rendering the same pages means this one skips cleanly.
  * 3. **Replay a completed run key** unchanged, as `CONFLICT_ALREADY_DECIDED` with the prior result.
- * 4. **Render each target** through the renderer port, counting what was written and what was left
+ * 4. **Render each target** through the renderer port, counting what rendered and what was left
  *    cold. The job composes no page and writes no cache entry: `C-086` gives it "re-render what the
- *    reporting boundary already produces" and nothing more.
+ *    reporting boundary already produces" and nothing more; the read path owns caching and
+ *    invalidation.
  * 5. **Refuse a suppression leak.** A target that reports it would render a suppressed figure
  *    unsuppressed is skipped, and the run answers `POLICY_VIOLATION` naming it, so a figure that
- *    could identify an author is never cached.
+ *    could identify an author is never rendered by a pass.
  * 6. **Leave the last good pages serving** when the store refuses: if nothing rendered and at least
  *    one target was skipped for an unreachable store, the run answers `SERVICE_DEGRADED` with
  *    `pagesSkipped` rather than a hollow success.
@@ -43,8 +44,6 @@ export type PageRenderOutcome =
       readonly ok: true;
       /** When the page was rendered, as `C-001` formats it. */
       readonly renderedAt: string;
-      /** The bytes the cache entry holds. */
-      readonly bytes: number;
     }
   | {
       readonly ok: false;
@@ -58,8 +57,8 @@ export type PageRenderOutcome =
 /**
  * The renderer the reporting boundary exposes for one public target.
  *
- * It owns the page, the cache key and the TTL (`packages/platform`'s `keys.ts`); the job only asks
- * for a target by name and counts what comes back.
+ * It owns the page and whatever the read path does with it; the job only asks for a target by name
+ * and counts what comes back. The read cache's key scheme and TTL stay with the read path.
  */
 export interface PublicPageRenderer {
   render(target: string): Promise<PageRenderOutcome>;
@@ -108,7 +107,6 @@ interface PassTally {
   readonly rendered: number;
   readonly failed: number;
   readonly skipped: number;
-  readonly bytes: number;
   readonly oldestRenderedAt: string | null;
   readonly suppressed: string[];
 }
@@ -121,7 +119,6 @@ async function renderTargets(
   let rendered = 0;
   let failed = 0;
   let skipped = 0;
-  let bytes = 0;
   let oldest: string | null = null;
   const suppressed: string[] = [];
 
@@ -136,7 +133,6 @@ async function renderTargets(
     }
     if (outcome.ok) {
       rendered += 1;
-      bytes += outcome.bytes;
       if (oldest === null || outcome.renderedAt < oldest) oldest = outcome.renderedAt;
       continue;
     }
@@ -144,7 +140,7 @@ async function renderTargets(
     else failed += 1;
   }
 
-  return { rendered, failed, skipped, bytes, oldestRenderedAt: oldest, suppressed };
+  return { rendered, failed, skipped, oldestRenderedAt: oldest, suppressed };
 }
 
 /**
@@ -194,7 +190,7 @@ export async function runCachePrewarm(
         failure: failure(
           'POLICY_VIOLATION',
           'SUPPRESSED_FIGURE_EXPOSED',
-          'A target would have cached a suppressed figure unsuppressed; it was skipped instead.',
+          'A target would have rendered a suppressed figure unsuppressed; it was skipped instead.',
           { skippedTargets: tally.suppressed },
         ),
       };
@@ -247,7 +243,6 @@ export async function runCachePrewarm(
       pagesFailed: tally.failed + tally.skipped,
       // The contract prints a rendered instant; a pass that reached here rendered at least one page.
       oldestRenderedAt: tally.oldestRenderedAt ?? at,
-      bytesWritten: tally.bytes,
     };
 
     try {
@@ -258,7 +253,7 @@ export async function runCachePrewarm(
         failure: failure(
           'SERVICE_DEGRADED',
           'RUN_LEDGER_UNAVAILABLE',
-          'The pages were warmed but the run could not be recorded, so it will run again on the next tick.',
+          'The pages rendered but the run could not be recorded, so it will run again on the next tick.',
         ),
       };
     }

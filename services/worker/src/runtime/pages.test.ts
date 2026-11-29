@@ -78,7 +78,6 @@ describe('the page renderer', () => {
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.renderedAt).toBe('2026-11-19T10:10:04Z');
-    expect(outcome.bytes).toBeGreaterThan(0);
     expect(reporting.ledgerQueries).toHaveLength(1);
     expect(reporting.registerQueries).toHaveLength(1);
     expect(reporting.ledgerQueries[0]?.limit).toBe(PAGE_LIMIT);
