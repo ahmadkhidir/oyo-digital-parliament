@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/audit-event.json",
+  "title": "AuditEvent",
+  "description": "One recorded state change, written append-only so the record can be defended after the fact.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the event."
+    },
+    "actorId": {
+      "type": "string",
+      "description": "References the Member or StaffUser who acted."
+    },
+    "actorRole": {
+      "type": "string",
+      "enum": [
+        "member",
+        "ward_organiser",
+        "response_staff",
+        "moderator",
+        "external_reviewer",
+        "legal_reviewer",
+        "operator",
+        "system"
+      ],
+      "description": "The role the actor held at the time."
+    },
+    "action": {
+      "type": "string",
+      "description": "What was done, as a stable verb such as decision.published or member_data.read.",
+      "maxLength": 80
+    },
+    "entityType": {
+      "type": "string",
+      "description": "The entity affected.",
+      "maxLength": 60
+    },
+    "entityId": {
+      "type": "string",
+      "description": "The identifier of the affected entity."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Why, where a reason is required.",
+      "maxLength": 1000
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it happened (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "actorId",
+    "actorRole",
+    "action",
+    "entityType",
+    "entityId",
+    "occurredAt"
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/ward-description-review.json",
+  "title": "WardDescriptionReview",
+  "description": "A resident's own description of their area, held for matching when no candidate ward resolved it.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the review item."
+    },
+    "memberId": {
+      "type": "string",
+      "description": "References the Member whose area this describes."
+    },
+    "submissionId": {
+      "type": "string",
+      "description": "References the Submission that also carries the description, when one exists."
+    },
+    "description": {
+      "type": "string",
+      "description": "The resident's description, in their own words.",
+      "maxLength": 500
+    },
+    "localGovernmentArea": {
+      "type": "string",
+      "description": "The area the resident selected, when they selected one.",
+      "maxLength": 120
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "queued",
+        "resolved",
+        "rejected"
+      ],
+      "description": "Review state."
+    },
+    "resolvedWardId": {
+      "type": "string",
+      "description": "References the Ward this description was matched to, once resolved."
+    },
+    "rejectionReason": {
+      "type": "string",
+      "description": "Why the description could not be matched, when it was rejected.",
+      "maxLength": 500
+    },
+    "reviewerId": {
+      "type": "string",
+      "description": "References the StaffUser who resolved it."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    },
+    "resolvedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Resolution time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "memberId",
+    "description",
+    "status",
+    "createdAt"
+  ]
+}

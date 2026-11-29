@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/submission.json",
+  "title": "Submission",
+  "description": "An issue or a proposal tabled by a resident against a ward.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the submission."
+    },
+    "reference": {
+      "type": "string",
+      "description": "The short public reference, quoted by the resident and printed on an intake slip.",
+      "pattern": "^ODP-[0-9]{6}$"
+    },
+    "authorId": {
+      "type": "string",
+      "description": "References the Member who authored it."
+    },
+    "recorderId": {
+      "type": "string",
+      "description": "References the StaffUser who recorded it on the author's behalf, when it came from assisted intake."
+    },
+    "wardId": {
+      "type": "string",
+      "description": "References the Ward it is recorded against. Absent while the area is unresolved."
+    },
+    "wardStatus": {
+      "type": "string",
+      "enum": [
+        "resolved",
+        "unresolved"
+      ],
+      "description": "Whether the submission has been placed in a recorded ward."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "issue",
+        "proposal"
+      ],
+      "description": "A problem, or a costed ask."
+    },
+    "body": {
+      "type": "string",
+      "description": "The submission in the author's own words.",
+      "minLength": 30,
+      "maxLength": 2000
+    },
+    "pillar": {
+      "type": "string",
+      "enum": [
+        "local_government_autonomy",
+        "infrastructure",
+        "health",
+        "education",
+        "economy_and_jobs",
+        "agriculture_and_minerals",
+        "security"
+      ],
+      "description": "The manifesto pillar, which is also the submission category."
+    },
+    "locationText": {
+      "type": "string",
+      "description": "Where it is, in words the resident would use.",
+      "maxLength": 300
+    },
+    "locationScope": {
+      "type": "string",
+      "enum": [
+        "in_state",
+        "out_of_state"
+      ],
+      "description": "Whether the location resolves inside Oyo State."
+    },
+    "costBand": {
+      "type": "string",
+      "enum": [
+        "under_5m",
+        "5m_to_20m",
+        "20m_to_100m",
+        "100m_to_500m",
+        "over_500m",
+        "unknown"
+      ],
+      "description": "Required for a proposal; a band, never a figure the resident must invent."
+    },
+    "responsibleAuthority": {
+      "type": "string",
+      "description": "Required for a proposal: the body that would have to act.",
+      "maxLength": 200
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "awaiting_decision",
+        "decided",
+        "withdrawn",
+        "withheld",
+        "out_of_area"
+      ],
+      "description": "Current state of the submission itself. Overdue is derived from submittedAt and this field, never stored."
+    },
+    "containsNamedEntity": {
+      "type": "boolean",
+      "description": "Whether the author declared that the submission names a person or company in an allegation, which holds it for legal review before publication."
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "web",
+        "assisted_intake"
+      ],
+      "description": "How the submission was recorded."
+    },
+    "submittedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Publication time (UTC), which starts the twenty-one-day clock."
+    },
+    "withdrawnAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the author withdrew it, if they did."
+    }
+  },
+  "required": [
+    "id",
+    "reference",
+    "authorId",
+    "wardStatus",
+    "type",
+    "body",
+    "pillar",
+    "locationText",
+    "locationScope",
+    "status",
+    "containsNamedEntity",
+    "source",
+    "submittedAt"
+  ]
+}

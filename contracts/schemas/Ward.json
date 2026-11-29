@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/ward.json",
+  "title": "Ward",
+  "description": "A ward of Oyo State, as the platform records it rather than as an external list defines it.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the ward."
+    },
+    "name": {
+      "type": "string",
+      "description": "The ward name as published by the platform.",
+      "maxLength": 120
+    },
+    "localGovernmentArea": {
+      "type": "string",
+      "description": "The local government area the ward sits in.",
+      "maxLength": 120
+    },
+    "aliases": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Other names residents have used for this ward, accumulated from confirmed descriptions."
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "seeded",
+        "confirmed",
+        "reviewed"
+      ],
+      "description": "How this ward record came to exist: seeded from published sources, created by a resident confirming a candidate, or settled after review."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "localGovernmentArea",
+    "source",
+    "createdAt"
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/appeal.json",
+  "title": "Appeal",
+  "description": "A member's challenge to a removal, decided by a reviewer outside the campaign.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the appeal."
+    },
+    "commentId": {
+      "type": "string",
+      "description": "References the Comment whose removal is disputed."
+    },
+    "memberId": {
+      "type": "string",
+      "description": "References the Member appealing."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Why the member says the removal was wrong.",
+      "maxLength": 1500
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "upheld",
+        "reversed",
+        "reassigned"
+      ],
+      "description": "Decision state."
+    },
+    "assignedReviewerId": {
+      "type": "string",
+      "description": "References the external reviewer currently assigned."
+    },
+    "reviewerId": {
+      "type": "string",
+      "description": "References the external reviewer who decided it."
+    },
+    "outcomeReason": {
+      "type": "string",
+      "description": "The reviewer's stated reason.",
+      "maxLength": 1000
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    },
+    "decidedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Decision time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "commentId",
+    "memberId",
+    "reason",
+    "status",
+    "createdAt"
+  ]
+}

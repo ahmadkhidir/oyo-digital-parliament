@@ -1,0 +1,88 @@
+---
+id: C-058
+status: frozen
+surface: server-action
+entities: [Submission, SubmissionDraft, Member, Consent, Ward]
+---
+
+# C-058: Assisted intake publication
+
+## Synopsis
+
+**Auth:** Staff session (ward_organiser)
+
+**Surface:** Server action `recordAssistedIntake` on `/admin/intake`
+
+**Spec anchors:** FEAT-004, FEAT-001, FEAT-003, EVT-018, EVT-019, `screens/14-assisted-intake.md`
+
+**Authority:** Records the resident's consent, creates an organiser-attested Member when no account exists or attaches to the one that does, and publishes the Submission with `recorderId` set. Beyond forty submissions for one ward in one day, the submission is held as a SubmissionDraft with `status:"held_for_review"` and no public reference is issued. Never creates a second account for a number that already belongs to one.
+
+## Request
+
+```json
+{
+  "clientRecordId": "intake-2026-11-19-0042",
+  "resident": {
+    "fullName": "Rukayat Bello",
+    "telephoneNumber": "+2348051234567",
+    "displayName": "Rukayat B.",
+    "locale": "yo-NG",
+    "memberId": null
+  },
+  "consent": { "purpose": "assisted_recording", "granted": true, "recordedAt": "2026-11-19T12:00:00Z" },
+  "submission": {
+    "type": "issue",
+    "body": "The drain behind the school floods every rainy season and the classrooms take water.",
+    "pillar": "infrastructure",
+    "locationText": "Behind Anglican Primary School, Agbowo",
+    "locationScope": "in_state",
+    "costBand": null,
+    "responsibleAuthority": null,
+    "containsNamedEntity": false,
+    "wardId": "wrd_01J9Z5A1B2C3D4E5F6G7H8J9KM",
+    "submittedAt": "2026-11-19T11:58:00Z"
+  }
+}
+```
+
+## Response 201
+
+```json
+{
+  "ok": true,
+  "data": {
+    "submission": {
+      "id": "sub_01J9ZJ2L4M6N8P1Q3R5S7T9UVW",
+      "reference": "ODP-004902",
+      "authorId": "mbr_01J9ZJ3M5N7P9Q1R3S5T7V9WXY",
+      "recorderId": "stf_01J9Z4F2G4H6J8K1L3M5N7P9QR",
+      "wardId": "wrd_01J9Z5A1B2C3D4E5F6G7H8J9KM",
+      "status": "awaiting_decision",
+      "source": "assisted_intake",
+      "submittedAt": "2026-11-19T11:58:00Z"
+    },
+    "account": { "created": true, "verificationMethod": "organiser_attestation" },
+    "consent": { "id": "cns_01J9ZJ4N6P8Q1R3S5T7V9WXY", "purpose": "assisted_recording", "granted": true },
+    "referenceSlip": { "reference": "ODP-004902", "wardName": "Ward IV, Agbowo", "recordedAt": "2026-11-19T12:00:00Z" }
+  },
+  "meta": { "correlationId": "req_01J9Z6M2V4", "asAt": "2026-11-19T12:00:00Z" }
+}
+```
+
+## Response 202 (allowance exceeded)
+
+```json
+{
+  "ok": true,
+  "data": {
+    "held": true,
+    "submissionDraft": { "id": "sdr_01J9ZJ5P7Q9R1S3T5V7W9XY", "status": "held_for_review", "heldReason": "Daily recording allowance of 40 submissions for this ward exceeded.", "expiresAt": "2026-12-19T12:00:00Z" },
+    "referenceIssued": false
+  },
+  "meta": { "correlationId": "req_01J9Z6M2V4", "asAt": "2026-11-19T12:00:00Z" }
+}
+```
+
+## Failure codes
+
+`POLICY_VIOLATION` with `cause:"CONSENT_NOT_RECORDED"`, `cause:"WARD_NOT_AUTHORISED"` (the correct organiser's ward is named in `meta.authorisedWardIds`), or `cause:"TELEPHONE_NUMBER_REQUIRED"` (the call keeps an unpublished draft instead). `VALIDATION_FAILED` with `fields` for every submission requirement as in `C-014`, plus `resident.fullName`, `resident.telephoneNumber`, `resident.displayName`. `NOT_FOUND` when `resident.memberId` does not exist. `WRITE_QUEUED` with the whole record queued durably.

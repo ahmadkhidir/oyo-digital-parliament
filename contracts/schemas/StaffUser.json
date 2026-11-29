@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/staff-user.json",
+  "title": "StaffUser",
+  "description": "A person working on the record: response staff, a moderator, an external reviewer, a legal reviewer, a ward organiser or the platform operator.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the staff user."
+    },
+    "fullName": {
+      "type": "string",
+      "description": "Personal data. The staff member's name, used as the published signatory on decisions.",
+      "maxLength": 160
+    },
+    "role": {
+      "type": "string",
+      "enum": [
+        "ward_organiser",
+        "response_staff",
+        "moderator",
+        "external_reviewer",
+        "legal_reviewer",
+        "operator"
+      ],
+      "description": "The single role this user holds."
+    },
+    "external": {
+      "type": "boolean",
+      "description": "Whether the user sits outside the campaign. Required true for an external reviewer."
+    },
+    "authorisedWardIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "For a ward organiser, the wards they may record in."
+    },
+    "secondFactorEnrolled": {
+      "type": "boolean",
+      "description": "Whether a second factor is enrolled. Required for every staff role; the credential records when enrolment was completed."
+    },
+    "active": {
+      "type": "boolean",
+      "description": "Whether the account may currently sign in."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "fullName",
+    "role",
+    "external",
+    "secondFactorEnrolled",
+    "active",
+    "createdAt"
+  ]
+}

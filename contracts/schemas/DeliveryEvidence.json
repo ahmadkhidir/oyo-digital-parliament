@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/delivery-evidence.json",
+  "title": "DeliveryEvidence",
+  "description": "Evidence that a commitment was delivered, recorded against it and published when it is safe to publish.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the evidence."
+    },
+    "commitmentId": {
+      "type": "string",
+      "description": "References the Commitment it evidences."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "budget_line",
+        "site_visit",
+        "document"
+      ],
+      "description": "The kind of evidence."
+    },
+    "reference": {
+      "type": "string",
+      "description": "The line reference, visit date or document identifier.",
+      "maxLength": 200
+    },
+    "description": {
+      "type": "string",
+      "description": "What the evidence shows.",
+      "maxLength": 1000
+    },
+    "recordedById": {
+      "type": "string",
+      "description": "References the StaffUser who recorded it."
+    },
+    "recordedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was recorded (UTC)."
+    },
+    "public": {
+      "type": "boolean",
+      "description": "Whether the evidence may be shown on the public record."
+    }
+  },
+  "required": [
+    "id",
+    "commitmentId",
+    "type",
+    "reference",
+    "description",
+    "recordedById",
+    "recordedAt",
+    "public"
+  ]
+}

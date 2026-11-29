@@ -1,0 +1,47 @@
+---
+id: C-069
+status: frozen
+surface: server-action
+entities: []
+---
+
+# C-069: Feature flag administration
+
+## Synopsis
+
+**Auth:** Staff session (operator)
+
+**Surface:** Server action `setFeatureFlag` on `/admin`
+
+**Spec anchors:** FEAT-002, FEAT-003, FEAT-009, FEAT-011, `release.md` Rollout Phases & Feature Flags, `operations.md` Model quality incidents
+
+**Authority:** Enables or disables one named flag. A model flag may be enabled only when a passing ModelEvaluation exists for the pinned version against the threshold for that capability. Disabling is always permitted and is the first response to a quality regression. Every change is audited.
+
+## Request
+
+```json
+{ "flag": "similar_submission_suggestions", "enabled": true, "modelEvaluationId": "mev_01J9ZM1N3P5Q7R9S1T3V5W7XYZ" }
+```
+
+## Response 200
+
+```json
+{
+  "ok": true,
+  "data": {
+    "flag": "similar_submission_suggestions",
+    "enabled": true,
+    "capability": "similar_submission",
+    "modelVersion": "odp-sim-2026-08-1",
+    "fallback": "exact string matching; submissions publish with no suggestion",
+    "modelEvaluation": { "id": "mev_01J9ZM1N3P5Q7R9S1T3V5W7XYZ", "metric": "precision_at_1", "threshold": 0.85, "result": 0.88, "passed": true, "runAt": "2026-06-30T09:00:00Z" }
+  },
+  "meta": { "correlationId": "req_01J9Z6M2V4", "asAt": "2026-11-22T12:00:00Z" }
+}
+```
+
+The seven flags are `ward_candidate_suggestions`, `similar_submission_suggestions`, `moderation_routing`, `assisted_intake`, `budget_line_extraction`, `report_card_workbench` and `session_reservations`.
+
+## Failure codes
+
+`VALIDATION_FAILED` with `fields` for `flag` (`REQUIRED`, `ENUM_MISMATCH`) and `enabled` (`REQUIRED`). `POLICY_VIOLATION` with `cause:"MODEL_EVALUATION_MISSING_OR_FAILED"` and `meta.requiredThreshold` and `meta.capability` when a model flag is enabled without a passing evaluation. `NOT_FOUND`. `FORBIDDEN_ROLE`.

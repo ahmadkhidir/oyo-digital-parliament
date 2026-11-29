@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/decision.json",
+  "title": "Decision",
+  "description": "The campaign's published answer to a submission: commit, decline or refer.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the decision."
+    },
+    "submissionId": {
+      "type": "string",
+      "description": "References the Submission answered."
+    },
+    "version": {
+      "type": "integer",
+      "description": "Version number, incrementing as decisions are revised.",
+      "minimum": 1
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "commit",
+        "decline",
+        "refer"
+      ],
+      "description": "Accept, refuse, or name the body that holds the power."
+    },
+    "reason": {
+      "type": "string",
+      "description": "The reason in full. Required for a decline and never truncated in publication.",
+      "maxLength": 2000
+    },
+    "authority": {
+      "type": "string",
+      "description": "The body that holds the power. Required for a refer decision.",
+      "maxLength": 200
+    },
+    "signatoryId": {
+      "type": "string",
+      "description": "References the StaffUser who signed it."
+    },
+    "supersedesDecisionId": {
+      "type": "string",
+      "description": "References the earlier Decision this one replaces, which remains readable."
+    },
+    "publishedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Publication time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "submissionId",
+    "version",
+    "type",
+    "reason",
+    "signatoryId",
+    "publishedAt"
+  ]
+}

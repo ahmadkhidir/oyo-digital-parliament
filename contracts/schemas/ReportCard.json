@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/report-card.json",
+  "title": "ReportCard",
+  "description": "One quarterly report card at state level, fixed at publication and corrected only by publishing a new version.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the report card."
+    },
+    "quarter": {
+      "type": "string",
+      "description": "The quarter covered, in YYYY-QN form.",
+      "pattern": "^[0-9]{4}-Q[1-4]$"
+    },
+    "cutOffAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "The date after which no figure was counted."
+    },
+    "publishedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Publication time (UTC)."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "published",
+        "superseded",
+        "corrected"
+      ],
+      "description": "Publication state."
+    },
+    "correctionOfId": {
+      "type": "string",
+      "description": "References the ReportCard this one corrects."
+    },
+    "answerRate": {
+      "type": "number",
+      "description": "The share of eligible submissions answered within twenty-one days.",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "deliveryRate": {
+      "type": "number",
+      "description": "The share of commitments due that were delivered.",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "committedCount": {
+      "type": "integer",
+      "description": "Commitments in force at the cut-off.",
+      "minimum": 0
+    },
+    "deliveredCount": {
+      "type": "integer",
+      "description": "Commitments delivered at the cut-off.",
+      "minimum": 0
+    },
+    "slippedCount": {
+      "type": "integer",
+      "description": "Commitments slipped at the cut-off.",
+      "minimum": 0
+    },
+    "droppedCount": {
+      "type": "integer",
+      "description": "Commitments dropped at the cut-off.",
+      "minimum": 0
+    },
+    "summaryNote": {
+      "type": "string",
+      "description": "The campaign's note on the quarter.",
+      "maxLength": 2000
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Generation time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "quarter",
+    "cutOffAt",
+    "status",
+    "answerRate",
+    "deliveryRate",
+    "committedCount",
+    "deliveredCount",
+    "slippedCount",
+    "droppedCount",
+    "generatedAt"
+  ]
+}

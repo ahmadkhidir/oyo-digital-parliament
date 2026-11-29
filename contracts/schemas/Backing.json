@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/backing.json",
+  "title": "Backing",
+  "description": "One member's support for one submission, recorded instead of a duplicate submission.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the backing."
+    },
+    "submissionId": {
+      "type": "string",
+      "description": "References the Submission being backed."
+    },
+    "memberId": {
+      "type": "string",
+      "description": "References the Member backing it."
+    },
+    "identityStateAtBacking": {
+      "type": "string",
+      "enum": [
+        "registered",
+        "checked"
+      ],
+      "description": "The member's identity state when the backing was given, so a count can be split later without re-deriving history."
+    },
+    "wardIdAtBacking": {
+      "type": "string",
+      "description": "References the Ward the member belonged to when the backing was given, so the ward spread does not change when a member moves."
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "active",
+        "withdrawn",
+        "voided"
+      ],
+      "description": "Active, withdrawn by the member, or voided after anomaly review."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "submissionId",
+    "memberId",
+    "identityStateAtBacking",
+    "wardIdAtBacking",
+    "state",
+    "createdAt"
+  ]
+}

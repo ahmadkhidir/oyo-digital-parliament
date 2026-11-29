@@ -1,0 +1,94 @@
+# Oyo Digital Parliament — HTTP/JSON contracts
+# The paths map references one file per interface under paths/. See ../AGENTS.md.
+
+openapi: "3.1.0"
+info:
+  title: "Oyo Digital Parliament HTTP API"
+  version: "2.0.0"
+  summary: "The public record, the member surfaces and the staff console over HTTP/JSON."
+  description: |-
+      The HTTP/JSON profile of the frozen contract set. One interface, one file under `paths/`; every
+      entity property is referenced from `../schemas/<Entity>.json`, which is emitted from
+      `docs/OyoDigitalParliament/schema.md` and never hand-edited. The shared request, response and failure
+      conventions are `C-001`, carried as structured markdown at
+      `../lib/C-001-shared-request-response-and-failure-conventions.md`. Server actions, internal RPC and
+      scheduled jobs carry no OpenAPI surface and live under `../lib/` and `../cli/`.
+
+      Structure version 2.0.0. The wire shapes are unchanged from the frozen single-file set, 1.6.5;
+      this document only moves each interface into its own file.
+servers:
+  - url: "https://oyodigitalparliament.ng"
+    description: "Production"
+components:
+  securitySchemes:
+    memberSession:
+      type: "apiKey"
+      in: "cookie"
+      name: "odp_session"
+      description: "Member session cookie; HttpOnly, SameSite=Lax, Secure."
+    staffSession:
+      type: "apiKey"
+      in: "cookie"
+      name: "odp_staff_session"
+      description: "Staff session cookie, separate from the member cookie; HttpOnly, SameSite=Lax, Secure."
+paths:
+  "/api/session":
+    $ref: "./paths/C-007-session-read.yaml"
+  "/api/wards":
+    $ref: "./paths/C-009-ward-list-read.yaml"
+  "/api/wards/candidates":
+    $ref: "./paths/C-010-ward-candidate-suggestion.yaml"
+  "/api/submission-drafts/{draftId}":
+    $ref: "./paths/C-013-submission-draft-discard.yaml"
+  "/api/submissions/similar":
+    $ref: "./paths/C-016-similar-submission-suggestion.yaml"
+  "/api/submissions/{reference}/backing":
+    $ref: "./paths/C-018-backing-withdrawal.yaml"
+  "/api/comments/{commentId}":
+    $ref: "./paths/C-020-comment-withdrawal-by-author.yaml"
+  "/api/submissions/{reference}":
+    $ref: "./paths/C-023-submission-record-read.yaml"
+  "/api/commitments":
+    $ref: "./paths/C-024-commitment-register-read.yaml"
+  "/api/ledger":
+    $ref: "./paths/C-025-public-ledger-read.yaml"
+  "/api/wards/{wardId}/report":
+    $ref: "./paths/C-026-ward-report-read.yaml"
+  "/api/report-cards":
+    $ref: "./paths/C-027-quarterly-report-card-read.yaml"
+  "/api/sessions/{sessionId}":
+    $ref: "./paths/C-028-session-detail-and-record-read.yaml"
+  "/api/sessions/{sessionId}/reservations/mine":
+    $ref: "./paths/C-030-session-reservation-cancellation.yaml"
+  "/api/me":
+    $ref: "./paths/C-032-my-record-read.yaml"
+  "/api/me/data-requests/{requestId}/file":
+    $ref: "./paths/C-036-export-file-download.yaml"
+  "/api/privacy-notice":
+    $ref: "./paths/C-037-privacy-notice-read.yaml"
+  "/api/search":
+    $ref: "./paths/C-038-in-product-search.yaml"
+  "/api/admin/decision-queue":
+    $ref: "./paths/C-040-decision-queue-read.yaml"
+  "/api/admin/decision-drafts/{decisionDraftId}":
+    $ref: "./paths/C-042-decision-reservation-release.yaml"
+  "/api/admin/report-cards/{quarter}/budget-lines":
+    $ref: "./paths/C-047-budget-line-candidate-read.yaml"
+  "/api/admin/moderation/cases":
+    $ref: "./paths/C-049-moderation-queue-read.yaml"
+  "/api/admin/moderation/appeals":
+    $ref: "./paths/C-051-appeal-queue-read.yaml"
+  "/api/admin/legal/cases":
+    $ref: "./paths/C-053-legal-review-queue-read.yaml"
+  "/api/admin/ward-reviews":
+    $ref: "./paths/C-055-ward-description-review-queue-read.yaml"
+  "/api/admin/intake/replay":
+    $ref: "./paths/C-059-assisted-intake-offline-replay.yaml"
+  "/api/admin/report-cards/{quarter}":
+    $ref: "./paths/C-060-report-card-preparation-read.yaml"
+  "/api/admin/data-requests":
+    $ref: "./paths/C-066-data-request-queue-read.yaml"
+  "/healthz":
+    $ref: "./paths/C-091-operational-health-probes.yaml#/paths/~1healthz"
+  "/readyz":
+    $ref: "./paths/C-091-operational-health-probes.yaml#/paths/~1readyz"

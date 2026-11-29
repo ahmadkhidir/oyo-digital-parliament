@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/member.json",
+  "title": "Member",
+  "description": "A resident of Oyo State aged 18 to 35 who holds an account. A completed deletion request anonymises the account: the row and its identifier stay, so the public record keeps a non-identifying author reference, while the telephone number, the real name and the declared age are each set to null, with `deletedAt` recording when. Every other field is left as it was.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the member."
+    },
+    "telephoneNumber": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Personal data. The number given at registration, in E.164 format, unique among the accounts that hold a number, so a number belongs to at most one account. Never published and visible only through the identity service. Null once a deletion request is completed.",
+      "pattern": "^\\+234[0-9]{10}$"
+    },
+    "fullName": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Personal data. The member's real name, held for attribution and never published. Null once a deletion request is completed.",
+      "maxLength": 160
+    },
+    "displayName": {
+      "type": "string",
+      "description": "The name shown publicly on submissions and comments.",
+      "maxLength": 60
+    },
+    "declaredAge": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Personal data. The age the member declared at registration, used only to check the 18 to 35 band. Null once a deletion request is completed.",
+      "minimum": 18,
+      "maximum": 35
+    },
+    "wardId": {
+      "type": "string",
+      "description": "References the Ward the member belongs to. Absent while the member's area is unresolved."
+    },
+    "wardStatus": {
+      "type": "string",
+      "enum": [
+        "resolved",
+        "unresolved"
+      ],
+      "description": "Whether the member's area has been matched to a recorded ward."
+    },
+    "identityState": {
+      "type": "string",
+      "enum": [
+        "registered",
+        "checked"
+      ],
+      "description": "Registered once the number is confirmed or attested; checked once a ResidenceReview has accepted the member's residence."
+    },
+    "verificationMethod": {
+      "type": "string",
+      "enum": [
+        "self_code",
+        "organiser_attestation"
+      ],
+      "description": "How the number was verified: a self-entered one-time code, or an authorised organiser's attestation at assisted intake."
+    },
+    "attestedById": {
+      "type": "string",
+      "description": "References the StaffUser who attested the number at assisted intake, when that method was used."
+    },
+    "attestedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the organiser attestation was recorded (UTC)."
+    },
+    "locale": {
+      "type": "string",
+      "enum": [
+        "en-NG",
+        "yo-NG"
+      ],
+      "description": "The member's chosen interface language."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    },
+    "deletedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the direct identifiers were replaced and the account anonymised (UTC). The row and its identifier remain so the public record keeps a non-identifying author reference."
+    }
+  },
+  "required": [
+    "id",
+    "telephoneNumber",
+    "fullName",
+    "displayName",
+    "declaredAge",
+    "wardStatus",
+    "identityState",
+    "verificationMethod",
+    "locale",
+    "createdAt"
+  ]
+}
