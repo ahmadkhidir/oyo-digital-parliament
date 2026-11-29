@@ -37,13 +37,14 @@ export const REPORTING_CURSOR_PATTERN = /^cur_[0-9A-Z]{4,26}$/;
 export const COMMITMENT_REGISTER_LEDGER_PATH = '/declined';
 
 /**
- * `C-025`: the sentence the ledger publishes beside its totals.
+ * `C-025`: the catalogue key the ledger resolves its reconciliation sentence from.
  *
- * It states the two facts a reader needs to trust the figures: they come from the same record as the
- * published answer rate, and a submission from outside Oyo State never enters them.
+ * The sentence states the two facts a reader needs to trust the figures: they come from the same
+ * record as the published answer rate, and a submission from outside Oyo State never enters them.
+ * Those are interface words, so each launch locale's catalogue owns them; the domain publishes only
+ * the stable key and never the copy.
  */
-export const LEDGER_RECONCILIATION_NOTE =
-  'These figures reconcile with the published answer rate. Out-of-area submissions are excluded.';
+export const LEDGER_RECONCILIATION_NOTE_KEY = 'ledger.note';
 
 /** A search result title is a presentation projection, never a stored field. */
 export const SEARCH_TITLE_MAX_LENGTH = 80;

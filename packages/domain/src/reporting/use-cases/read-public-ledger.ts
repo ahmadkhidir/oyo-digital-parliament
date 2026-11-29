@@ -14,7 +14,7 @@
  */
 import type { PublicLedgerEntry, PublicLedgerPage, ReportingCaller, ReportingFailure } from '../entities.ts';
 import {
-  LEDGER_RECONCILIATION_NOTE,
+  LEDGER_RECONCILIATION_NOTE_KEY,
   entryDaysOverdue,
   ledgerOutcomeLabel,
   ledgerPeriod,
@@ -128,7 +128,7 @@ export async function readPublicLedger(
       asAt: at,
       period: ledgerPeriod(month.ok ? month.value : null),
     },
-    reconciliationNote: LEDGER_RECONCILIATION_NOTE,
+    reconciliationNote: LEDGER_RECONCILIATION_NOTE_KEY,
     entries,
     nextCursor: read.nextCursor,
     hasMore: read.hasMore,

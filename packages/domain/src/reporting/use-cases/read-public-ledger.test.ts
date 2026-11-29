@@ -84,7 +84,7 @@ describe('readPublicLedger', () => {
     expect(result.entries[1]?.daysOverdue).toBeNull();
     expect(result.entries[1]?.decision?.reason).toContain('state acquisition order');
     expect(result.entries[4]?.legalNote).toContain('legal review');
-    expect(result.reconciliationNote).toContain('Out-of-area submissions are excluded');
+    expect(result.reconciliationNote).toBe('ledger.note');
     expect(harness.ledgerQueries[0]).toMatchObject({
       monthStart: '2026-11-01T00:00:00Z',
       monthEnd: '2026-12-01T00:00:00Z',

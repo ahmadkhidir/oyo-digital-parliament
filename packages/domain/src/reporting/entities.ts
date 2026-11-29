@@ -143,6 +143,7 @@ export interface PublicLedgerEntry {
 /** The `C-025` page: the totals that are the statement, and the rows that evidence it. */
 export interface PublicLedgerPage {
   readonly totals: PublicLedgerTotals;
+  /** A catalogue key (`LEDGER_RECONCILIATION_NOTE_KEY`); the caller resolves it in its locale. */
   readonly reconciliationNote: string;
   readonly entries: readonly PublicLedgerEntry[];
   readonly nextCursor: string | null;

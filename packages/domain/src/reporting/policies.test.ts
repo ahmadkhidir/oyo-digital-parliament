@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  LEDGER_RECONCILIATION_NOTE,
+  LEDGER_RECONCILIATION_NOTE_KEY,
   SUPPRESSION_THRESHOLD,
   entryDaysOverdue,
   isSuppressedCount,
@@ -147,8 +147,8 @@ describe('ledger label', () => {
     expect(entryDaysOverdue('2026-11-24T10:00:00Z', '2026-11-25T10:00:00Z')).toBeNull();
   });
 
-  it('states the reconciliation in one sentence', () => {
-    expect(LEDGER_RECONCILIATION_NOTE).toContain('Out-of-area submissions are excluded');
+  it('names the catalogue key that owns the reconciliation sentence', () => {
+    expect(LEDGER_RECONCILIATION_NOTE_KEY).toBe('ledger.note');
   });
 });
 
