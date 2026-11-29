@@ -1,6 +1,6 @@
 ---
 id: C-086
-status: frozen
+status: frozen-revision-1
 surface: job
 entities: [Ward, Submission, Commitment, ReportCard]
 ---
@@ -15,7 +15,7 @@ entities: [Ward, Submission, Commitment, ReportCard]
 
 **Spec anchors:** NFR-001, NFR-002, NFR-003, NFR-010, `architecture.md` Reporting Service
 
-**Authority:** Renders and caches the public record pages most likely to be read, so a resident reads a commitment without waiting on an application bundle and the record stays readable during degradation. Never writes public content and never changes a figure; it only re-renders what the reporting boundary already produces.
+**Authority:** Renders the five declared public record pages through the reporting boundary, so a pass verifies each surface still renders and reports which did. Never writes public content and never changes a figure; it only re-produces what the reporting boundary already produces. The read path owns the read cache and its invalidation on publication, so a pass never writes, refreshes or invalidates a cache entry.
 
 ## Request
 
@@ -32,11 +32,10 @@ entities: [Ward, Submission, Commitment, ReportCard]
   "outcome": "completed",
   "pagesRendered": 27,
   "pagesFailed": 0,
-  "oldestRenderedAt": "2026-11-19T10:10:04Z",
-  "bytesWritten": 1843200
+  "oldestRenderedAt": "2026-11-19T10:10:04Z"
 }
 ```
 
 ## Failure codes
 
-`SERVICE_DEGRADED` with `cause:"PRIMARY_STORE_UNAVAILABLE"`; the job leaves the existing cache untouched so the last good pages keep serving, and reports `pagesSkipped`. `POLICY_VIOLATION` when a target would render a suppressed figure unsuppressed; that target is skipped and reported. `VALIDATION_FAILED` for an unknown target.
+`SERVICE_DEGRADED` with `cause:"PRIMARY_STORE_UNAVAILABLE"` when no target could be rendered; the run reports `pagesSkipped`, and the read path keeps serving its last good cached pages. `POLICY_VIOLATION` when a target would render a suppressed figure unsuppressed; that target is skipped and reported. `VALIDATION_FAILED` for an unknown target.

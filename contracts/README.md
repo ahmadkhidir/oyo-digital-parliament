@@ -11,7 +11,7 @@ rules, the status vocabulary, the lifecycle and the conformance commands.
 `schemas/<Entity>.json` holds the 32 entity schemas emitted from `docs/OyoDigitalParliament/schema.md`.
 They are generated: regenerate with `scaffold.mjs entities --emit` and never edit one by hand.
 
-**Contract version:** 2.1.0
+**Contract version:** 2.2.0
 
 ## Version history
 
@@ -34,6 +34,7 @@ later correction is a new row rather than an edit to an older one.
 | 1.6.5 | Requires the reason on a refused residence review. `C-057` makes `notes` required when the decision is a rejection, matching the screen's rule that a refusal cannot be recorded without a stated reason, and leaves it optional on an acceptance. |
 | 2.0.0 | Structural migration to the `contracts/` directory: one file per interface, OpenAPI 3.1 for HTTP/JSON and structured markdown for library, RPC and job surfaces, with the 31 entity schemas emitted from `schema.md`. No field name, enum value, status code, error code or behaviour changed. |
 | 2.1.0 | Names the entities `C-069` reads and writes: `FeatureFlag`, the `ModelEvaluation` that authorises enabling a model flag, and the `StaffUser` recorded as the last change. States that `flag` is `FeatureFlag.name`, that the stored row rather than a cache is the authority on a flag's state, and that `fallback` is a release value rather than stored state. Emits `schemas/FeatureFlag.json`. `C-069` carries `frozen-revision-1`. No field, enum, status code, error code or behaviour changed. |
+| 2.2.0 | Narrows `C-086` to the render verification it performs. A pass renders the five declared public surfaces through the reporting boundary and reports `pagesRendered`, `pagesFailed` and `oldestRenderedAt`; it no longer claims to write the read cache or report `bytesWritten`, because the application exposes no page-cache producer to satisfy either. States that the read path owns caching and invalidation, keeps the suppression refusal, and states that `SERVICE_DEGRADED` means nothing could be rendered. `C-086` carries `frozen-revision-1`. No other field or behaviour changed. |
 
 ## Profiles in use
 
