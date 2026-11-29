@@ -7,6 +7,8 @@
  */
 export * from './analytics/index.ts';
 export * from './audit/index.ts';
+export * from './commitment/index.ts';
+export * from './decision/index.ts';
 export * from './identity/index.ts';
 export * from './notifications/index.ts';
 export * from './ports/index.ts';

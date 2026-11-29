@@ -11,6 +11,14 @@ export {
 } from './analytics-event.repository.ts';
 export { createBackingRepository, type BackingRepository } from './backing/backing.repository.ts';
 export {
+  createCommitmentRepository,
+  type CommitmentRepository,
+} from './commitment/commitment.repository.ts';
+export {
+  createDecisionRepository,
+  type DecisionRepository,
+} from './decision/decision.repository.ts';
+export {
   createAuditEventRepository,
   readAuditEventsForEntity,
   type AuditEventRepository,
