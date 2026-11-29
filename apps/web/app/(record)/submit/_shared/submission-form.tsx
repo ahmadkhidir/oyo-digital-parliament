@@ -19,7 +19,7 @@ import { interpolate } from '../../../../lib/i18n/format';
 import type { Messages } from '../../../../messages';
 import { COST_BAND_VALUES, LIMITS, PILLARS, type SubmissionFields } from '../_lib/fields';
 import { CheckboxField, RadioGroup, SelectField, TextAreaField, TextField } from './field';
-import { OfflineNote } from '../../../(entry)/join/_shared/offline';
+import { OfflineNote } from '../../../../components/offline-note';
 import { useOffline } from '../../../(entry)/join/_shared/use-offline';
 
 /** The browser snapshot key. It holds the resident's words, never an identifier. */

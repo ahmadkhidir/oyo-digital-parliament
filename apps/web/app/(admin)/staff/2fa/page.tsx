@@ -25,7 +25,7 @@ import {
   readStaffFlow,
 } from '../../../../lib/staff-session/cookies';
 import { FlowField } from '../../../(entry)/join/_shared/field';
-import { GuardedSubmit, OfflineNote } from '../../../(entry)/join/_shared/offline';
+import { GuardedSubmit, OfflineNote } from '../../../../components/offline-note';
 import { StaffAuthScreen } from '../_shell/staff-auth-screen';
 import { CopySecret } from './_shared/copy-secret';
 import { DownloadCodes } from './_shared/download-codes';
