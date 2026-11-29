@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/commitment-status-change.json",
+  "title": "CommitmentStatusChange",
+  "description": "One recorded move between commitment statuses, kept so a quarterly report card can show movement rather than only the current total.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the change."
+    },
+    "commitmentId": {
+      "type": "string",
+      "description": "References the Commitment that changed."
+    },
+    "fromStatus": {
+      "type": "string",
+      "enum": [
+        "committed",
+        "delivered",
+        "slipped",
+        "dropped"
+      ],
+      "description": "The status before the change."
+    },
+    "toStatus": {
+      "type": "string",
+      "enum": [
+        "committed",
+        "delivered",
+        "slipped",
+        "dropped"
+      ],
+      "description": "The status after the change."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Why the status changed.",
+      "maxLength": 1000
+    },
+    "changedById": {
+      "type": "string",
+      "description": "References the StaffUser who recorded the change."
+    },
+    "changedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Change time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "commitmentId",
+    "fromStatus",
+    "toStatus",
+    "reason",
+    "changedById",
+    "changedAt"
+  ]
+}

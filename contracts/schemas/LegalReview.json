@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/legal-review.json",
+  "title": "LegalReview",
+  "description": "A submission or comment held for legal exposure, the reviewer's decision, and the public note that keeps the ledger honest.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the legal review."
+    },
+    "submissionId": {
+      "type": "string",
+      "description": "References the Submission under review, when the case concerns a submission."
+    },
+    "commentId": {
+      "type": "string",
+      "description": "References the Comment under review, when the case concerns a comment."
+    },
+    "requestedById": {
+      "type": "string",
+      "description": "References the StaffUser or Member who raised the case."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Why the case was raised.",
+      "maxLength": 1000
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "cleared",
+        "withheld",
+        "takedown"
+      ],
+      "description": "Review state and outcome."
+    },
+    "reviewerId": {
+      "type": "string",
+      "description": "References the legal reviewer who decided it."
+    },
+    "outcomeReason": {
+      "type": "string",
+      "description": "The legal reviewer's stated reason.",
+      "maxLength": 2000
+    },
+    "publicNote": {
+      "type": "string",
+      "description": "The note published in the ledger when a submission is withheld or taken down.",
+      "maxLength": 500
+    },
+    "requestedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the case was raised (UTC)."
+    },
+    "reviewAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the open case will next be reviewed (UTC). Set when the case is raised, thirty days after requestedAt unless the reviewer brings it forward."
+    },
+    "decidedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Decision time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "requestedById",
+    "reason",
+    "status",
+    "requestedAt"
+  ]
+}

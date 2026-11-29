@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/decision-draft.json",
+  "title": "DecisionDraft",
+  "description": "A staff member's private draft of a decision, reserved so a colleague cannot publish a competing answer.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the draft."
+    },
+    "submissionId": {
+      "type": "string",
+      "description": "References the Submission being answered."
+    },
+    "staffId": {
+      "type": "string",
+      "description": "References the StaffUser who holds the draft."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "commit",
+        "decline",
+        "refer"
+      ],
+      "description": "The chosen outcome."
+    },
+    "reason": {
+      "type": "string",
+      "description": "The draft reason.",
+      "maxLength": 2000
+    },
+    "authority": {
+      "type": "string",
+      "description": "The body named in a draft refer decision.",
+      "maxLength": 200
+    },
+    "owner": {
+      "type": "string",
+      "description": "The owner named in a draft commitment.",
+      "maxLength": 160
+    },
+    "costBand": {
+      "type": "string",
+      "enum": [
+        "under_5m",
+        "5m_to_20m",
+        "20m_to_100m",
+        "100m_to_500m",
+        "over_500m",
+        "unknown"
+      ],
+      "description": "The draft cost band."
+    },
+    "targetDate": {
+      "type": "string",
+      "format": "date",
+      "description": "The draft target date."
+    },
+    "pillar": {
+      "type": "string",
+      "enum": [
+        "local_government_autonomy",
+        "infrastructure",
+        "health",
+        "education",
+        "economy_and_jobs",
+        "agriculture_and_minerals",
+        "security"
+      ],
+      "description": "The draft commitment pillar."
+    },
+    "reservedUntil": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the draft reservation expires and a colleague may take the case."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last edit time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "submissionId",
+    "staffId",
+    "type",
+    "reservedUntil",
+    "createdAt",
+    "updatedAt"
+  ]
+}

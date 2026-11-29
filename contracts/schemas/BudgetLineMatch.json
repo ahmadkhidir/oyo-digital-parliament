@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/budget-line-match.json",
+  "title": "BudgetLineMatch",
+  "description": "A candidate appropriation line for a commitment, confirmed or rejected by a named staff member before publication.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the match."
+    },
+    "commitmentId": {
+      "type": "string",
+      "description": "References the Commitment being matched."
+    },
+    "lineReference": {
+      "type": "string",
+      "description": "The appropriation line reference.",
+      "maxLength": 120
+    },
+    "lineDescription": {
+      "type": "string",
+      "description": "The line description as published.",
+      "maxLength": 500
+    },
+    "amount": {
+      "type": "integer",
+      "description": "The line amount, in naira.",
+      "minimum": 0
+    },
+    "confidence": {
+      "type": "number",
+      "description": "The model's confidence in the candidate.",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "suggested",
+        "confirmed",
+        "rejected"
+      ],
+      "description": "Whether the candidate has been confirmed or rejected by a person."
+    },
+    "confirmedById": {
+      "type": "string",
+      "description": "References the StaffUser who confirmed or rejected it."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "commitmentId",
+    "lineReference",
+    "lineDescription",
+    "amount",
+    "status",
+    "createdAt"
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/ward-report-snapshot.json",
+  "title": "WardReportSnapshot",
+  "description": "One ward's published figures for one quarter, fixed at generation so a published number cannot change under a reader.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the snapshot."
+    },
+    "reportCardId": {
+      "type": "string",
+      "description": "References the ReportCard this snapshot belongs to."
+    },
+    "wardId": {
+      "type": "string",
+      "description": "References the Ward reported on."
+    },
+    "quarter": {
+      "type": "string",
+      "description": "The quarter covered, in YYYY-QN form.",
+      "pattern": "^[0-9]{4}-Q[1-4]$"
+    },
+    "submissions": {
+      "type": "integer",
+      "description": "Submissions received in the quarter.",
+      "minimum": 0
+    },
+    "decisions": {
+      "type": "integer",
+      "description": "Decisions published in the quarter.",
+      "minimum": 0
+    },
+    "commitments": {
+      "type": "integer",
+      "description": "Commitments in force at quarter end.",
+      "minimum": 0
+    },
+    "overdue": {
+      "type": "integer",
+      "description": "Submissions past twenty-one days without a decision at quarter end.",
+      "minimum": 0
+    },
+    "suppressionApplied": {
+      "type": "boolean",
+      "description": "Whether any figure was suppressed because it was too small to publish without identifying an author."
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Generation time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "reportCardId",
+    "wardId",
+    "quarter",
+    "submissions",
+    "decisions",
+    "commitments",
+    "overdue",
+    "suppressionApplied",
+    "generatedAt"
+  ]
+}

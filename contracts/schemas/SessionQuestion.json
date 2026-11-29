@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/session-question.json",
+  "title": "SessionQuestion",
+  "description": "A question offered for a session, whether it was selected, and the answer given.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the question."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "References the Session."
+    },
+    "memberId": {
+      "type": "string",
+      "description": "References the Member who offered it."
+    },
+    "questionText": {
+      "type": "string",
+      "description": "The question as written.",
+      "maxLength": 1000
+    },
+    "selected": {
+      "type": "boolean",
+      "description": "Whether it was chosen for the published set."
+    },
+    "selectedById": {
+      "type": "string",
+      "description": "References the StaffUser who selected it."
+    },
+    "selectedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Selection time (UTC)."
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "asked",
+        "answered_in_writing",
+        "carried_forward",
+        "not_reached"
+      ],
+      "description": "What became of it, published with the record."
+    },
+    "answerText": {
+      "type": "string",
+      "description": "The answer given, in the campaign's words.",
+      "maxLength": 2000
+    },
+    "answeredById": {
+      "type": "string",
+      "description": "References the StaffUser who answered it."
+    },
+    "answeredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Answer time (UTC)."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "sessionId",
+    "memberId",
+    "questionText",
+    "selected",
+    "outcome",
+    "createdAt"
+  ]
+}

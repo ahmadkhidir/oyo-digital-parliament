@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/consent.json",
+  "title": "Consent",
+  "description": "One optional purpose a member has agreed to, recorded separately from registration.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the consent record."
+    },
+    "memberId": {
+      "type": "string",
+      "description": "References the Member who granted it."
+    },
+    "purpose": {
+      "type": "string",
+      "enum": [
+        "decision_notices",
+        "record_transfer",
+        "assisted_recording"
+      ],
+      "description": "The single purpose this consent covers."
+    },
+    "granted": {
+      "type": "boolean",
+      "description": "Whether consent is currently in force."
+    },
+    "recordedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When consent was given (UTC)."
+    },
+    "withdrawnAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When consent was withdrawn (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "memberId",
+    "purpose",
+    "granted",
+    "recordedAt"
+  ]
+}

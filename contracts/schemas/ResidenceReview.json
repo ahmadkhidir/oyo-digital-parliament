@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/residence-review.json",
+  "title": "ResidenceReview",
+  "description": "The review that moves a member from Registered to Checked, recording who checked the residence and how.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the review."
+    },
+    "memberId": {
+      "type": "string",
+      "description": "References the Member being reviewed."
+    },
+    "reviewerId": {
+      "type": "string",
+      "description": "References the StaffUser who conducted the review."
+    },
+    "method": {
+      "type": "string",
+      "enum": [
+        "ward_confirmation",
+        "organiser_attestation",
+        "document"
+      ],
+      "description": "How the residence was checked."
+    },
+    "notes": {
+      "type": "string",
+      "description": "The reviewer's note, held privately.",
+      "maxLength": 1000
+    },
+    "decision": {
+      "type": "string",
+      "enum": [
+        "checked",
+        "rejected"
+      ],
+      "description": "Whether the member's residence was accepted."
+    },
+    "reviewedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Decision time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "memberId",
+    "reviewerId",
+    "method",
+    "decision",
+    "reviewedAt"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/rule.json",
+  "title": "Rule",
+  "description": "One published discussion rule, cited by every removal.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the rule."
+    },
+    "code": {
+      "type": "string",
+      "description": "The short public code quoted in the moderation log.",
+      "maxLength": 40
+    },
+    "title": {
+      "type": "string",
+      "description": "The rule title as published.",
+      "maxLength": 120
+    },
+    "text": {
+      "type": "string",
+      "description": "The rule in full, as published.",
+      "maxLength": 2000
+    },
+    "active": {
+      "type": "boolean",
+      "description": "Whether the rule may be cited for a new removal."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "code",
+    "title",
+    "text",
+    "active",
+    "createdAt"
+  ]
+}

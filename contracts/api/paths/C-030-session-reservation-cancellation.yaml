@@ -1,0 +1,219 @@
+# C-030 — Session reservation cancellation
+# HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
+
+x-contract-id: "C-030"
+x-contract-status: "frozen"
+x-contract-entities: ["Reservation", "Session"]
+x-contract-surface: "route-handler"
+x-contract-auth: "Member session"
+x-contract-spec:
+  - "FEAT-010"
+  - "screens/12-session-detail.md"
+delete:
+  operationId: "cancelMyReservation"
+  summary: "Session reservation cancellation"
+  description: |-
+      **Auth:** Member session
+      **Surface:** Route handler `DELETE /api/sessions/{sessionId}/reservations/mine`
+      **Spec anchors:** FEAT-010, `screens/12-session-detail.md`
+      **Authority:** Sets the caller's own Reservation to `cancelled` and releases the place to the first waitlisted member. No penalty is recorded.
+
+      `NOT_FOUND` when the caller holds no reservation. `POLICY_VIOLATION` with `cause:"SESSION_ALREADY_HELD"` when the session has taken place.
+  tags:
+    - "member"
+  security:
+    - memberSession: []
+  parameters:
+    - in: "path"
+      name: "sessionId"
+      required: true
+      schema:
+        type: "string"
+      description: "The session identifier."
+    - in: "header"
+      name: "X-Correlation-Id"
+      required: false
+      schema:
+        type: "string"
+        pattern: "^req_[0-9A-Z]{4,32}$"
+      description: "Optional transport identifier; echoed unchanged and refused outside the pattern."
+    - in: "header"
+      name: "Idempotency-Key"
+      required: true
+      schema:
+        type: "string"
+        format: "uuid"
+      description: "Required on every state-changing call; a replay returns the recorded answer."
+  responses:
+    "200":
+      description: "Response 200"
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            properties:
+              data:
+                type: "object"
+                properties:
+                  reservation:
+                    type: "object"
+                    properties:
+                      id:
+                        $ref: "../../schemas/Reservation.json#/properties/id"
+                      status:
+                        $ref: "../../schemas/Reservation.json#/properties/status"
+                  placesRemaining:
+                    type: "integer"
+                    description: "Contract field: a projection or figure this interface defines, not an entity property."
+                description: "Response payload. Entity-defined properties are referenced from contracts/schemas; other fields are this interface's own."
+              meta:
+                type: "object"
+                properties:
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; this field is envelope, not entity data."
+                  asAt:
+                    type: "string"
+                    format: "date-time"
+                    description: "Transport-only; this field is envelope, not entity data."
+                description: "Transport-only; this field is envelope, not entity data."
+          examples:
+            response1:
+              value:
+                data:
+                  reservation:
+                    id: "rsv_01J9ZD2F4G6H8J1K3L5M7NPQR"
+                    status: "cancelled"
+                  placesRemaining: 1
+                meta:
+                  correlationId: "req_01J9Z6M2V4"
+                  asAt: "2026-12-01T08:20:00Z"
+    "404":
+      description: "NOT_FOUND: The addressed entity does not exist for this caller."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "NOT_FOUND"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"
+    "422":
+      description: "POLICY_VIOLATION: The write is refused by product policy."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "POLICY_VIOLATION"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"

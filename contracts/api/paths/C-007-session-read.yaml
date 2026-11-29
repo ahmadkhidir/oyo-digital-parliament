@@ -1,0 +1,227 @@
+# C-007 — Session read
+# HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
+
+x-contract-id: "C-007"
+x-contract-status: "frozen"
+x-contract-entities: ["Session", "StaffUser", "Member"]
+x-contract-surface: "route-handler"
+x-contract-auth: "Public"
+x-contract-spec:
+  - "NFR-026"
+  - "screens.md Record Header"
+  - "screens/01-record-home.md"
+get:
+  operationId: "readSession"
+  summary: "Session read"
+  description: |-
+      **Auth:** Public
+      **Surface:** Route handler `GET /api/session`
+      **Spec anchors:** NFR-026, `screens.md` Record Header, `screens/01-record-home.md`
+      **Authority:** Reports the caller's state. Signed out is a successful answer, not an error.
+
+      A staff session never carries a member object, and an `external_reviewer` session never carries member personal data in any field.
+
+      `SERVICE_DEGRADED` when the session store is unreachable; the caller is treated as signed out and no privileged data is returned.
+  tags:
+    - "public"
+  security: []
+  parameters:
+    - in: "header"
+      name: "X-Correlation-Id"
+      required: false
+      schema:
+        type: "string"
+        pattern: "^req_[0-9A-Z]{4,32}$"
+      description: "Optional transport identifier; echoed unchanged and refused outside the pattern."
+  responses:
+    "200":
+      description: "Response 200 (signed out); Response 200 (staff)"
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            anyOf:
+              - type: "object"
+                properties:
+                  data:
+                    type: "object"
+                    properties:
+                      signedIn:
+                        type: "boolean"
+                        description: "Contract field: a projection or figure this interface defines, not an entity property."
+                      member:
+                        description: "Nullable; the example carries null."
+                      staff:
+                        description: "Nullable; the example carries null."
+                      locale:
+                        type: "string"
+                        description: "Contract field: a projection or figure this interface defines, not an entity property."
+                    description: "Response payload. Entity-defined properties are referenced from contracts/schemas; other fields are this interface's own."
+                  meta:
+                    type: "object"
+                    properties:
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; this field is envelope, not entity data."
+                      asAt:
+                        type: "string"
+                        format: "date-time"
+                        description: "Transport-only; this field is envelope, not entity data."
+                      degraded:
+                        type: "boolean"
+                        description: "Transport-only; this field is envelope, not entity data."
+                    description: "Transport-only; this field is envelope, not entity data."
+              - type: "object"
+                properties:
+                  data:
+                    type: "object"
+                    properties:
+                      signedIn:
+                        type: "boolean"
+                        description: "Contract field: a projection or figure this interface defines, not an entity property."
+                      member:
+                        description: "Nullable; the example carries null."
+                      staff:
+                        type: "object"
+                        properties:
+                          id:
+                            $ref: "../../schemas/StaffUser.json#/properties/id"
+                          fullName:
+                            $ref: "../../schemas/StaffUser.json#/properties/fullName"
+                          role:
+                            $ref: "../../schemas/StaffUser.json#/properties/role"
+                          external:
+                            $ref: "../../schemas/StaffUser.json#/properties/external"
+                          secondFactorSatisfied:
+                            type: "boolean"
+                          authorisedWardIds:
+                            $ref: "../../schemas/StaffUser.json#/properties/authorisedWardIds"
+                      locale:
+                        type: "string"
+                        description: "Contract field: a projection or figure this interface defines, not an entity property."
+                      session:
+                        type: "object"
+                        properties:
+                          expiresAt:
+                            type: "string"
+                            format: "date-time"
+                          absoluteExpiresAt:
+                            type: "string"
+                            format: "date-time"
+                    description: "Response payload. Entity-defined properties are referenced from contracts/schemas; other fields are this interface's own."
+                  meta:
+                    type: "object"
+                    properties:
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; this field is envelope, not entity data."
+                      asAt:
+                        type: "string"
+                        format: "date-time"
+                        description: "Transport-only; this field is envelope, not entity data."
+                      degraded:
+                        type: "boolean"
+                        description: "Transport-only; this field is envelope, not entity data."
+                    description: "Transport-only; this field is envelope, not entity data."
+          examples:
+            "signed out":
+              value:
+                data:
+                  signedIn: false
+                  member: null
+                  staff: null
+                  locale: "en-NG"
+                meta:
+                  correlationId: "req_01J9Z6M2V4"
+                  asAt: "2026-11-18T09:14:00Z"
+                  degraded: false
+            staff:
+              value:
+                data:
+                  signedIn: true
+                  member: null
+                  staff:
+                    id: "stf_01J9Z4C8D1E2F3G4H5J6K7M8NP"
+                    fullName: "A. Balogun"
+                    role: "external_reviewer"
+                    external: true
+                    secondFactorSatisfied: true
+                    authorisedWardIds: []
+                  locale: "en-NG"
+                  session:
+                    expiresAt: "2026-11-18T21:16:00Z"
+                    absoluteExpiresAt: "2026-11-19T09:16:00Z"
+                meta:
+                  correlationId: "req_01J9Z6M2V4"
+                  asAt: "2026-11-18T09:14:00Z"
+                  degraded: false
+    "503":
+      description: "SERVICE_DEGRADED: A dependency is down and the call cannot be answered at all."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "SERVICE_DEGRADED"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"

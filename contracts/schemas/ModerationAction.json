@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/moderation-action.json",
+  "title": "ModerationAction",
+  "description": "A removal, restoration or hold applied to a comment, with the rule that justified it and the review state of the action.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the action."
+    },
+    "commentId": {
+      "type": "string",
+      "description": "References the Comment acted on."
+    },
+    "moderatorId": {
+      "type": "string",
+      "description": "References the StaffUser who acted."
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "remove",
+        "restore",
+        "hold_for_legal",
+        "release_from_legal"
+      ],
+      "description": "What was done."
+    },
+    "ruleId": {
+      "type": "string",
+      "description": "References the published Rule applied. Required for a removal; a removal without one is invalid on review."
+    },
+    "reason": {
+      "type": "string",
+      "description": "The stated reason, kept with the action.",
+      "maxLength": 1000
+    },
+    "reviewStatus": {
+      "type": "string",
+      "enum": [
+        "not_reviewable",
+        "open",
+        "upheld",
+        "reversed",
+        "invalid"
+      ],
+      "description": "Where the action sits in independent review. A removal starts open."
+    },
+    "assignedReviewerId": {
+      "type": "string",
+      "description": "References the external reviewer assigned to the case."
+    },
+    "reviewerId": {
+      "type": "string",
+      "description": "References the external reviewer who decided the case."
+    },
+    "reviewReason": {
+      "type": "string",
+      "description": "The reviewer's stated reason.",
+      "maxLength": 1000
+    },
+    "reviewedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Review decision time (UTC)."
+    },
+    "occurredAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it happened (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "commentId",
+    "moderatorId",
+    "action",
+    "reason",
+    "reviewStatus",
+    "occurredAt"
+  ]
+}

@@ -1,0 +1,149 @@
+# C-091 — Operational health probes
+# HTTP/JSON contract: both probe Path Items, referenced by api/openapi.yaml.
+
+x-contract-id: "C-091"
+x-contract-status: "frozen"
+x-contract-entities: []
+x-contract-surface: "route-handler"
+x-contract-auth: "Monitor only"
+x-contract-spec:
+  - "NFR-010"
+  - "NFR-011"
+  - "operations.md Incident & Escalation"
+  - "architecture.md Logging & Monitoring"
+  - "nfr.md Availability & Reliability"
+paths:
+  "/healthz":
+    get:
+      tags:
+        - "operations"
+      security: []
+      description: |-
+          **Auth:** Monitor only
+          **Surface:** Route handlers `GET /healthz` and `GET /readyz` on the web deployable, and the same two paths on the worker's own listener
+          **Spec anchors:** NFR-010, NFR-011, `operations.md` Incident & Escalation, `architecture.md` Logging & Monitoring, `nfr.md` Availability & Reliability
+          **Authority:** Reports whether the process is alive and whether it can serve traffic. The probes answer for the process only: they read no record, write nothing, create no session, take no cache entry and change no state. They are the origin of no audit event and no analytics event, because neither a liveness check nor a readiness check is a state change. The reverse proxy, not the application, is the access boundary: both paths are admitted only from the uptime monitor's address, and the application itself requires no credential. Recorded here because the contract set predates the probes; ADR-001 platform decision 9 establishes them.
+
+          Both take no query parameter, no request body, no cookie and no header. A request carrying a body is answered identically rather than refused, because the monitor sends none and a probe that parses input is a probe that can be made to fail. Any method other than `GET` is refused with `405` and `Allow: GET`.
+
+          `/healthz` answers `200` whenever the process can answer at all. It consults no dependency, because a liveness probe that fails on a database outage restarts a healthy process and turns one degraded dependency into an outage. When the process cannot answer, the connection fails and the orchestrator observes that directly; there is no failure body to define.
+
+          `/readyz` answers `200` only when the process can accept traffic. The readiness decision is the process's own shutdown state plus one non-recording round trip against the store the process cannot serve without: the primary datastore for the web deployable, and the same store for the worker. The check confirms the process can serve and has not begun draining. It reads no record, names no dependency, and reports no reason — the body is constant, because a probe reachable from outside the hosting environment must not disclose the topology, the dependency that failed, a version or a hostname to whoever reaches it. During a graceful shutdown the answer turns `503` before the listener closes, so the proxy stops routing before the process stops serving, and an in-flight batch on the worker is allowed to finish. On the worker the same two paths report the worker's own process, and readiness there means the next scheduled batch can be taken.
+
+          **Probe response rules:** every probe response carries `Content-Type: application/json` and `Cache-Control: no-store`, and the body is byte-identical on every answer of the same status. A probe response carries no `meta`, no `correlationId`, no `asAt`, no rate-limit headers, no build identifier and no timestamp: the `C-001` envelope and its `RateLimit-*` headers apply to the `/api` surfaces, and a probe stays outside them deliberately. The probes are not rate-limited, because the limiter is state and a probe must add none. `/healthz` answers from memory alone. `/readyz`'s single datastore round trip is bounded by a fixed timeout shorter than the monitor's sampling interval, so a datastore that hangs produces `503` rather than a hanging probe, and neither path consults the cache, so a cache outage changes neither answer.
+
+          **Monitoring use:** the external uptime monitor samples `/readyz` once a minute from outside the hosting environment, which is how `NFR-010` is measured, and the same check runs against the archive address after handover for `NFR-011`. The container orchestrator uses `/healthz` for liveness and `/readyz` before it routes traffic to an instance. An alert fires at eighty percent of the monthly error budget consumed, per `operations.md` Incident & Escalation.
+
+          no `C-001` error envelope is used on either path. `/readyz` answers `503` with `{"status":"not_ready"}` and `/healthz` answers nothing when it cannot answer. A caller outside the monitor allowlist is refused at the reverse proxy before the request reaches the application; the deployment requirement is that both paths are reachable only from the monitor, and a test exercises that refusal. A `405` on a non-`GET` method is the only application-level refusal either path produces.
+      operationId: "checkLiveness"
+      summary: "Liveness probe"
+      parameters: []
+      responses:
+        "200":
+          description: "The process is alive. /healthz answers 200 whenever the process can answer at all."
+          headers:
+            Cache-Control:
+              description: "no-store; every probe answer is uncached."
+              schema:
+                type: "string"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    const: "alive"
+                required:
+                  - "status"
+              examples:
+                alive:
+                  value:
+                    status: "alive"
+        "405":
+          description: "Any method other than GET is refused."
+          headers:
+            Cache-Control:
+              description: "no-store; every probe answer is uncached."
+              schema:
+                type: "string"
+            Allow:
+              description: "GET"
+              schema:
+                type: "string"
+  "/readyz":
+    get:
+      tags:
+        - "operations"
+      security: []
+      description: |-
+          **Auth:** Monitor only
+          **Surface:** Route handlers `GET /healthz` and `GET /readyz` on the web deployable, and the same two paths on the worker's own listener
+          **Spec anchors:** NFR-010, NFR-011, `operations.md` Incident & Escalation, `architecture.md` Logging & Monitoring, `nfr.md` Availability & Reliability
+          **Authority:** Reports whether the process is alive and whether it can serve traffic. The probes answer for the process only: they read no record, write nothing, create no session, take no cache entry and change no state. They are the origin of no audit event and no analytics event, because neither a liveness check nor a readiness check is a state change. The reverse proxy, not the application, is the access boundary: both paths are admitted only from the uptime monitor's address, and the application itself requires no credential. Recorded here because the contract set predates the probes; ADR-001 platform decision 9 establishes them.
+
+          Both take no query parameter, no request body, no cookie and no header. A request carrying a body is answered identically rather than refused, because the monitor sends none and a probe that parses input is a probe that can be made to fail. Any method other than `GET` is refused with `405` and `Allow: GET`.
+
+          `/healthz` answers `200` whenever the process can answer at all. It consults no dependency, because a liveness probe that fails on a database outage restarts a healthy process and turns one degraded dependency into an outage. When the process cannot answer, the connection fails and the orchestrator observes that directly; there is no failure body to define.
+
+          `/readyz` answers `200` only when the process can accept traffic. The readiness decision is the process's own shutdown state plus one non-recording round trip against the store the process cannot serve without: the primary datastore for the web deployable, and the same store for the worker. The check confirms the process can serve and has not begun draining. It reads no record, names no dependency, and reports no reason — the body is constant, because a probe reachable from outside the hosting environment must not disclose the topology, the dependency that failed, a version or a hostname to whoever reaches it. During a graceful shutdown the answer turns `503` before the listener closes, so the proxy stops routing before the process stops serving, and an in-flight batch on the worker is allowed to finish. On the worker the same two paths report the worker's own process, and readiness there means the next scheduled batch can be taken.
+
+          **Probe response rules:** every probe response carries `Content-Type: application/json` and `Cache-Control: no-store`, and the body is byte-identical on every answer of the same status. A probe response carries no `meta`, no `correlationId`, no `asAt`, no rate-limit headers, no build identifier and no timestamp: the `C-001` envelope and its `RateLimit-*` headers apply to the `/api` surfaces, and a probe stays outside them deliberately. The probes are not rate-limited, because the limiter is state and a probe must add none. `/healthz` answers from memory alone. `/readyz`'s single datastore round trip is bounded by a fixed timeout shorter than the monitor's sampling interval, so a datastore that hangs produces `503` rather than a hanging probe, and neither path consults the cache, so a cache outage changes neither answer.
+
+          **Monitoring use:** the external uptime monitor samples `/readyz` once a minute from outside the hosting environment, which is how `NFR-010` is measured, and the same check runs against the archive address after handover for `NFR-011`. The container orchestrator uses `/healthz` for liveness and `/readyz` before it routes traffic to an instance. An alert fires at eighty percent of the monthly error budget consumed, per `operations.md` Incident & Escalation.
+
+          no `C-001` error envelope is used on either path. `/readyz` answers `503` with `{"status":"not_ready"}` and `/healthz` answers nothing when it cannot answer. A caller outside the monitor allowlist is refused at the reverse proxy before the request reaches the application; the deployment requirement is that both paths are reachable only from the monitor, and a test exercises that refusal. A `405` on a non-`GET` method is the only application-level refusal either path produces.
+      operationId: "checkReadiness"
+      summary: "Readiness probe"
+      parameters: []
+      responses:
+        "200":
+          description: "The process can accept traffic."
+          headers:
+            Cache-Control:
+              description: "no-store; every probe answer is uncached."
+              schema:
+                type: "string"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    const: "ready"
+                required:
+                  - "status"
+              examples:
+                ready:
+                  value:
+                    status: "ready"
+        "405":
+          description: "Any method other than GET is refused."
+          headers:
+            Cache-Control:
+              description: "no-store; every probe answer is uncached."
+              schema:
+                type: "string"
+            Allow:
+              description: "GET"
+              schema:
+                type: "string"
+        "503":
+          description: "The process cannot accept traffic, including during graceful shutdown."
+          headers:
+            Cache-Control:
+              description: "no-store; every probe answer is uncached."
+              schema:
+                type: "string"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  status:
+                    const: "not_ready"
+                required:
+                  - "status"
+              examples:
+                notReady:
+                  value:
+                    status: "not_ready"

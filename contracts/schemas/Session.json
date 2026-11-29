@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/session.json",
+  "title": "Session",
+  "description": "A dated, moderated session at which the campaign answers questions in person.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the session."
+    },
+    "title": {
+      "type": "string",
+      "description": "The published session title.",
+      "maxLength": 160
+    },
+    "localGovernmentArea": {
+      "type": "string",
+      "description": "Where it is held.",
+      "maxLength": 120
+    },
+    "venue": {
+      "type": "string",
+      "description": "The venue, in words a resident can find.",
+      "maxLength": 200
+    },
+    "startsAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Start time (UTC)."
+    },
+    "capacity": {
+      "type": "integer",
+      "description": "Places available.",
+      "minimum": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "scheduled",
+        "held",
+        "cancelled",
+        "rescheduled"
+      ],
+      "description": "Session state."
+    },
+    "cancellationReason": {
+      "type": "string",
+      "description": "Why it was cancelled, when it was.",
+      "maxLength": 500
+    },
+    "rescheduledFromId": {
+      "type": "string",
+      "description": "References the session this one replaces, when it was rescheduled."
+    },
+    "recordPublishedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the record of questions and answers was published (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "localGovernmentArea",
+    "venue",
+    "startsAt",
+    "capacity",
+    "status"
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/model-evaluation.json",
+  "title": "ModelEvaluation",
+  "description": "One measured run of a model capability against its judged bar, kept so a pinned model version can be defended or withdrawn.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the evaluation."
+    },
+    "capability": {
+      "type": "string",
+      "enum": [
+        "ward_candidate",
+        "similar_submission",
+        "moderation_routing",
+        "budget_line_extraction"
+      ],
+      "description": "The capability being measured."
+    },
+    "modelVersion": {
+      "type": "string",
+      "description": "The pinned model version measured.",
+      "maxLength": 120
+    },
+    "datasetSize": {
+      "type": "integer",
+      "description": "The number of labelled cases in the run.",
+      "minimum": 1
+    },
+    "metric": {
+      "type": "string",
+      "description": "The metric measured, as named in the judged bar.",
+      "maxLength": 80
+    },
+    "threshold": {
+      "type": "number",
+      "description": "The threshold the capability must clear."
+    },
+    "result": {
+      "type": "number",
+      "description": "The measured result."
+    },
+    "passed": {
+      "type": "boolean",
+      "description": "Whether the result cleared the threshold."
+    },
+    "runAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the evaluation ran (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "capability",
+    "modelVersion",
+    "datasetSize",
+    "metric",
+    "threshold",
+    "result",
+    "passed",
+    "runAt"
+  ]
+}

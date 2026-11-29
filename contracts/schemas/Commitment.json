@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/commitment.json",
+  "title": "Commitment",
+  "description": "A dated, costed promise created by an accepted decision, and the thing the platform exists to track.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the commitment."
+    },
+    "decisionId": {
+      "type": "string",
+      "description": "References the Decision that created it."
+    },
+    "submissionId": {
+      "type": "string",
+      "description": "References the Submission it answers."
+    },
+    "wardId": {
+      "type": "string",
+      "description": "References the Ward it applies to."
+    },
+    "owner": {
+      "type": "string",
+      "description": "The named person answerable for delivery.",
+      "maxLength": 160
+    },
+    "costBand": {
+      "type": "string",
+      "enum": [
+        "under_5m",
+        "5m_to_20m",
+        "20m_to_100m",
+        "100m_to_500m",
+        "over_500m",
+        "unknown"
+      ],
+      "description": "The stated cost band. Never empty on a commitment."
+    },
+    "targetDate": {
+      "type": "string",
+      "format": "date",
+      "description": "The date the campaign will answer for."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "committed",
+        "delivered",
+        "slipped",
+        "dropped"
+      ],
+      "description": "Current position. Dropped commitments stay in the register with a reason."
+    },
+    "statusReason": {
+      "type": "string",
+      "description": "Why the status changed, required when it becomes slipped or dropped.",
+      "maxLength": 1000
+    },
+    "budgetLineReference": {
+      "type": "string",
+      "description": "The appropriation line this commitment was matched to, published only once confirmed by a person.",
+      "maxLength": 120
+    },
+    "budgetLineDescription": {
+      "type": "string",
+      "description": "The description of the matched appropriation line.",
+      "maxLength": 500
+    },
+    "budgetLineAmount": {
+      "type": "integer",
+      "description": "The amount on the matched appropriation line, in naira.",
+      "minimum": 0
+    },
+    "budgetLineConfirmedById": {
+      "type": "string",
+      "description": "References the StaffUser who confirmed the budget-line match. Absent means the match is unconfirmed and must not be published."
+    },
+    "budgetLineConfirmedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the match was confirmed (UTC)."
+    },
+    "withdrawnByAuthor": {
+      "type": "boolean",
+      "description": "Whether the author withdrew the submission behind the commitment. The commitment stays in the register and is marked."
+    },
+    "authorWithdrawnAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the author withdrew the submission (UTC)."
+    },
+    "pillar": {
+      "type": "string",
+      "enum": [
+        "local_government_autonomy",
+        "infrastructure",
+        "health",
+        "education",
+        "economy_and_jobs",
+        "agriculture_and_minerals",
+        "security"
+      ],
+      "description": "The manifesto pillar it serves."
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last status change (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "decisionId",
+    "submissionId",
+    "wardId",
+    "owner",
+    "costBand",
+    "targetDate",
+    "status",
+    "withdrawnByAuthor",
+    "pillar",
+    "updatedAt"
+  ]
+}

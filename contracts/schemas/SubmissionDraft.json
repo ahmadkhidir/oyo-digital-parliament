@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/submission-draft.json",
+  "title": "SubmissionDraft",
+  "description": "A partial submission held privately before publication, including one held for the assisted-intake daily allowance review.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the draft."
+    },
+    "authorId": {
+      "type": "string",
+      "description": "References the Member who will author the submission."
+    },
+    "recorderId": {
+      "type": "string",
+      "description": "References the StaffUser recording it, when it came from assisted intake."
+    },
+    "wardId": {
+      "type": "string",
+      "description": "References the Ward the draft is provisionally placed in."
+    },
+    "wardStatus": {
+      "type": "string",
+      "enum": [
+        "resolved",
+        "unresolved"
+      ],
+      "description": "Whether the draft has a recorded ward."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "issue",
+        "proposal"
+      ],
+      "description": "A problem, or a costed ask."
+    },
+    "body": {
+      "type": "string",
+      "description": "The draft text in the author's own words.",
+      "maxLength": 2000
+    },
+    "pillar": {
+      "type": "string",
+      "enum": [
+        "local_government_autonomy",
+        "infrastructure",
+        "health",
+        "education",
+        "economy_and_jobs",
+        "agriculture_and_minerals",
+        "security"
+      ],
+      "description": "The chosen manifesto pillar."
+    },
+    "locationText": {
+      "type": "string",
+      "description": "Where it is, in the resident's words.",
+      "maxLength": 300
+    },
+    "locationScope": {
+      "type": "string",
+      "enum": [
+        "in_state",
+        "out_of_state"
+      ],
+      "description": "Whether the location resolves inside Oyo State."
+    },
+    "costBand": {
+      "type": "string",
+      "enum": [
+        "under_5m",
+        "5m_to_20m",
+        "20m_to_100m",
+        "100m_to_500m",
+        "over_500m",
+        "unknown"
+      ],
+      "description": "The draft cost band."
+    },
+    "responsibleAuthority": {
+      "type": "string",
+      "description": "The body that would have to act.",
+      "maxLength": 200
+    },
+    "containsNamedEntity": {
+      "type": "boolean",
+      "description": "Whether the author declared a named person or company in an allegation."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "held_for_review"
+      ],
+      "description": "Private draft, or held because the assisted-intake daily allowance was exceeded."
+    },
+    "heldReason": {
+      "type": "string",
+      "description": "Why the draft is held, when it is.",
+      "maxLength": 500
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last edit time (UTC)."
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the draft is discarded (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "authorId",
+    "wardStatus",
+    "status",
+    "createdAt",
+    "updatedAt",
+    "expiresAt"
+  ]
+}

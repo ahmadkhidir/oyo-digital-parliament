@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/comment.json",
+  "title": "Comment",
+  "description": "A member's contribution to the discussion under a submission.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the comment."
+    },
+    "submissionId": {
+      "type": "string",
+      "description": "References the Submission it sits under."
+    },
+    "authorId": {
+      "type": "string",
+      "description": "References the Member who wrote it."
+    },
+    "body": {
+      "type": "string",
+      "description": "The comment text.",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "published",
+        "removed",
+        "held_for_legal",
+        "restored",
+        "withdrawn"
+      ],
+      "description": "Current visibility. Removal is a state change, never a delete."
+    },
+    "routingFlag": {
+      "type": "string",
+      "enum": [
+        "ordinary",
+        "abuse_or_threat",
+        "named_allegation",
+        "spam"
+      ],
+      "description": "Advisory label that orders the moderator's queue. It never changes status on its own, and it is never published."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "submissionId",
+    "authorId",
+    "body",
+    "status",
+    "createdAt"
+  ]
+}

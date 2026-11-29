@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/data-request.json",
+  "title": "DataRequest",
+  "description": "A member's request to see, correct, export or delete what the platform holds about them.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the request."
+    },
+    "memberId": {
+      "type": "string",
+      "description": "Personal data. References the Member making it."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "access",
+        "correction",
+        "export",
+        "deletion"
+      ],
+      "description": "What is being asked for."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "received",
+        "in_progress",
+        "completed",
+        "deferred_for_legal_hold",
+        "refused"
+      ],
+      "description": "Request state."
+    },
+    "legalHoldNote": {
+      "type": "string",
+      "description": "When deferred, the reason for the legal hold.",
+      "maxLength": 500
+    },
+    "legalHoldReviewAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the legal hold will next be reviewed (UTC). Present only while the request is deferred for a legal hold."
+    },
+    "outcomeReason": {
+      "type": "string",
+      "description": "The reason for a refusal or a deferred outcome.",
+      "maxLength": 1000
+    },
+    "fileReference": {
+      "type": "string",
+      "description": "The export file reference, once produced.",
+      "maxLength": 200
+    },
+    "completedById": {
+      "type": "string",
+      "description": "References the StaffUser who completed it."
+    },
+    "requestedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was made (UTC)."
+    },
+    "completedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it was fulfilled (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "memberId",
+    "type",
+    "status",
+    "requestedAt"
+  ]
+}

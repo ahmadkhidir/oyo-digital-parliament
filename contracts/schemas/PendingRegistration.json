@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/pending-registration.json",
+  "title": "PendingRegistration",
+  "description": "The form a self-registering resident submits before the one-time code is accepted. No Member account exists until this record is verified.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the pending registration."
+    },
+    "telephoneNumber": {
+      "type": "string",
+      "description": "Personal data. The number the code is sent to, in E.164 format.",
+      "pattern": "^\\+234[0-9]{10}$"
+    },
+    "fullName": {
+      "type": "string",
+      "description": "Personal data. The name entered before verification.",
+      "maxLength": 160
+    },
+    "displayName": {
+      "type": "string",
+      "description": "The public name the resident chose.",
+      "maxLength": 60
+    },
+    "declaredAge": {
+      "type": "integer",
+      "description": "Personal data. The declared age, checked against the 18 to 35 band.",
+      "minimum": 18,
+      "maximum": 35
+    },
+    "locale": {
+      "type": "string",
+      "enum": [
+        "en-NG",
+        "yo-NG"
+      ],
+      "description": "The interface language chosen at registration."
+    },
+    "codeSentAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the latest one-time code was sent (UTC)."
+    },
+    "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the pending record is discarded if the code is not accepted (UTC)."
+    },
+    "verifiedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the code was accepted (UTC)."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "telephoneNumber",
+    "fullName",
+    "displayName",
+    "declaredAge",
+    "locale",
+    "expiresAt",
+    "createdAt"
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/reservation.json",
+  "title": "Reservation",
+  "description": "One member's place, or waitlist position, at one session.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the reservation."
+    },
+    "sessionId": {
+      "type": "string",
+      "description": "References the Session."
+    },
+    "memberId": {
+      "type": "string",
+      "description": "References the Member holding it."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "reserved",
+        "waitlisted",
+        "cancelled"
+      ],
+      "description": "Current state."
+    },
+    "waitlistPosition": {
+      "type": "integer",
+      "description": "Position on the waitlist, when waitlisted.",
+      "minimum": 1
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "sessionId",
+    "memberId",
+    "status",
+    "createdAt"
+  ]
+}
