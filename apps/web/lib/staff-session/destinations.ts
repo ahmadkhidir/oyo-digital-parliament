@@ -11,7 +11,12 @@
 import type { StaffRole } from '@odp/domain';
 
 /** One destination the landing may show. */
-export type AdminDestinationKey = 'ward-review' | 'data-requests' | 'staff-credentials' | 'flags';
+export type AdminDestinationKey =
+  | 'queue'
+  | 'ward-review'
+  | 'data-requests'
+  | 'staff-credentials'
+  | 'flags';
 
 /** A destination's stable route and the panel id the landing anchors to. */
 export interface AdminDestination {
@@ -23,6 +28,7 @@ export interface AdminDestination {
 
 /** Every destination this phase implements. */
 const DESTINATIONS: Readonly<Record<AdminDestinationKey, AdminDestination>> = {
+  queue: { key: 'queue', href: '/admin/queue' },
   'ward-review': { key: 'ward-review', href: '/admin/wards/review' },
   'data-requests': { key: 'data-requests', href: '/admin/data-requests' },
   'staff-credentials': {
@@ -36,17 +42,19 @@ const DESTINATIONS: Readonly<Record<AdminDestinationKey, AdminDestination>> = {
 /**
  * The destinations a role may work.
  *
- * Response staff work the ward review queue. The operator may work every queue above except assisted
- * intake, and the Staff credentials panel and the release flag panel sit on the operator's own landing.
- * The remaining roles receive an empty list until the screens their permissions name ship in a later
- * phase; the landing then renders its Empty state rather than inventing a destination.
+ * Response staff work the decision queue and the ward review queue. The operator may work every queue
+ * above except assisted intake, and the Staff credentials panel and the release flag panel sit on the
+ * operator's own landing. The remaining roles receive an empty list until the screens their
+ * permissions name ship in a later phase; the landing then renders its Empty state rather than
+ * inventing a destination.
  */
 export function destinationsForRole(role: StaffRole): readonly AdminDestination[] {
   switch (role) {
     case 'response_staff':
-      return [DESTINATIONS['ward-review']];
+      return [DESTINATIONS['queue'], DESTINATIONS['ward-review']];
     case 'operator':
       return [
+        DESTINATIONS['queue'],
         DESTINATIONS['ward-review'],
         DESTINATIONS['data-requests'],
         DESTINATIONS['staff-credentials'],

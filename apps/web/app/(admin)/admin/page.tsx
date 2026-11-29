@@ -49,6 +49,8 @@ function credentialsOutcome(
 /** The catalogue key for one destination's label. */
 function labelFor(key: AdminDestinationKey, messages: ReturnType<typeof getMessages>): string {
   switch (key) {
+    case 'queue':
+      return messages.staff.queue.title;
     case 'ward-review':
       return messages.staff.wards.title;
     case 'data-requests':

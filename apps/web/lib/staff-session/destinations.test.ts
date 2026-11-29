@@ -8,19 +8,38 @@ import { describe, expect, it } from 'vitest';
 import { destinationsForRole, roleMayOpen } from './destinations';
 
 describe('admin destinations', () => {
-  it('gives response staff the ward review queue and nothing else', () => {
+  it('gives response staff the decision queue, the ward review queue and nothing else', () => {
     expect(destinationsForRole('response_staff').map((entry) => entry.key)).toEqual([
+      'queue',
       'ward-review',
     ]);
   });
 
   it('gives the operator the queues, the credential panel and the flag panel', () => {
     expect(destinationsForRole('operator').map((entry) => entry.key)).toEqual([
+      'queue',
       'ward-review',
       'data-requests',
       'staff-credentials',
       'flags',
     ]);
+  });
+
+  it('links the decision queue at /admin/queue for the roles that work it', () => {
+    expect(roleMayOpen('response_staff', 'queue')).toBe(true);
+    expect(roleMayOpen('operator', 'queue')).toBe(true);
+    expect(destinationsForRole('response_staff')).toContainEqual({
+      key: 'queue',
+      href: '/admin/queue',
+    });
+    for (const role of [
+      'ward_organiser',
+      'moderator',
+      'external_reviewer',
+      'legal_reviewer',
+    ] as const) {
+      expect(roleMayOpen(role, 'queue')).toBe(false);
+    }
   });
 
   it('refuses the flag panel to every role but the operator', () => {
