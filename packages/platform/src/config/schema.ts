@@ -726,6 +726,15 @@ export const VARIABLES: readonly VariableSpec[] = [
     min: 0,
     max: 300000,
   },
+  {
+    name: 'WORKER_SECRET',
+    group: 'worker',
+    description:
+      'Secret every scheduled job is authorised by (C-083 to C-088 Auth). The worker holds it and presents it before a job body runs; a deployment without one fails boot rather than running an obligation unauthorised. A local placeholder is rendered for development only.',
+    secret: true,
+    kind: 'text',
+    required: true,
+  },
 ];
 
 /** Every declared variable name, for a completeness assertion in the loader's tests. */
