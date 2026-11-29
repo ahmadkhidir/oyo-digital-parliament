@@ -35,6 +35,9 @@ const ANALYTICS_MIGRATION = '0003_analytics_event_sink';
 /** The fifth migration: one live account per number (`FEAT-001`). */
 const ONE_ACCOUNT_MIGRATION = '0004_one_account_per_number';
 
+/** The sixth migration: the durable `FeatureFlag` state (`C-069`). */
+const FEATURE_FLAG_MIGRATION = '0006_feature_flag';
+
 describe('initial migration', () => {
   it('builds every table, then drops them all through the down path and builds again', async () => {
     const database = await createTestDatabase();
@@ -43,10 +46,13 @@ describe('initial migration', () => {
         "select tablename from pg_tables where schemaname = 'public' order by tablename",
       );
       expect(tablesBefore.rows.map((row) => row.tablename)).toContain('ward');
-      expect(tablesBefore.rows).toHaveLength(35);
+      expect(tablesBefore.rows).toHaveLength(36);
 
-      // Each down path must run before the one it built on: the one-account rule is dropped first, then
-      // the analytics sink, the outbound queue, the credential and the initial schema.
+      // Each down path must run before the one it built on: the flag state is dropped first, then the
+      // one-account rule, the analytics sink, the outbound queue, the credential and the initial schema.
+      const downFeatureFlags = await readDownMigration(FEATURE_FLAG_MIGRATION);
+      await database.pool.query(downFeatureFlags);
+
       const downOneAccount = await readDownMigration(ONE_ACCOUNT_MIGRATION);
       await database.pool.query(downOneAccount);
 
@@ -79,7 +85,7 @@ describe('initial migration', () => {
       const tablesRebuilt = await database.pool.query<{ tablename: string }>(
         "select tablename from pg_tables where schemaname = 'public'",
       );
-      expect(tablesRebuilt.rows).toHaveLength(35);
+      expect(tablesRebuilt.rows).toHaveLength(36);
     } finally {
       await database.dispose();
     }
@@ -113,6 +119,8 @@ describe('initial migration', () => {
         'analytics_event_name_occurred_idx',
         'analytics_event_user_idx',
         'analytics_event_expiry_idx',
+        // C-069: one row per flag, read by name on every draft and by the operator panel.
+        'feature_flag_name_idx',
       ]) {
         expect(names, `missing index ${name}`).toContain(name);
       }

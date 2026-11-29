@@ -3,9 +3,9 @@
  *
  * The landing answers what the signed-in role may work now. It reads no member record: the greeting
  * and the destination list come from the staff session and the role's own mapping. The Staff
- * credentials panel is the operator's own destination and renders here (`C-093`); its list is read
- * inside a Suspense boundary so the panel has its declared loading state while the destinations are
- * already readable.
+ * credentials panel and the release flag panel are the operator's own destinations and render here
+ * (`C-093`, `C-069`); each reads its own list inside a Suspense boundary so the panel has its declared
+ * loading state while the destinations are already readable.
  */
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
@@ -19,6 +19,7 @@ import {
   type AdminDestinationKey,
 } from '../../../lib/staff-session/destinations';
 import { StaffCredentialsPanel, type CredentialsOutcome } from './_credentials/panel';
+import { FlagPanel, flagPanelOutcome } from './flags/panel';
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await resolveLocale();
@@ -54,6 +55,8 @@ function labelFor(key: AdminDestinationKey, messages: ReturnType<typeof getMessa
       return messages.staff.dataRequests.title;
     case 'staff-credentials':
       return messages.staff.admin.credentialsEntry;
+    case 'flags':
+      return messages.staff.admin.flagsEntry;
     default: {
       const unreachable: never = key;
       return unreachable;
@@ -82,6 +85,7 @@ export default async function AdminHomePage({
   const copy = messages.staff.admin;
   const destinations = destinationsForRole(access.staff.role);
   const outcome = credentialsOutcome(query);
+  const flagOutcome = flagPanelOutcome(query);
 
   return (
     <div className="flex flex-col gap-xl">
@@ -144,6 +148,31 @@ export default async function AdminHomePage({
           }
         >
           <StaffCredentialsPanel caller={staffCaller(access, locale)} outcome={outcome} />
+        </Suspense>
+      ) : null}
+
+      {access.staff.role === 'operator' ? (
+        <Suspense
+          fallback={
+            <section
+              id="release-flags"
+              aria-labelledby="release-flags-loading-heading"
+              aria-busy="true"
+              className="flex scroll-mt-xl flex-col gap-md border-t border-border pt-lg"
+            >
+              <h2
+                id="release-flags-loading-heading"
+                className="font-display text-h2 text-text-primary"
+              >
+                {copy.flagsHeading}
+              </h2>
+              <p className="max-w-prose text-body text-text-secondary">{copy.flagsBody}</p>
+              <p className="text-small text-text-secondary">{copy.flagsLoading}</p>
+              <div className="h-24 animate-pulse rounded-sm bg-surface-muted" aria-hidden="true" />
+            </section>
+          }
+        >
+          <FlagPanel caller={staffCaller(access, locale)} outcome={flagOutcome} />
         </Suspense>
       ) : null}
     </div>
