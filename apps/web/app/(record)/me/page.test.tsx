@@ -59,6 +59,8 @@ const holder = vi.hoisted(() => ({
   member: null as unknown,
   consents: [] as unknown[],
   submissions: [] as unknown[],
+  nextCursor: null as string | null,
+  lastQuery: null as unknown,
   backings: [] as unknown[],
   heldItems: [] as unknown[],
   requests: [] as unknown[],
@@ -95,8 +97,9 @@ vi.mock('./_lib/runtime', () => ({
         },
       },
       memberContent: {
-        async listSubmissions() {
-          return { rows: holder.submissions, nextCursor: null };
+        async listSubmissions(_memberId: string, query: unknown) {
+          holder.lastQuery = query;
+          return { rows: holder.submissions, nextCursor: holder.nextCursor };
         },
         async listHeldBackings() {
           return holder.backings;
@@ -166,6 +169,8 @@ describe('MyRecordPage (screens/13-my-record.md)', () => {
     holder.member = MEMBER;
     holder.consents = [];
     holder.submissions = [];
+    holder.nextCursor = null;
+    holder.lastQuery = null;
     holder.backings = [];
     holder.heldItems = [];
     holder.requests = [];
@@ -231,6 +236,176 @@ describe('MyRecordPage (screens/13-my-record.md)', () => {
     );
     expect(screen.getByText(copy.submissions.statuses.decided)).toBeInTheDocument();
     expect(screen.getByText(copy.submissions.decisions.commit)).toBeInTheDocument();
+  });
+
+  it('renders a referred decision with the authority it names', async () => {
+    holder.submissions = [
+      {
+        reference: 'ODP-004830',
+        status: 'decided',
+        decision: { type: 'refer', authority: 'Ministry of Works' },
+      },
+    ];
+    await renderPage();
+
+    expect(screen.getByText(copy.submissions.decisions.refer)).toBeInTheDocument();
+    expect(
+      screen.getByText(copy.submissions.authority.replace('{authority}', 'Ministry of Works')),
+    ).toBeInTheDocument();
+  });
+
+  it('renders a withdrawn submission with the note that keeps it on the record', async () => {
+    holder.submissions = [{ reference: 'ODP-004900', status: 'withdrawn', decision: null }];
+    await renderPage();
+
+    expect(screen.getByText(copy.submissions.statuses.withdrawn)).toBeInTheDocument();
+    expect(screen.getByText(copy.submissions.withdrawnNote)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open submission ODP-004900' })).toHaveAttribute(
+      'href',
+      '/s/ODP-004900',
+    );
+  });
+
+  it('renders a withheld submission with its status', async () => {
+    holder.submissions = [{ reference: 'ODP-004901', status: 'withheld', decision: null }];
+    await renderPage();
+
+    expect(screen.getByText(copy.submissions.statuses.withheld)).toBeInTheDocument();
+    expect(screen.queryByText(copy.submissions.withdrawnNote)).toBeNull();
+  });
+
+  it('lists the items a legal review is withholding, with the reviewer’s reason', async () => {
+    holder.heldItems = [
+      {
+        reference: 'cmt_01J9ZJ8K2M4N6P8Q1R3S5T7V9W',
+        reason: 'Withheld while a legal review checks a complaint about it.',
+      },
+    ];
+    await renderPage();
+
+    expect(screen.getByRole('heading', { name: copy.heldItems.heading })).toBeInTheDocument();
+    expect(
+      screen.getByText('Withheld while a legal review checks a complaint about it.'),
+    ).toBeInTheDocument();
+  });
+
+  it('explains an empty backing list rather than leaving the section blank', async () => {
+    await renderPage();
+
+    expect(screen.getByRole('heading', { name: copy.backings.heading })).toBeInTheDocument();
+    expect(screen.getByText(copy.backings.empty)).toBeInTheDocument();
+  });
+
+  it('lists the proposals the member backed with each backing state', async () => {
+    holder.backings = [
+      {
+        submissionReference: 'ODP-004102',
+        submissionStatus: 'awaiting_decision',
+        backingState: 'active',
+      },
+    ];
+    await renderPage();
+
+    expect(screen.getByRole('link', { name: 'ODP-004102' })).toHaveAttribute(
+      'href',
+      '/s/ODP-004102',
+    );
+    expect(screen.getByText(copy.submissions.statuses.awaiting_decision)).toBeInTheDocument();
+    expect(screen.getByText(copy.backings.states.active)).toBeInTheDocument();
+    expect(screen.queryByText(copy.backings.submissionWithdrawn)).toBeNull();
+  });
+
+  it('shows a backing as withdrawn when the proposal’s author withdrew it (FEAT-005)', async () => {
+    holder.backings = [
+      {
+        submissionReference: 'ODP-004700',
+        submissionStatus: 'withdrawn',
+        backingState: 'active',
+      },
+    ];
+    await renderPage();
+
+    expect(screen.getByText(copy.backings.states.withdrawn)).toBeInTheDocument();
+    expect(screen.getByText(copy.backings.submissionWithdrawn)).toBeInTheDocument();
+    expect(screen.queryByText(copy.backings.states.active)).toBeNull();
+  });
+
+  it('keeps a backing the member withdrew as their own withdrawal', async () => {
+    holder.backings = [
+      {
+        submissionReference: 'ODP-004701',
+        submissionStatus: 'decided',
+        backingState: 'withdrawn',
+      },
+    ];
+    await renderPage();
+
+    expect(screen.getByText(copy.backings.states.withdrawn)).toBeInTheDocument();
+    expect(screen.queryByText(copy.backings.submissionWithdrawn)).toBeNull();
+  });
+
+  it('pages older submissions by the contract cursor (C-032)', async () => {
+    holder.submissions = [{ reference: 'ODP-004821', status: 'awaiting_decision', decision: null }];
+    holder.nextCursor = 'cur_01J9Z6Q7D2V4B8N0M3X5C1';
+    await renderPage();
+
+    expect(screen.getByRole('navigation', { name: copy.submissions.pages })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: copy.submissions.more })).toHaveAttribute(
+      'href',
+      '/me?after=cur_01J9Z6Q7D2V4B8N0M3X5C1',
+    );
+    expect(screen.queryByRole('link', { name: copy.submissions.latest })).toBeNull();
+  });
+
+  it('carries an older page’s cursor into the read and offers the way back', async () => {
+    await renderPage({ after: 'cur_01J9Z6Q7D2V4B8N0M3X5C1' });
+
+    expect(holder.lastQuery).toMatchObject({ cursor: 'cur_01J9Z6Q7D2V4B8N0M3X5C1', limit: 20 });
+    expect(screen.getByRole('link', { name: copy.submissions.latest })).toHaveAttribute(
+      'href',
+      '/me',
+    );
+  });
+
+  it('drops a cursor that is not the contract form, reading the first page', async () => {
+    await renderPage({ after: MEMBER.id });
+
+    expect(holder.lastQuery).toEqual({ limit: 20 });
+    expect(screen.queryByRole('link', { name: copy.submissions.latest })).toBeNull();
+  });
+
+  it('puts no member identifier, telephone number or submitted word in an address', async () => {
+    holder.submissions = [
+      { reference: 'ODP-004821', status: 'withdrawn', decision: null },
+      {
+        reference: 'ODP-004822',
+        status: 'decided',
+        decision: { type: 'decline', authority: null },
+      },
+    ];
+    holder.backings = [
+      {
+        submissionReference: 'ODP-004102',
+        submissionStatus: 'withdrawn',
+        backingState: 'active',
+      },
+    ];
+    holder.nextCursor = 'cur_01J9Z6Q7D2V4B8N0M3X5C1';
+    const { container } = await renderPage();
+
+    const addresses = [...container.querySelectorAll('a')].map(
+      (link) => link.getAttribute('href') ?? '',
+    );
+    expect(addresses.length).toBeGreaterThan(0);
+    for (const address of addresses) {
+      expect(address).not.toContain(MEMBER.id);
+      expect(address).not.toContain(MEMBER.telephoneNumber);
+      expect(address).not.toContain(MEMBER.fullName);
+      expect(address).not.toContain(MEMBER.displayName);
+      expect(address).not.toMatch(/mbr_|tel_|\+234/);
+    }
+    // The one value the record puts in an address is its own opaque submission cursor.
+    expect(addresses).toContain('/me?after=cur_01J9Z6Q7D2V4B8N0M3X5C1');
   });
 
   it('names an unresolved ward and links to confirmation', async () => {
@@ -373,6 +548,9 @@ describe('MyRecordPage (screens/13-my-record.md)', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: yo.heading })).toBeInTheDocument();
     expect(screen.getByText(yo.submissions.heading)).toBeInTheDocument();
+    expect(screen.getByText(yo.submissions.emptyHeading)).toBeInTheDocument();
+    expect(screen.getByText(yo.backings.heading)).toBeInTheDocument();
+    expect(screen.getByText(yo.backings.empty)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: copy.heading })).toBeNull();
   });
 });

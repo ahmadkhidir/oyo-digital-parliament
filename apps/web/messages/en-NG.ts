@@ -348,9 +348,15 @@ export const enNG = {
       heading: 'Your submissions',
       emptyHeading: 'Nothing submitted yet',
       emptyBody:
-        'When you raise something in your ward it appears here with the campaign\u2019s answer. A submission takes a few minutes, and it stays on the public record.',
+        'When you raise something in your ward it appears here with the campaign\u2019s answer, which comes within twenty-one days. A submission takes a few minutes, and it stays on the public record.',
       emptyAction: 'Raise something',
       open: 'Open submission {reference}',
+      withdrawnNote:
+        'You withdrew this. It stays on the record marked withdrawn, and the backings it gathered stay recorded.',
+      authority: 'Referred to {authority}',
+      pages: 'More of your submissions',
+      more: 'Show older submissions',
+      latest: 'Back to your latest submissions',
       statuses: {
         awaiting_decision: 'Awaiting a decision',
         decided: 'Answered',
@@ -371,6 +377,8 @@ export const enNG = {
     backings: {
       heading: 'Proposals you backed',
       empty: 'You have not backed a proposal yet.',
+      submissionWithdrawn:
+        'The author withdrew this proposal, so your backing no longer stands. It stays recorded, and it is not counted.',
       states: {
         active: 'Active',
         withdrawn: 'Withdrawn',

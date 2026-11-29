@@ -13,6 +13,7 @@ import {
   correctionErrorWord,
   decisionStatusKey,
   decisionWord,
+  heldBackingWords,
   identityStateWord,
   readConsentSubmission,
   readCorrectionSubmission,
@@ -146,6 +147,21 @@ describe('My Record status words', () => {
     expect(consentStateWord(copy.consent, true)).toBe('Granted');
     expect(consentStateWord(copy.consent, false)).toBe('Withdrawn');
     expect(consentStateWord(copy.consent, null)).toBe('Not answered yet');
+  });
+
+  it('shows a held backing as withdrawn once the proposal itself was withdrawn (FEAT-005)', () => {
+    expect(
+      heldBackingWords(copy, { backingState: 'active', submissionStatus: 'awaiting_decision' }),
+    ).toEqual({ stateWord: 'Active', withdrawnByAuthor: false });
+    expect(
+      heldBackingWords(copy, { backingState: 'active', submissionStatus: 'withdrawn' }),
+    ).toEqual({ stateWord: 'Withdrawn', withdrawnByAuthor: true });
+    expect(
+      heldBackingWords(copy, { backingState: 'withdrawn', submissionStatus: 'decided' }),
+    ).toEqual({ stateWord: 'Withdrawn', withdrawnByAuthor: false });
+    expect(
+      heldBackingWords(copy, { backingState: 'voided', submissionStatus: 'awaiting_decision' }),
+    ).toEqual({ stateWord: 'Voided', withdrawnByAuthor: false });
   });
 
   it('names the correction failure under the control that produced it', () => {

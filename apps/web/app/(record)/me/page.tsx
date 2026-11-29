@@ -12,13 +12,17 @@
  *   stay available, because the right to ask is not suspended by a failed read.
  * - **No submissions yet / Populated** — the empty explanation with a route to raise something, or
  *   the member's submissions with their decisions.
+ * - **Older page** — the read pages the list; a member with more submissions than one page follows
+ *   the contract's cursor to the older ones and back, so no row is silently unreachable (`C-032`).
+ * - **Withdrawn** — a submission the member pulled keeps its row, its status and its backings.
  * - **Unresolved ward** — the account names the ward as unresolved and links to confirmation.
  * - **Request pending / Export ready / Delete deferred for legal hold** — `_shared/requests-panel`.
  * - **Consent states** — `_shared/consent-panel`, one toggle per optional purpose.
  *
  * Every interface string resolves from the catalogue; dates go through the Lagos calendar. No
  * personal value enters the URL: a refused correction leaves only a reason token and the opaque
- * digest that names its server-side echo.
+ * digest that names its server-side echo, and the only other address variable is the contract's own
+ * submission cursor, which carries a submission identifier and never the member's.
  */
 import { randomUUID } from 'node:crypto';
 import type { Metadata } from 'next';
@@ -34,6 +38,12 @@ import { getMyRecordRuntime, readWardName, resolveMyRecordSession } from './_lib
 import { readRecordEcho, recordEchoKey } from './_lib/echo';
 import { noticeForOutcome } from './_lib/outcome';
 import { formatRecordDate } from './_lib/dates';
+import {
+  LATEST_SUBMISSIONS_HREF,
+  SUBMISSION_PAGE_SIZE,
+  olderSubmissionsHref,
+  readSubmissionCursor,
+} from './_lib/page';
 import { AccountPanel } from './_shared/account-panel';
 import { ConsentPanel } from './_shared/consent-panel';
 import { BackingsPanel, HeldItemsPanel, SubmissionsPanel } from './_shared/submissions-panel';
@@ -161,6 +171,9 @@ export default async function MyRecordPage({ searchParams }: MyRecordPageProps) 
   }
 
   const runtime = await getMyRecordRuntime();
+  // The address's own page: an older page is asked for by the cursor the read issued, and a value
+  // that is not that cursor asks for the first page rather than travelling into the read.
+  const cursor = readSubmissionCursor(queryValue(query, 'after'));
   const result = await readMyRecord(
     {
       kind: 'member',
@@ -169,7 +182,10 @@ export default async function MyRecordPage({ searchParams }: MyRecordPageProps) 
       correlationId: newCorrelationId(),
     },
     runtime.ports,
-    { submissionLimit: 20 },
+    {
+      submissionLimit: SUBMISSION_PAGE_SIZE,
+      ...(cursor === null ? {} : { submissionCursor: cursor }),
+    },
   );
 
   if (!result.ok) {
@@ -240,7 +256,14 @@ export default async function MyRecordPage({ searchParams }: MyRecordPageProps) 
         heldItemCount={record.heldItems.length}
       />
 
-      <SubmissionsPanel copy={copy} submissions={record.submissions} />
+      <SubmissionsPanel
+        copy={copy}
+        submissions={record.submissions}
+        pagination={{
+          olderHref: result.nextCursor === null ? null : olderSubmissionsHref(result.nextCursor),
+          latestHref: cursor === null ? null : LATEST_SUBMISSIONS_HREF,
+        }}
+      />
       <HeldItemsPanel copy={copy} heldItems={record.heldItems} />
       <BackingsPanel copy={copy} backings={record.heldBackings} />
       <ConsentPanel

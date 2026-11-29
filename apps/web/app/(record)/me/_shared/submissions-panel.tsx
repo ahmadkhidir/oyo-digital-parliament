@@ -5,6 +5,12 @@
  * This is the loop the screen exists to close: every submission the member wrote, its status in
  * the member's own words, and the campaign's answer as a word plus a marker — never a colour
  * alone (`NFR-044`). The list is server-rendered; nothing here needs scripting.
+ *
+ * Two states are decided by a datum, so they render here rather than at a route boundary: a
+ * submission the member withdrew keeps its rows and their backings and says so, and a proposal the
+ * member backed that its author later withdrew shows that backing as withdrawn (`FEAT-005`). Older
+ * submissions are a plain link carrying the contract's own cursor, so a member with more rows than
+ * one page reaches all of them without scripting (`C-032`).
  */
 import type { ReactNode } from 'react';
 import { StatusLabel, focusRingClasses } from '@odp/ui';
@@ -12,20 +18,51 @@ import type { MyRecord } from '@odp/domain';
 import { interpolate } from '../../../../lib/i18n/format';
 import type { Messages } from '../../../../messages';
 import {
-  backingStateWord,
   decisionStatusKey,
   decisionWord,
+  heldBackingWords,
   submissionStatusWord,
 } from '../_lib/forms';
 
 const rowLinkClasses = `text-body-strong text-primary-700 underline underline-offset-2 hover:text-primary-900 ${focusRingClasses}`;
 
+const pageLinkClasses = `inline-flex min-h-button items-center text-primary-500 underline underline-offset-2 hover:text-primary-900 ${focusRingClasses}`;
+
+/** The page links a submission list carries, when the record has more rows than this page. */
+export interface SubmissionsPagination {
+  /** The next page of older submissions, when the record holds one (`C-032` `page.nextCursor`). */
+  readonly olderHref: string | null;
+  /** The member's latest page, when this render shows an older one. */
+  readonly latestHref: string | null;
+}
+
 export interface SubmissionsPanelProps {
   readonly copy: Messages['myRecord'];
   readonly submissions: readonly MyRecord['submissions'][number][];
+  readonly pagination: SubmissionsPagination;
 }
 
-export function SubmissionsPanel({ copy, submissions }: SubmissionsPanelProps): ReactNode {
+export function SubmissionsPanel({
+  copy,
+  submissions,
+  pagination,
+}: SubmissionsPanelProps): ReactNode {
+  const links =
+    pagination.olderHref === null && pagination.latestHref === null ? null : (
+      <nav aria-label={copy.submissions.pages} className="flex flex-wrap items-center gap-md">
+        {pagination.latestHref === null ? null : (
+          <a href={pagination.latestHref} className={pageLinkClasses}>
+            {copy.submissions.latest}
+          </a>
+        )}
+        {pagination.olderHref === null ? null : (
+          <a href={pagination.olderHref} className={pageLinkClasses}>
+            {copy.submissions.more}
+          </a>
+        )}
+      </nav>
+    );
+
   return (
     <section aria-labelledby="submissions-heading" className="flex flex-col gap-md">
       <h2 id="submissions-heading" className="text-h2 text-text-primary">
@@ -63,12 +100,25 @@ export function SubmissionsPanel({ copy, submissions }: SubmissionsPanelProps): 
                     {submissionStatusWord(copy, submission.status)}
                   </span>
                 </div>
+                {submission.status === 'withdrawn' ? (
+                  <p className="max-w-prose text-small text-text-secondary">
+                    {copy.submissions.withdrawnNote}
+                  </p>
+                ) : null}
                 {submission.decision === null || decision === null ? null : (
-                  <div>
+                  <div className="flex flex-col gap-xs">
                     <StatusLabel
                       statusKey={decisionStatusKey(submission.decision.type)}
                       word={decision}
                     />
+                    {submission.decision.authority === null ||
+                    submission.decision.authority.trim() === '' ? null : (
+                      <p className="max-w-prose text-small text-text-secondary">
+                        {interpolate(copy.submissions.authority, {
+                          authority: submission.decision.authority,
+                        })}
+                      </p>
+                    )}
                   </div>
                 )}
               </li>
@@ -76,6 +126,8 @@ export function SubmissionsPanel({ copy, submissions }: SubmissionsPanelProps): 
           })}
         </ul>
       )}
+
+      {links}
     </section>
   );
 }
@@ -125,20 +177,31 @@ export function BackingsPanel({ copy, backings }: BackingsPanelProps): ReactNode
         <p className="max-w-prose text-body text-text-secondary">{copy.backings.empty}</p>
       ) : (
         <ul className="flex flex-col">
-          {backings.map((backing) => (
-            <li
-              key={backing.submissionReference}
-              className="flex flex-wrap items-center justify-between gap-sm border-b border-border py-sm last:border-b-0"
-            >
-              <a href={`/s/${backing.submissionReference}`} className={rowLinkClasses}>
-                {backing.submissionReference}
-              </a>
-              <span className="text-small text-text-secondary">
-                {submissionStatusWord(copy, backing.submissionStatus)} {'\u2014'}{' '}
-                {backingStateWord(copy, backing.backingState)}
-              </span>
-            </li>
-          ))}
+          {backings.map((backing) => {
+            const words = heldBackingWords(copy, backing);
+            return (
+              <li
+                key={backing.submissionReference}
+                className="flex flex-col gap-xs border-b border-border py-sm last:border-b-0"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-sm">
+                  <a href={`/s/${backing.submissionReference}`} className={rowLinkClasses}>
+                    {backing.submissionReference}
+                  </a>
+                  <span className="flex flex-wrap items-center gap-sm text-small text-text-secondary">
+                    <span>{submissionStatusWord(copy, backing.submissionStatus)}</span>
+                    <span aria-hidden="true">{'\u2014'}</span>
+                    <span>{words.stateWord}</span>
+                  </span>
+                </div>
+                {words.withdrawnByAuthor ? (
+                  <p className="max-w-prose text-small text-text-secondary">
+                    {copy.backings.submissionWithdrawn}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
