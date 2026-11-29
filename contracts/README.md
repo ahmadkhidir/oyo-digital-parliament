@@ -8,10 +8,10 @@ One interface, one file, named `C-###-<slug>.<ext>`. The format follows the surf
 3.1 for HTTP/JSON, structured markdown for a library or a CLI surface. `AGENTS.md` carries the profile
 rules, the status vocabulary, the lifecycle and the conformance commands.
 
-`schemas/<Entity>.json` holds the 31 entity schemas emitted from `docs/OyoDigitalParliament/schema.md`.
+`schemas/<Entity>.json` holds the 32 entity schemas emitted from `docs/OyoDigitalParliament/schema.md`.
 They are generated: regenerate with `scaffold.mjs entities --emit` and never edit one by hand.
 
-**Contract version:** 2.0.0
+**Contract version:** 2.1.0
 
 ## Version history
 
@@ -33,6 +33,7 @@ later correction is a new row rather than an edit to an older one.
 | 1.6.4 | Gives the ward review queue its second work type. `C-055` takes a `work` value of `descriptions` (the unchanged unresolved-description list) or `residences`, which lists members whose ward is resolved and whose residence is not yet accepted, oldest registration first. |
 | 1.6.5 | Requires the reason on a refused residence review. `C-057` makes `notes` required when the decision is a rejection, matching the screen's rule that a refusal cannot be recorded without a stated reason, and leaves it optional on an acceptance. |
 | 2.0.0 | Structural migration to the `contracts/` directory: one file per interface, OpenAPI 3.1 for HTTP/JSON and structured markdown for library, RPC and job surfaces, with the 31 entity schemas emitted from `schema.md`. No field name, enum value, status code, error code or behaviour changed. |
+| 2.1.0 | Names the entities `C-069` reads and writes: `FeatureFlag`, the `ModelEvaluation` that authorises enabling a model flag, and the `StaffUser` recorded as the last change. States that `flag` is `FeatureFlag.name`, that the stored row rather than a cache is the authority on a flag's state, and that `fallback` is a release value rather than stored state. Emits `schemas/FeatureFlag.json`. `C-069` carries `frozen-revision-1`. No field, enum, status code, error code or behaviour changed. |
 
 ## Profiles in use
 
@@ -114,7 +115,7 @@ later correction is a new row rather than an edit to an older one.
 | C-066 | Data request queue read | Staff session HTTP | DataRequest | [C-066-data-request-queue-read.yaml](api/paths/C-066-data-request-queue-read.yaml) |
 | C-067 | Data request resolution | Staff session action | DataRequest, Member | [C-067-data-request-resolution.md](lib/C-067-data-request-resolution.md) |
 | C-068 | Staff account and role administration | Staff session action | StaffUser, StaffCredential | [C-068-staff-account-and-role-administration.md](lib/C-068-staff-account-and-role-administration.md) |
-| C-069 | Feature flag administration | Staff session action | — | [C-069-feature-flag-administration.md](lib/C-069-feature-flag-administration.md) |
+| C-069 | Feature flag administration | Staff session action | FeatureFlag, ModelEvaluation, StaffUser | [C-069-feature-flag-administration.md](lib/C-069-feature-flag-administration.md) |
 | C-092 | Staff authentication and staff session | Public and staff actions | StaffUser, StaffCredential, AuditEvent | [C-092-staff-authentication-and-staff-session.md](lib/C-092-staff-authentication-and-staff-session.md) |
 | C-070 | Identity and access boundary | Internal RPC | Member, StaffUser, Consent | [C-070-identity-and-access-boundary.md](lib/C-070-identity-and-access-boundary.md) |
 | C-071 | Ward reference boundary | Internal RPC | Ward, WardDescriptionReview | [C-071-ward-reference-boundary.md](lib/C-071-ward-reference-boundary.md) |

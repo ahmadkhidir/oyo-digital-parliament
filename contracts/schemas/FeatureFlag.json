@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/feature-flag.json",
+  "title": "FeatureFlag",
+  "description": "The live state of one release flag: whether it is on, the model capability it gates, and the last staff change to it. The row, not a cache, is the authority on a flag's state, so a restart never changes it. Every change is recorded as an AuditEvent, and the row carries current state rather than history.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the flag record."
+    },
+    "name": {
+      "type": "string",
+      "enum": [
+        "ward_candidate_suggestions",
+        "similar_submission_suggestions",
+        "moderation_routing",
+        "assisted_intake",
+        "budget_line_extraction",
+        "report_card_workbench",
+        "session_reservations"
+      ],
+      "description": "The flag's stable name. One row exists per flag, and a name is never reused for a different flag."
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Whether the flag is on. A row is created disabled, so no flag is live until a staff change turns it on."
+    },
+    "capability": {
+      "type": "string",
+      "enum": [
+        "ward_candidate",
+        "similar_submission",
+        "moderation_routing",
+        "budget_line_extraction"
+      ],
+      "description": "The model capability the flag gates: `ward_candidate` for `ward_candidate_suggestions`, `similar_submission` for `similar_submission_suggestions`, `moderation_routing` for `moderation_routing`, and `budget_line_extraction` for `budget_line_extraction`. Absent on a flag that gates no model."
+    },
+    "modelVersion": {
+      "type": "string",
+      "description": "The pinned model version the enabled capability serves. Present only while a model flag is enabled.",
+      "maxLength": 120
+    },
+    "modelEvaluationId": {
+      "type": "string",
+      "description": "References the ModelEvaluation that cleared the threshold for the pinned version and authorised the current enabling. Present only while a model flag is enabled; a model flag enabled without one is invalid."
+    },
+    "lastChangedById": {
+      "type": "string",
+      "description": "References the StaffUser who last changed the flag. Absent while the flag is still in its launch state."
+    },
+    "lastChangedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the flag last changed state (UTC). Absent while the flag is still in its launch state."
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "enabled"
+  ]
+}
