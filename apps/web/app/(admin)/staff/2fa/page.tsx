@@ -5,8 +5,8 @@
  * The screen is both the challenge and the one-time enrolment:
  *
  * - an enrolled challenge shows the six-digit field, the recovery-code door and the confirm action;
- * - an unenrolled challenge shows the `otpauth` secret, the recovery-code explanation and the
- *   six-digit field that finishes enrolment;
+ * - an unenrolled challenge shows the enrolment QR, then the text secret with its copy action, then
+ *   the six-digit field that finishes enrolment;
  * - the confirming answer's recovery codes render once, then the staff member opens the console.
  *
  * A session that has satisfied its factor leaves this screen for `/admin`, and a caller with no
@@ -27,7 +27,9 @@ import {
 import { FlowField } from '../../../(entry)/join/_shared/field';
 import { GuardedSubmit, OfflineNote } from '../../../(entry)/join/_shared/offline';
 import { StaffAuthScreen } from '../_shell/staff-auth-screen';
+import { CopySecret } from './_shared/copy-secret';
 import { DownloadCodes } from './_shared/download-codes';
+import { EnrolmentQr } from './_shared/enrolment-qr';
 import {
   beginStaffEnrolmentAction,
   confirmStaffEnrolmentAction,
@@ -151,12 +153,19 @@ export default async function StaffTotpPage({ searchParams }: TotpPageProps) {
           </form>
         ) : (
           <div className="flex flex-col gap-lg">
-            <div className="flex flex-col gap-xs rounded-sm border border-border p-md">
+            <div className="flex flex-col gap-sm rounded-sm border border-border p-md">
               <h2 className="font-display text-h3 text-text-primary">{copy.secretLabel}</h2>
+              <EnrolmentQr uri={enrolment.otpauthUri} label={copy.qrLabel} />
+              <p className="text-small text-text-secondary">{copy.qrHint}</p>
               <p className="break-all font-display text-body tabular-nums text-text-primary">
                 {enrolment.secret}
               </p>
-              <p className="break-all text-caption text-text-secondary">{enrolment.otpauthUri}</p>
+              <CopySecret
+                secret={enrolment.secret}
+                label={copy.copySecret}
+                copiedMessage={copy.secretCopied}
+                failedMessage={copy.secretCopyFailed}
+              />
               <p className="text-small text-text-secondary">{copy.secretHint}</p>
             </div>
             <form action={confirmStaffEnrolmentAction} className="flex flex-col gap-md">
