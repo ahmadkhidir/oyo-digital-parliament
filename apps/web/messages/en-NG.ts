@@ -861,6 +861,198 @@ export const enNG = {
       alreadyClosed: 'Another operator already closed this request.',
     },
   },
+  submit: {
+    title: 'Raise something',
+    heading: 'Raise something in your ward',
+    intro:
+      'Write it in your own words. What you publish appears on the public record with your display name and the ward you belong to.',
+    wardLabel: 'Recorded ward',
+    wardUnresolved: 'Not confirmed yet',
+    wardResolve: 'Confirm your ward',
+    requiredNote:
+      'An issue needs what is happening, where it is and a pillar. A proposal also needs a cost band and the authority responsible.',
+    requiredMarker: 'Required',
+    optionalMarker: 'For a proposal',
+    draftRestored: 'Your saved draft is here. Publish it when it is ready, or discard it.',
+    draftSaved: 'Your draft is saved. It stays private for thirty days.',
+    draftDiscarded: 'Your draft was discarded.',
+    draftExpired:
+      'That draft has expired and was removed. What you write now starts a new draft.',
+    draftMissing: 'That draft is no longer available. What you write now starts a new draft.',
+    draftUnavailable:
+      'Your draft could not be read just now. Nothing was changed; you can still write and publish, or try again in a moment.',
+    draftHeld:
+      'That draft is with an organiser for review. You can publish it once that review is done.',
+    draftSaveFailed:
+      'Your draft could not be saved. Nothing changed, and what you typed is still here.',
+    startFresh: 'Start a new submission',
+    loadingLabel: 'Loading the submission form',
+    errorHeading: 'The form could not be loaded',
+    errorBody: 'Nothing has changed. Try again in a moment.',
+    retry: 'Try again',
+    offline:
+      'You are offline. What you have written stays on this page, and publishing picks up when the connection returns.',
+    offlineSubmit: 'Publish when back online',
+    restoredLocal:
+      'We kept the text you last typed in this browser and put it back. Check it before you publish.',
+    dismissRestored: 'Dismiss',
+    type: {
+      legend: 'What are you raising?',
+      issue: 'An issue',
+      issueHint: 'Something that is wrong and needs an answer.',
+      proposal: 'A proposal',
+      proposalHint: 'Something that should be done, with a cost band and an authority.',
+    },
+    body: {
+      label: 'What is happening, or what should happen',
+      hint: 'Use your own words. Between 30 and 2,000 characters. The count below updates as you type.',
+      count: '{count} of {limit} characters',
+      short: 'At least {min} characters are needed to publish. You can still save it as a draft.',
+    },
+    pillar: {
+      label: 'Pillar',
+      hint: 'The manifesto pillar this belongs to. It is also the submission\u2019s category.',
+      choose: 'Choose a pillar',
+      options: {
+        local_government_autonomy: 'Local government autonomy',
+        infrastructure: 'Infrastructure',
+        health: 'Health',
+        education: 'Education',
+        economy_and_jobs: 'Economy and jobs',
+        agriculture_and_minerals: 'Agriculture and minerals',
+        security: 'Security',
+      },
+    },
+    location: {
+      label: 'Where is it?',
+      hint: 'Name the place the way you would say it, for example a market, a street or a junction.',
+      outOfAreaLabel: 'This place is outside Oyo State',
+      outOfAreaHint:
+        'The record still keeps it, but no decision is promised and it stays out of ward reporting.',
+    },
+    costBand: {
+      label: 'Cost band',
+      hint: 'A stated band, not a figure you have to work out. A proposal cannot publish without one.',
+      choose: 'Choose a cost band',
+      options: {
+        under_5m: 'Under \u20a65 million',
+        '5m_to_20m': '\u20a65 million to \u20a620 million',
+        '20m_to_100m': '\u20a620 million to \u20a6100 million',
+        '100m_to_500m': '\u20a6100 million to \u20a6500 million',
+        over_500m: 'Over \u20a6500 million',
+        unknown: 'I do not know',
+      },
+    },
+    authority: {
+      label: 'Who would have to act?',
+      hint: 'The authority responsible, for example a local government, a ministry or an agency.',
+    },
+    namedEntity: {
+      label: 'This names a person or company in an allegation',
+      hint: 'Tick this and the submission is held for legal review before it appears on the public record.',
+    },
+    saveDraft: 'Save and finish later',
+    savingDraft: 'Saving your draft',
+    publish: 'Publish',
+    publishing: 'Publishing',
+    discardDraft: 'Discard this draft',
+    discardHint: 'A discarded draft cannot be recovered.',
+    errors: {
+      heading: 'Check these fields',
+      generic: 'Check this field.',
+      type: { ENUM_MISMATCH: 'Choose an issue or a proposal.' },
+      body: {
+        REQUIRED: 'Write what is happening or what should happen.',
+        TOO_SHORT: 'Write at least 30 characters before publishing.',
+        TOO_LONG: 'That is longer than the 2,000-character limit. Shorten it before publishing.',
+      },
+      pillar: {
+        REQUIRED: 'Choose a pillar.',
+        ENUM_MISMATCH: 'Choose one of the seven pillars.',
+      },
+      locationText: {
+        REQUIRED: 'Say where this is.',
+        TOO_LONG: 'That location is longer than the 300-character limit.',
+      },
+      locationScope: {
+        REQUIRED: 'Say whether this place is inside Oyo State.',
+        ENUM_MISMATCH: 'Choose inside or outside Oyo State.',
+      },
+      costBand: {
+        REQUIRED: 'A proposal needs a cost band. Choose the band that fits.',
+        ENUM_MISMATCH: 'Choose one of the listed cost bands.',
+      },
+      responsibleAuthority: {
+        REQUIRED: 'A proposal needs the authority responsible.',
+        TOO_LONG: 'That authority name is longer than the 200-character limit.',
+      },
+      containsNamedEntity: {
+        PATTERN_MISMATCH: 'Choose whether the text names a person or company.',
+      },
+    },
+    outOfArea: {
+      heading: 'This place is outside Oyo State',
+      body: 'The submission will be recorded as out of area. No decision is promised, and it will not count towards your ward.',
+      continue: 'Publish as out of area',
+      back: 'Go back and change it',
+    },
+    rateLimited: {
+      heading: 'Too many submissions today',
+      body: 'Try again in {wait}. Nothing you wrote was lost.',
+    },
+    publishFailed: {
+      heading: 'The submission was not published',
+      body: 'Nothing was created. Every field is still here; try again.',
+    },
+    success: {
+      heading: 'Your submission is on the record',
+      referenceLabel: 'Reference',
+      awaiting: 'It is awaiting a decision. The campaign answers within twenty-one days.',
+      withheld:
+        'It is held for legal review before it appears on the public record. You will see it in My Record until the review ends.',
+      outOfArea:
+        'It is recorded as out of area. No decision is promised, and it stays out of ward reporting.',
+      queued: 'It is held durably and will be published as soon as the store accepts writes.',
+      open: 'Open the submission',
+      myRecord: 'See it in My Record',
+      another: 'Raise something else',
+    },
+    backed: {
+      heading: 'You backed the existing submission',
+      body: 'Your backing is recorded against {reference}. It is counted with the other backings on that record.',
+      open: 'Open the submission',
+      another: 'Raise something else',
+    },
+    similar: {
+      heading: 'Something similar is already on the record',
+      body: 'This is already in your ward. Backing it adds your support to one record instead of repeating it. Nothing is merged or blocked; you choose.',
+      candidateLabel: 'Existing submission',
+      reference: 'Reference {reference}',
+      backings: '{count} backings',
+      statusUnknown: 'Status unavailable',
+      shownNotice: 'A similar submission was found in your ward.',
+      back: 'Back this instead',
+      backing: 'Recording your backing',
+      continue: 'Publish mine anyway',
+      continuing: 'Publishing your submission',
+      unavailable:
+        'That suggestion is no longer available. Nothing was published; check your text and publish again.',
+      backFailed:
+        'Your backing was not recorded. Nothing has changed; back it again or publish your own submission.',
+      backDuplicate: 'You already back that submission. Your existing backing still stands.',
+      backWard: 'Confirm your ward before backing a submission.',
+      backWithdrawn: 'That submission was withdrawn, so it cannot be backed.',
+      backLimited: 'Too many backings today. Try again in {wait}.',
+      discardSuggestion: 'Go back to what I wrote',
+      statuses: {
+        awaiting_decision: 'Awaiting a decision',
+        decided: 'Answered',
+        withdrawn: 'Withdrawn',
+        out_of_area: 'Outside the area',
+        withheld: 'Withheld from publication',
+      },
+    },
+  },
   wait: {
     seconds: '{seconds} seconds',
     oneSecond: 'one second',

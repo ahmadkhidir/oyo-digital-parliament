@@ -851,6 +851,201 @@ export const yoNG: Messages = {
       alreadyClosed: 'Olùṣàkóso mìíràn ti parí ìbéèrè yìí.',
     },
   },
+  submit: {
+    title: 'Gbe ohun kan kalẹ̀',
+    heading: 'Gbe ohun kan kalẹ̀ ní agbègbè rẹ',
+    intro:
+      'Kọ ọ́ ní ọ̀rọ̀ ara rẹ. Ohun tí o bá tẹ̀ jáde máa farahàn nínú ìwé ìṣirò ìjànbulú pẹ̀lú orúkọ ìfihàn rẹ àti agbègbè tí o ti wà.',
+    wardLabel: 'Agbègbè tí a kọ',
+    wardUnresolved: 'A kò tíì jẹ́rìí rẹ̀',
+    wardResolve: 'Jẹ́rìí agbègbè rẹ',
+    requiredNote:
+      'Ìṣòro nílò ohun tó ń ṣẹlẹ̀, ibi tó wà àti ọ̀wọ̀n. Àbáwọlé tún nílò ìpín iye owó àti àjọ tó ń ṣe é.',
+    requiredMarker: 'Ó pọn dandan',
+    optionalMarker: 'Fún àbáwọlé',
+    draftRestored:
+      'Àkọsílẹ̀ rẹ tí o fipamọ́ wà níbí. Tẹ̀ ẹ́ jáde nígbà tí ó bá ṣetán, tàbí kí o sọnù.',
+    draftSaved: 'A ti fipamọ́ àkọsílẹ̀ rẹ. Ó máa wà ní ìkọ̀kọ̀ fún ọgbọ̀n ọjọ́.',
+    draftDiscarded: 'A ti sọnù àkọsílẹ̀ rẹ.',
+    draftExpired:
+      'Àkọsílẹ̀ yẹn ti parí, a sì yọ ọ́ kúrò. Ohun tí o bá kọ báyìí máa bẹ̀rẹ̀ àkọsílẹ̀ tuntun.',
+    draftMissing:
+      'Àkọsílẹ̀ yẹn kò sí mọ́. Ohun tí o bá kọ báyìí máa bẹ̀rẹ̀ àkọsílẹ̀ tuntun.',
+    draftUnavailable:
+      'A kò lè ka àkọsílẹ̀ rẹ báyìí. Kò sí ohun tó yí padà; o ṣì lè kọ, kí o sì tẹ̀ jáde, tàbí kí o gbìyànjú lẹ́ẹ̀kan sí i.',
+    draftHeld:
+      'Àkọsílẹ̀ yẹn wà lọ́wọ́ olùṣètò fún ìṣàyẹ̀wò. O lè tẹ̀ ẹ́ jáde nígbà tí ìṣàyẹ̀wò náà bá parí.',
+    draftSaveFailed:
+      'A kò lè fipamọ́ àkọsílẹ̀ rẹ. Kò sí ohun tó yí padà, ohun tí o kọ ṣì wà níbí.',
+    startFresh: 'Bẹ̀rẹ̀ ìfilọ́lẹ̀ tuntun',
+    loadingLabel: 'Ń gbé fọ́ọ̀mù ìfilọ́lẹ̀ wá',
+    errorHeading: 'A kò lè gbé fọ́ọ̀mù náà wá',
+    errorBody: 'Kò sí ohun tó yí padà. Gbìyànjú lẹ́ẹ̀kan sí i.',
+    retry: 'Gbìyànjú lẹ́ẹ̀kan sí i',
+    offline:
+      'O kò sí lórí ìsopọ̀. Ohun tí o kọ ṣì wà lójú ewé yìí, títẹ̀ jáde máa tẹ̀síwájú nígbà tí ìsopọ̀ bá padà.',
+    offlineSubmit: 'Tẹ̀ jáde nígbà tí ìsopọ̀ bá padà',
+    restoredLocal:
+      'A fipamọ́ ọ̀rọ̀ tí o kọ ní ìgbẹ̀yìn nínú aṣàwákiri yìí, a sì dá a padà. Yẹ̀ ẹ́ wò kí o tó tẹ̀ jáde.',
+    dismissRestored: 'Pa á tì',
+    type: {
+      legend: 'Kí ni o ń gbé kalẹ̀?',
+      issue: 'Ìṣòro',
+      issueHint: 'Ohun tí kò tọ́ tí ó nílò ìdáhùn.',
+      proposal: 'Àbáwọlé',
+      proposalHint: 'Ohun tí ó yẹ kí a ṣe, pẹ̀lú ìpín iye owó àti àjọ tó ń ṣe é.',
+    },
+    body: {
+      label: 'Ohun tó ń ṣẹlẹ̀, tàbí ohun tí ó yẹ kí ó ṣẹlẹ̀',
+      hint: 'Lo ọ̀rọ̀ ara rẹ. Láàrin 30 àti 2,000 lẹ́tà. Ìkàwé ẹ̀yà máa yí padà bí o ṣe ń kọ.',
+      count: '{count} nínú {limit} lẹ́tà',
+      short: 'Ó nílò ó kéré tán 30 lẹ́tà kí o tó tẹ̀ jáde. O ṣì lè fipamọ́ gẹ́gẹ́ bí àkọsílẹ̀.',
+    },
+    pillar: {
+      label: 'Ọ̀wọ̀n',
+      hint: 'Ọ̀wọ̀n ìkéde tí èyí bá mu. Òun ni ẹ̀ka ìfilọ́lẹ̀ náà pẹ̀lú.',
+      choose: 'Yan ọ̀wọ̀n kan',
+      options: {
+        local_government_autonomy: 'Òmìnira ìjọba ìbílẹ̀',
+        infrastructure: 'Àwọn ohun àmàyédé',
+        health: 'Ìlera',
+        education: 'Ẹ̀kọ́',
+        economy_and_jobs: 'Ọrọ̀ ajé àti iṣẹ́',
+        agriculture_and_minerals: 'Iṣẹ́ àgbẹ̀ àti àwọn kùsà ilẹ̀',
+        security: 'Ààbò',
+      },
+    },
+    location: {
+      label: 'Níbo ni ó wà?',
+      hint: 'Dárúkọ ibi náà bí ìwọ yóò ṣe sọ ọ́, bí ọjà, òpópónà tàbí oríta.',
+      outOfAreaLabel: 'Ibi yìí wà ní ẹ̀yìn Ìpínlẹ̀ Ọ̀yọ́',
+      outOfAreaHint:
+        'Ìwé ìṣirò ṣì máa gbà á, ṣùgbọ́n a kò ṣe ìlérí ìpinnu, kò sì ní kó nínú ìròyìn agbègbè.',
+    },
+    costBand: {
+      label: 'Ìpín iye owó',
+      hint: 'Ìpín tí a sọ, kì í ṣe iye tí ìwọ yóò ṣe ìṣirò. Àbáwọlé kò lè tẹ̀ jáde láìsí rẹ̀.',
+      choose: 'Yan ìpín iye owó',
+      options: {
+        under_5m: 'Kéré ju ₦mílíọ̀nù márùn-ún',
+        '5m_to_20m': '₦mílíọ̀nù márùn-ún sí ₦mílíọ̀nù ogún',
+        '20m_to_100m': '₦mílíọ̀nù ogún sí ₦mílíọ̀nù ọgọ́rùn-ún',
+        '100m_to_500m': '₦mílíọ̀nù ọgọ́rùn-ún sí ₦mílíọ̀nù ẹ̀ẹ́dẹ́gbẹ̀ta',
+        over_500m: 'Ju ₦mílíọ̀nù ẹ̀ẹ́dẹ́gbẹ̀ta lọ',
+        unknown: 'Mi ò mọ̀',
+      },
+    },
+    authority: {
+      label: 'Ta ni yóò ní láti ṣiṣẹ́?',
+      hint: 'Àjọ tó ń ṣe é, bí ìjọba ìbílẹ̀, ilé iṣẹ́ tàbí ẹ̀ka kan.',
+    },
+    namedEntity: {
+      label: 'Èyí dárúkọ ẹni tàbí ilé iṣẹ́ nínú ẹ̀sùn',
+      hint: 'Fi àmì síbí, a ó sì dá ìfilọ́lẹ̀ náà dúró fún ìṣàyẹ̀wò òfin kí ó tó farahàn nínú ìwé ìṣirò ìjànbulú.',
+    },
+    saveDraft: 'Fipamọ́ kí o sì parí nígbà mìíràn',
+    savingDraft: 'Ń fipamọ́ àkọsílẹ̀ rẹ',
+    publish: 'Tẹ̀ jáde',
+    publishing: 'Ń tẹ̀ jáde',
+    discardDraft: 'Sọnù àkọsílẹ̀ yìí',
+    discardHint: 'Àkọsílẹ̀ tí a sọnù kò lè padà wá.',
+    errors: {
+      heading: 'Yẹ àwọn ibi wọ̀nyí wò',
+      generic: 'Yẹ ibi yìí wò.',
+      type: { ENUM_MISMATCH: 'Yan ìṣòro tàbí àbáwọlé.' },
+      body: {
+        REQUIRED: 'Kọ ohun tó ń ṣẹlẹ̀ tàbí ohun tí ó yẹ kí ó ṣẹlẹ̀.',
+        TOO_SHORT: 'Kọ ó kéré tán 30 lẹ́tà kí o tó tẹ̀ jáde.',
+        TOO_LONG: 'Ó ju 2,000 lẹ́tà lọ. Sọ ọ́ kúrú kí o tó tẹ̀ jáde.',
+      },
+      pillar: {
+        REQUIRED: 'Yan ọ̀wọ̀n kan.',
+        ENUM_MISMATCH: 'Yan ọ̀kan nínú àwọn ọ̀wọ̀n méje.',
+      },
+      locationText: {
+        REQUIRED: 'Sọ ibi tí ó wà.',
+        TOO_LONG: 'Ibi náà ju 300 lẹ́tà lọ.',
+      },
+      locationScope: {
+        REQUIRED: 'Sọ bóyá ibi yìí wà nínú Ìpínlẹ̀ Ọ̀yọ́.',
+        ENUM_MISMATCH: 'Yan nínú tàbí ẹ̀yìn Ìpínlẹ̀ Ọ̀yọ́.',
+      },
+      costBand: {
+        REQUIRED: 'Àbáwọlé nílò ìpín iye owó. Yan èyí tí ó bá mu.',
+        ENUM_MISMATCH: 'Yan ọ̀kan nínú àwọn ìpín iye owó tí a tò.',
+      },
+      responsibleAuthority: {
+        REQUIRED: 'Àbáwọlé nílò àjọ tó ń ṣe é.',
+        TOO_LONG: 'Orúkọ àjọ náà ju 200 lẹ́tà lọ.',
+      },
+      containsNamedEntity: {
+        PATTERN_MISMATCH: 'Yan bóyá ọ̀rọ̀ náà dárúkọ ẹni tàbí ilé iṣẹ́.',
+      },
+    },
+    outOfArea: {
+      heading: 'Ibi yìí wà ní ẹ̀yìn Ìpínlẹ̀ Ọ̀yọ́',
+      body: 'A máa kọ ìfilọ́lẹ̀ náà gẹ́gẹ́ bí ó ti wà ní ẹ̀yìn agbègbè. A kò ṣe ìlérí ìpinnu, kò sì ní kó nínú ìròyìn agbègbè rẹ.',
+      continue: 'Tẹ̀ jáde gẹ́gẹ́ bí ó ti wà ní ẹ̀yìn agbègbè',
+      back: 'Padà lọ yí ibi náà padà',
+    },
+    rateLimited: {
+      heading: 'Ọ̀pọ̀ ìfilọ́lẹ̀ lónìí',
+      body: 'Gbìyànjú lẹ́ẹ̀kan sí i ní {wait}. Kò sí ohun tí o kọ tó sọnù.',
+    },
+    publishFailed: {
+      heading: 'A kò tẹ̀ ìfilọ́lẹ̀ náà jáde',
+      body: 'Kò sí ohun tí a dá. Gbogbo ibi ṣì wà níbí; gbìyànjú lẹ́ẹ̀kan sí i.',
+    },
+    success: {
+      heading: 'Ìfilọ́lẹ̀ rẹ wà nínú ìwé ìṣirò',
+      referenceLabel: 'Ìtọ́kasí',
+      awaiting: 'Ó ń dúró fún ìpinnu. Ìpolongo máa dáhùn láàrin ọjọ́ kọkànlélógún.',
+      withheld:
+        'A dá a dúró fún ìṣàyẹ̀wò òfin kí ó tó farahàn nínú ìwé ìṣirò ìjànbulú. O máa rí i nínú Ìṣirò mi títí ìṣàyẹ̀wò náà yóò fi parí.',
+      outOfArea:
+        'A kọ ọ́ gẹ́gẹ́ bí ó ti wà ní ẹ̀yìn agbègbè. A kò ṣe ìlérí ìpinnu, kò sì ní kó nínú ìròyìn agbègbè.',
+      queued:
+        'A ti gbà á sílẹ̀ ní ààbò, a ó sì tẹ̀ ẹ́ jáde nígbà tí ibi ìpamọ́ bá gba àwọn àkọsílẹ̀.',
+      open: 'Ṣí ìfilọ́lẹ̀ náà',
+      myRecord: 'Wo ó nínú Ìṣirò mi',
+      another: 'Gbe ohun mìíràn kalẹ̀',
+    },
+    backed: {
+      heading: 'O ti ṣe àtìlẹ́yìn ìfilọ́lẹ̀ tó wà tẹ́lẹ̀',
+      body: 'A kọ àtìlẹ́yìn rẹ mọ́ {reference}. A máa kà á pẹ̀lú àwọn àtìlẹ́yìn mìíràn lórí ìwé ìṣirò yẹn.',
+      open: 'Ṣí ìfilọ́lẹ̀ náà',
+      another: 'Gbe ohun mìíràn kalẹ̀',
+    },
+    similar: {
+      heading: 'Ohun tó jọra ti wà nínú ìwé ìṣirò',
+      body: 'Èyí ti wà ní agbègbè rẹ. Àtìlẹ́yìn rẹ máa fi àtìlẹ́yìn rẹ kún ìwé ìṣirò kan dípò àtúnṣe ọ̀rọ̀. A kò dà wọ́n pọ̀, a kò sì dí ọ̀nà; ìwọ ni ó yan.',
+      candidateLabel: 'Ìfilọ́lẹ̀ tó wà tẹ́lẹ̀',
+      reference: 'Ìtọ́kasí {reference}',
+      backings: 'Àtìlẹ́yìn {count}',
+      statusUnknown: 'Ipò kò sí',
+      shownNotice: 'A rí ìfilọ́lẹ̀ tó jọra ní agbègbè rẹ.',
+      back: 'Ṣe àtìlẹ́yìn èyí dípò',
+      backing: 'Ń kọ àtìlẹ́yìn rẹ',
+      continue: 'Tẹ̀ tèmi jáde bí ó ti wù',
+      continuing: 'Ń tẹ̀ ìfilọ́lẹ̀ rẹ jáde',
+      unavailable:
+        'Àbá yẹn kò sí mọ́. A kò tẹ̀ ohunkóhun jáde; yẹ ọ̀rọ̀ rẹ wò kí o sì tẹ̀ ẹ́ jáde lẹ́ẹ̀kan sí i.',
+      backFailed:
+        'A kò kọ àtìlẹ́yìn rẹ. Kò sí ohun tó yí padà; tún ṣe é tàbí kí o tẹ̀ ìfilọ́lẹ̀ rẹ jáde.',
+      backDuplicate: 'O ti ń ṣe àtìlẹ́yìn ìfilọ́lẹ̀ yẹn. Àtìlẹ́yìn rẹ tó wà ṣì dúró.',
+      backWard: 'Jẹ́rìí agbègbè rẹ kí o tó ṣe àtìlẹ́yìn ìfilọ́lẹ̀ kan.',
+      backWithdrawn: 'Olùkọ́ fagi lé ìfilọ́lẹ̀ yẹn, nítorí náà a kò lè ṣe àtìlẹ́yìn rẹ̀.',
+      backLimited: 'Ọ̀pọ̀ àtìlẹ́yìn lónìí. Gbìyànjú lẹ́ẹ̀kan sí i ní {wait}.',
+      discardSuggestion: 'Padà sí ohun tí mo kọ',
+      statuses: {
+        awaiting_decision: 'Ń dúró fún ìpinnu',
+        decided: 'A ti dáhùn',
+        withdrawn: 'A ti fagi lé e',
+        out_of_area: 'Ní ẹ̀yìn agbègbè',
+        withheld: 'A dá a dúró kúrò nínú ìtẹ̀jáde',
+      },
+    },
+  },
   wait: {
     seconds: '{seconds} àáyá',
     oneSecond: 'àáyá kan',
