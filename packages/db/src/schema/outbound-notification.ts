@@ -64,7 +64,10 @@ function inList(column: AnyPgColumn, values: readonly string[]) {
 export const outboundNotification = pgTable(
   'outbound_notification',
   {
-    /** `C-001` `ntf_` identifier (`CONTRACTS.md` Identifier prefixes). */
+    /**
+     * `C-001` `ntf_` identifier, per the prefix table in
+     * `contracts/lib/C-001-shared-request-response-and-failure-conventions.md`.
+     */
     id: text('id').primaryKey(),
     /** `C-076` `channel`. */
     channel: text('channel').notNull(),

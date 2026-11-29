@@ -24,7 +24,7 @@ the only package allowed to talk to a model provider. The issue's `Own` paths ar
 outside `Own` is read-only.
 
 Read-only inputs: `architecture.md` for the Notification Service, Object Storage, Read Cache and External
-Integrations; `CONTRACTS.md` `C-036` for signed download, `C-076` for the notification boundary, `C-075`
+Integrations; `contracts/` `C-036` for signed download, `C-076` for the notification boundary, `C-075`
 and `C-086` for what the cache serves and who invalidates it, and `C-088` for the handover snapshot;
 `schema.md` for identifier prefixes and enum spellings; `nfr.md` `NFR-021` and `NFR-024` for credential
 handling, plus its data-protection requirements for any provider that leaves the region. The specification

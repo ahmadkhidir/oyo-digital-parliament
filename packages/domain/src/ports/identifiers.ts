@@ -25,8 +25,9 @@ export interface IdentifierPort {
  * The entity prefixes the platform mints.
  *
  * This is the closed vocabulary behind {@link IdentifierPort.next}. It is exported so a use case can
- * name its kind without spelling a literal, and it mirrors the prefixes `CONTRACTS.md` prints for the
- * entities in `schema.md`.
+ * name its kind without spelling a literal, and it mirrors the prefixes
+ * `contracts/lib/C-001-shared-request-response-and-failure-conventions.md` prints for the entities in
+ * `schema.md`.
  */
 export type IdentifierPrefix =
   | 'wrd'

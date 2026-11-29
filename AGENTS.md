@@ -53,7 +53,7 @@ submodule pointer is bumped here.
 | Task status | Issue state | `gh issue view <n> --json state` |
 | In flight | Pull requests | `gh pr list --state open` |
 | Why a choice | `.decisions/` | `ls .decisions/`, `git log -- .decisions/` |
-| Interfaces | `CONTRACTS.md` | the `C-###` entry |
+| Interfaces | `contracts/` | the `C-###` file and its index row in `contracts/README.md` |
 | Asset paths | `assets/ASSETS.md` | the `A-###` row |
 | Area rules | nearest `AGENTS.md` | `git ls-files '*AGENTS.md'` |
 | Done | this file | Definition of Done and Verification |
@@ -90,10 +90,16 @@ Changing a stack choice is a decision: record it in `.decisions/` and update thi
 ```text
 .
 ├── AGENTS.md                     # coordinator manual (this file)
-├── CONTRACTS.md                  # frozen interfaces, C-001 onward
 ├── README.md                     # human-facing repository guide
 ├── .decisions/                   # append-only architecture decisions
 ├── .github/                      # issue, PR and CI configuration
+├── contracts/                    # frozen interfaces, one file per C-###
+│   ├── README.md                 # the index: one row per contract
+│   ├── AGENTS.md                 # profiles, status vocabulary, conformance checks
+│   ├── api/                      # OpenAPI 3.1 root and one Path Item per HTTP interface
+│   ├── lib/                      # server actions, internal RPC, cross-cutting conventions
+│   ├── cli/                      # scheduled jobs
+│   └── schemas/                  # entity schemas emitted from schema.md
 ├── docs/                         # specification submodule (read-only from code tasks)
 │   └── OyoDigitalParliament/     # the document set
 ├── assets/                       # visual asset ledger and generated files
@@ -146,11 +152,14 @@ the boundary.
 
 Every task is exactly one class:
 
-- `implement` — writes product code, assets, and configuration under the issue's `Own` paths.
+- `implement` — writes product code, configuration, and tests for the behaviour it adds, under the
+  issue's `Own` paths.
 - `fix` — corrects a defect against an existing requirement, under the issue's `Own` paths.
+- `refactor` — restructures existing code with no behaviour change, under the issue's `Own` paths.
 - `verify` — writes test files and test configuration only, under the phase gate.
 - `spec` — writes only under `docs/OyoDigitalParliament/`, governed by `docs/AGENTS.md`. Always executed
   in an isolated subagent.
+- `asset` — writes asset paths only, governed by `assets/AGENTS.md` and `assets/ASSETS.md`.
 - `chore` — tooling, CI, or repository plumbing with no product behaviour.
 
 ## Build workflow
@@ -185,15 +194,15 @@ Every task is exactly one class:
    - foundational assets: generate every pending core brand asset in `assets/ASSETS.md` that Phase 0
      owns (mark, forms, favicon, lockups, pillar icons), after any branding gap is settled.
    Roadmap feature phases (Phase 1 onward) are strictly blocked by Phase 0.
-4. **Confirm frozen contracts.** `CONTRACTS.md` is frozen at version 1.0.0. Verify that every interface
-   a task depends on is `Frozen` before dispatch. An interface change is a `change-request` issue and a
-   PR that updates both sides; never deviate silently.
+4. **Confirm frozen contracts.** Verify that every `contracts/` file a task cites is `frozen` before that
+   task dispatches. An interface change is a `change-request` issue and a PR that updates the contract
+   file and both sides; never deviate silently.
 5. **Draft the dispatch plan.** One phase issue for Phase 0 and one phase issue per roadmap phase, each
    parented with child task issues.
    - **Declare the Phase Specification Slice:** in each phase issue, record the complete slice the phase
      delivers: roadmap features (`FEAT-###`), screens (`screens/*.md`), data entities (`schema.md`),
-     contracts (`C-###`), telemetry events (`EVT-###`), quantitative NFRs (`nfr.md`), and the relevant
-     launch gates.
+     contracts (`contracts/` `C-###`), telemetry events (`EVT-###`), quantitative NFRs (`nfr.md`), and
+     the relevant launch gates.
    - **Decompose across areas and contracts for parallel dispatch:** slice features by area and frozen
      `C-###` so workers run concurrently:
      - *Client & presentation:* `apps/web` and `packages/ui`, mapped to screen specifications and tokens,
@@ -228,8 +237,8 @@ stop it at any point.
 - **The graph is the schedule.** A task is ready when it is in the lowest open phase and every issue
   blocking it is closed. Tasks with no edge between them may run at the same time and in any order. The
   parent phase groups its tasks; it does not order them.
-- **A frozen contract is a precondition.** An issue whose `C-###` is not `Frozen` is not ready, even with
-  its blockers closed.
+- **A frozen contract is a precondition.** An issue whose `C-###` is not `frozen` in its `contracts/`
+  file is not ready, even with its blockers closed.
 - **Subagent dispatch prompt.** When dispatching a subagent for a task, the prompt is strictly the issue
   identifier:
 
@@ -258,7 +267,7 @@ stop it at any point.
 
 Every task is an issue from `.github/ISSUE_TEMPLATE/task.md`, parented to its phase issue, with:
 
-- `Class` — implement, fix, verify, spec, or chore.
+- `Class` — implement, fix, refactor, verify, spec, asset, or chore.
 - `Own` — the paths the task may write; everything outside `Own` is read-only. The nearest `AGENTS.md`
   at or above `Own` governs the work.
 - `Depends on` — the issue numbers that must close first, or `none`. The issue's blocked-by links mirror
@@ -274,13 +283,39 @@ board.
 
 ## Contracts
 
-`CONTRACTS.md` holds one entry per interface: `C-001` onward, frozen at the published contract version. Each entry
-names its surface — server action, route handler, internal RPC, or worker secret — its auth, its request
-and response shapes, and its error codes.
+`contracts/` holds one file per interface: `C-###-<slug>.<ext>`, one index row per file in
+`contracts/README.md`, and one manual in `contracts/AGENTS.md` that carries the profile table and each
+profile's conformance command.
 
-`Frozen` means both sides agree; `Implemented` means it shipped and conforms. A change after `Frozen` is
-a `change-request` issue and a PR that updates both sides. Field names, enum values and required arrays
-come from `docs/OyoDigitalParliament/schema.md`; they are not negotiable in code.
+The file format is the profile for its surface. This product uses two:
+
+- **OpenAPI 3.1** for HTTP/JSON route handlers: one root `contracts/api/openapi.yaml` with a `paths` map,
+  and one Path Item per interface under `contracts/api/paths/`.
+- **Structured markdown** with front matter for server actions, internal RPC, scheduled jobs, and
+  cross-cutting conventions, under `contracts/lib/` and `contracts/cli/`. An interface with more than one
+  transport stays one file and records the transport in its synopsis.
+
+The index and the tree never drift: every contract file has a row, every row resolves to a file whose
+name starts with its ID, and `C-###` is the permanent anchor that issues, PRs, and code docstrings cite.
+
+A contract is a specification, not code: shape, transport, status codes, guarantees, and no behaviour.
+Entity properties come from `docs/OyoDigitalParliament/schema.md` and are referenced, never retyped;
+`contracts/schemas/` holds them as JSON Schema, generated with
+`node "C:\Users\khidi\.agents\skills\vanguard-scaffold\scripts\scaffold.mjs" entities --emit` and never
+edited by hand.
+
+`frozen` means both sides agree; `implemented` means it shipped and conforms; `frozen-revision-N` means
+it changed after freezing. Status lives in the contract file, not in the index. A change after `frozen`
+is a `change-request` issue and a PR that updates both sides. Field names, enum values and required
+arrays are not negotiable in code.
+
+## Assets
+
+`assets/ASSETS.md` is the ledger: one row per slot (`A-###`), plus one family block per family carrying
+the canonical prompt, settings, palette, invariants, and variants. `assets/AGENTS.md` is the asset area's
+manual: how a slot becomes a file, and what may not change. The user is the sole authority on what
+exists and where; agents read the ledger and never invent a missing asset. Asset work writes only the
+asset paths its issue owns.
 
 ## In-flight feedback and defect triage
 
@@ -304,8 +339,8 @@ Follow this protocol:
    - For requirement shifts or new features: dispatch an isolated subagent under `docs/AGENTS.md` to
      update the specification first, commit it, and bump the submodule pointer; then draft the
      implementation tasks.
-   - For interface or data-schema changes: file a `change-request` issue to revise `CONTRACTS.md` before
-     writing application code.
+   - For interface or data-schema changes: file a `change-request` issue for the `C-###` and update its
+     contract file under `contracts/` before writing application code.
 
 ## Definition of Done
 
@@ -326,7 +361,7 @@ A phase is done when its gate task passes and the phase issue closes.
 
 A phase is verified after all its tasks are done.
 
-Inputs: the phase's tasks, `CONTRACTS.md`, the acceptance criteria those issues name, the parent phase's
+Inputs: the phase's tasks, `contracts/`, the acceptance criteria those issues name, the parent phase's
 Specification Slice, the quality bar in `nfr.md`, and the commands in this file.
 
 1. Build the deliverable the way it ships and boot it. A green suite is not proof it runs; the build and
@@ -399,8 +434,8 @@ The canonical commands are created and verified in Phase 0. Until then, only the
   body, a commit message, or a code comment. Cite the permanent anchor (`FEAT-###`, `NFR-###`,
   `EVT-###`, `C-###`) and let the reader with access follow it.
 - Branch naming: `<class>/<issue-number>-<slug>` where `<class>` matches the task class — `implement`,
-  `fix`, `verify`, `spec`, or `chore` — `<issue-number>` is the GitHub issue number without `#`, and
-  `<slug>` is a short kebab-case description or spec anchor (for example
+  `fix`, `refactor`, `verify`, `spec`, `asset`, or `chore` — `<issue-number>` is the GitHub issue number
+  without `#`, and `<slug>` is a short kebab-case description or spec anchor (for example
   `implement/12-feat-001-auth`).
 - Conventional Commits. Commits link the specification and the issue, for example
   `Implements: FEAT-001` and `Fixes #12`.

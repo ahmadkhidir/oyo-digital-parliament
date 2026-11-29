@@ -21,7 +21,7 @@ rule that exists only to shape one screen is a screen concern and stays out of t
 second caller could break by forgetting it belongs here.
 
 Read-only inputs: `docs/OyoDigitalParliament/schema.md` for field names, enum spellings and required
-fields; `CONTRACTS.md` for the failure taxonomy and the boundary envelopes; `analytics.md` for event names
+fields; `contracts/` for the failure taxonomy and the boundary envelopes; `analytics.md` for event names
 and their permitted properties; the relevant `features/FEAT-###.md` for behaviour. The specification is
 the source of truth for *what*; this document governs *how*.
 
@@ -48,7 +48,7 @@ the source of truth for *what*; this document governs *how*.
 - `src/errors.ts` — the `DomainError` type: a `code` taken from the `C-001` taxonomy, a stable
   upper-snake `cause` token naming the specific reason, a `fields` map for validation, and the contract's
   recovery metadata where an entry defines it. Adding a failure mode adds a `cause`; a new `code` is a
-  change request against `CONTRACTS.md`.
+  change request against `contracts/lib/C-001-shared-request-response-and-failure-conventions.md`.
 - `src/index.ts` — the package's public surface: types, policies, and the per-module use-case factories.
   Nothing else is exported from the package root.
 - Tests sit beside the unit they test: `policies.test.ts` beside the policy, and a test file beside the
