@@ -1,6 +1,6 @@
 # packages/inference
 
-This package is the platform's only path to a model provider: the gateway that strips identifiers, enforces the pinned version, timeout and spend ceiling per capability, the four capability implementations it serves, and the evaluation harness that measures each one against its judged bar before a version is promoted. Root `AGENTS.md` is the coordinator's manual: read it for repository-wide workflow, dispatch, and verification gates. The specification in `docs/OyoDigitalParliament/` states what the capabilities must achieve; `CONTRACTS.md` `C-078` to `C-082` states the wire shapes; this file states how code here is built.
+This package is the platform's only path to a model provider: the gateway that strips identifiers, enforces the pinned version, timeout and spend ceiling per capability, the four capability implementations it serves, and the evaluation harness that measures each one against its judged bar before a version is promoted. Root `AGENTS.md` is the coordinator's manual: read it for repository-wide workflow, dispatch, and verification gates. The specification in `docs/OyoDigitalParliament/` states what the capabilities must achieve; `contracts/lib/` `C-078` to `C-082` state the wire shapes; this file states how code here is built.
 
 ## Scope
 

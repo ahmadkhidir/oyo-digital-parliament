@@ -15,7 +15,7 @@ has been written yet.
 |---|---|
 | A coding agent or engineer | [`AGENTS.md`](AGENTS.md) — the coordinator manual, then the nearest area `AGENTS.md` |
 | Looking for the product definition | [`docs/OyoDigitalParliament/overview.md`](docs/OyoDigitalParliament/overview.md) |
-| Implementing an interface | [`CONTRACTS.md`](CONTRACTS.md) - frozen contracts `C-001` to `C-091` |
+| Implementing an interface | [`contracts/README.md`](contracts/README.md) — one file per interface, `C-001` to `C-093` |
 | Working on visuals | [`assets/ASSETS.md`](assets/ASSETS.md) — slots `A-001` to `A-043` |
 | Reviewing a technical choice | [`.decisions/`](.decisions/) — append-only ADRs |
 | Planning the build | [`docs/OyoDigitalParliament/roadmap.md`](docs/OyoDigitalParliament/roadmap.md) |
@@ -30,6 +30,7 @@ packages/ui/            Design tokens, primitives, record components
 packages/inference/     Inference gateway, de-identification, evaluation harness
 services/worker/        Scheduled obligations: overdue check, report cards, handover
 assets/                 Visual asset ledger and generated files
+contracts/              Frozen interfaces, one file per C-###, plus generated entity schemas
 docs/                   Specification, mounted as a git submodule
 ```
 

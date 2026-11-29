@@ -48,7 +48,7 @@ export function integerKind(
   return max === undefined ? { type: 'integer', min } : { type: 'integer', min, max };
 }
 
-/** One of a closed set of values, spelled exactly as `schema.md` or `CONTRACTS.md` spells them. */
+/** One of a closed set of values, spelled exactly as `schema.md` or `contracts/` spells them. */
 export function enumKind(values: readonly string[]): {
   readonly type: 'enum';
   readonly values: readonly string[];

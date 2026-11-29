@@ -23,9 +23,9 @@ decision. The issue's `Own` paths are binding; everything outside `Own` is read-
 
 Read-only inputs: `architecture.md` for the environment and deployment model; `nfr.md` `NFR-010` for
 availability probes, `NFR-024` for credential handling and `NFR-029` for pinned versions and the
-supply-chain gate; `CONTRACTS.md` `C-091` for the probe bodies the boot check asserts; `package.json` and
-`.github/workflows/ci.yml` for the commands a script must stay compatible with. The specification says
-what must hold; this file says how tooling here is built.
+supply-chain gate; `contracts/api/paths/C-091-operational-health-probes.yaml` for the probe bodies the
+boot check asserts; `package.json` and `.github/workflows/ci.yml` for the commands a script must stay
+compatible with. The specification says what must hold; this file says how tooling here is built.
 
 ## Structure
 

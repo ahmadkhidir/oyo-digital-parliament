@@ -6,7 +6,8 @@
  * so identifiers sort in creation order without a sequence table; it carries no meaning a caller may
  * parse, and it is never derived from a person, a counter, a telephone number or a record field.
  *
- * `CONTRACTS.md` records one prefix per kind and this module mints exactly that record: a Comment is
+ * `contracts/lib/C-001-shared-request-response-and-failure-conventions.md` records one prefix per kind
+ * and this module mints exactly that record: a Comment is
  * `cmt` and a Commitment `com`, a Reservation `rsv` and a ResidenceReview `rvd`, a ReportCard `rcd`, a
  * SessionQuestion `sqt`, a staff user `stf` and their credential `scd`, and a queued write `qwr`.
  * {@link ENTITY_PREFIXES} holds the stored record entities and {@link TOKEN_PREFIXES} the kinds that

@@ -3,7 +3,7 @@
  *
  * The body is asserted field for field, because this is the one response allowed to carry a real
  * name, number and age, and the two legal-hold fields must be present as `null` unless a request is
- * deferred (`CONTRACTS.md` 1.6.0).
+ * deferred (`contracts/lib/C-001-shared-request-response-and-failure-conventions.md`, 1.6.0).
  */
 import { describe, expect, it } from 'vitest';
 import { identityFailure, type MyRecord } from '@odp/domain';

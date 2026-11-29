@@ -6,7 +6,7 @@ labels: ""
 assignees: ""
 ---
 
-Class: implement | fix | verify | spec | chore
+Class: implement | fix | refactor | verify | spec | asset | chore
 Own:
 Depends on: none
 Contract:
