@@ -76,11 +76,16 @@ const modelEnabled = (values: Readonly<Record<string, string>>): boolean =>
   values.MODEL_PROVIDER === 'http';
 
 /**
- * The limiter buckets the identity use cases name (`NFR-027`, `C-001`).
+ * The limiter buckets the use cases name (`NFR-027`, `C-001`).
  *
  * The bucket is the unit an operator caps: one bucket may be consulted against a number, an address,
- * a member or a staff user, and each subject is counted separately. A bucket with no cap is refused
- * by the adapter rather than left unlimited, so this list is the whole surface.
+ * a member, a ward or a staff user, and each subject is counted separately. A bucket with no cap is
+ * refused by the adapter rather than left unlimited, so this list is the whole surface.
+ *
+ * The identity buckets are counted over `RATE_LIMIT_WINDOW_MINUTES`. The publication and backing
+ * buckets at the end are the caps `C-014` and `C-017` raise `RATE_LIMITED` for; the screens that own
+ * them count the cap over the civil day their "today" wording promises, so that window is theirs and
+ * not this one.
  */
 export const RATE_LIMIT_BUCKETS = [
   'sign_in',
@@ -91,6 +96,10 @@ export const RATE_LIMIT_BUCKETS = [
   'staff_sign_in',
   'data_request',
   'display_name_change',
+  'submission_publish',
+  'submission_publish_ward',
+  'backing_create',
+  'backing_create_ward',
 ] as const;
 
 /** One limiter bucket. */
@@ -106,6 +115,10 @@ export const RATE_LIMIT_BUCKET_VARIABLES: Readonly<Record<RateLimitBucket, strin
   staff_sign_in: 'RATE_LIMIT_STAFF_SIGN_IN_PER_SUBJECT',
   data_request: 'RATE_LIMIT_DATA_REQUEST_PER_MEMBER',
   display_name_change: 'RATE_LIMIT_DISPLAY_NAME_CHANGE_PER_MEMBER',
+  submission_publish: 'RATE_LIMIT_SUBMISSION_PUBLISH_PER_MEMBER',
+  submission_publish_ward: 'RATE_LIMIT_SUBMISSION_PUBLISH_PER_WARD',
+  backing_create: 'RATE_LIMIT_BACKING_CREATE_PER_MEMBER',
+  backing_create_ward: 'RATE_LIMIT_BACKING_CREATE_PER_WARD',
 };
 
 /**
@@ -328,7 +341,7 @@ export const VARIABLES: readonly VariableSpec[] = [
     name: 'RATE_LIMIT_WINDOW_MINUTES',
     group: 'limits',
     description:
-      'The fixed window every limiter counter uses, in minutes. A new window is a new counter; nothing slides (NFR-027).',
+      'The fixed window the identity limiter counters use, in minutes. A new window is a new counter; nothing slides (NFR-027). The submission and backing caps are counted over a civil day by their own screens.',
     secret: false,
     kind: 'integer',
     required: false,
@@ -430,6 +443,54 @@ export const VARIABLES: readonly VariableSpec[] = [
     default: '5',
     min: 1,
     max: 100,
+  },
+  {
+    name: 'RATE_LIMIT_SUBMISSION_PUBLISH_PER_MEMBER',
+    group: 'limits',
+    description:
+      'Submissions one member may publish in one day, before RATE_LIMITED (C-014, NFR-027). Counted per account, over the civil day the form\'s "today" wording promises.',
+    secret: false,
+    kind: 'integer',
+    required: false,
+    default: '10',
+    min: 1,
+    max: 100,
+  },
+  {
+    name: 'RATE_LIMIT_SUBMISSION_PUBLISH_PER_WARD',
+    group: 'limits',
+    description:
+      'Submissions one ward may publish in one day (C-014, NFR-027). Counted per ward. The assisted-intake allowance of forty per ward per day that FEAT-004 fixes is separate and stays fixed, not configured here.',
+    secret: false,
+    kind: 'integer',
+    required: false,
+    default: '60',
+    min: 1,
+    max: 1000,
+  },
+  {
+    name: 'RATE_LIMIT_BACKING_CREATE_PER_MEMBER',
+    group: 'limits',
+    description:
+      'Backings one member may record in one day (C-017, NFR-027). Counted per account; a duplicate backing is refused separately.',
+    secret: false,
+    kind: 'integer',
+    required: false,
+    default: '60',
+    min: 1,
+    max: 1000,
+  },
+  {
+    name: 'RATE_LIMIT_BACKING_CREATE_PER_WARD',
+    group: 'limits',
+    description:
+      'Backings one ward may record in one day (C-017, NFR-027). Counted per ward. The concentrated-backing rule C-085 fixes is separate and stays fixed, not configured here.',
+    secret: false,
+    kind: 'integer',
+    required: false,
+    default: '300',
+    min: 1,
+    max: 2000,
   },
   {
     name: 'CACHE_TTL_PUBLIC_PAGE_SECONDS',
