@@ -13,6 +13,7 @@ import {
   type CapabilityMetric,
   type PayloadRead,
 } from '../capabilities/definition.ts';
+import { similarSubmissionCapability } from '../capabilities/similar_submission/index.ts';
 import { wardCandidateCapability } from '../capabilities/ward_candidate/index.ts';
 import type { AllowedValue } from '../deidentification/deidentify.ts';
 import { CAPABILITY_NAMES, type CapabilityName } from './contract.ts';
@@ -52,6 +53,7 @@ function register<Payload, Result>(
 
 /** Every capability this build carries. Adding one is a specification change with its own bar. */
 const REGISTERED: ReadonlyMap<CapabilityName, RegisteredCapability> = new Map([
+  ['similar_submission', register(similarSubmissionCapability)],
   ['ward_candidate', register(wardCandidateCapability)],
 ]);
 
