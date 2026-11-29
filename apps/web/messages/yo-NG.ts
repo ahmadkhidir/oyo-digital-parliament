@@ -552,8 +552,12 @@ export const yoNG: Messages = {
       confirming: 'Ń ṣàyẹ̀wò kóòdù',
       enrolmentNote: 'Ẹ̀rí kejì pọn dandan fún gbogbo ipa òṣìṣẹ́, a sì forúkọsílẹ̀ rẹ̀ lẹ́ẹ̀kan.',
       secretLabel: 'Fi àṣírí yìí kún ẹ̀rọ ẹ̀rí rẹ',
+      qrLabel: 'Àmì QR fún ìṣètò ẹ̀rọ ẹ̀rí àkọsílẹ̀ yìí',
+      qrHint: 'Fi ẹ̀rọ ẹ̀rí rẹ ka àmì QR yìí, tàbí tẹ àṣírí tó wà nísàlẹ̀.',
       secretHint: 'A fi í hàn lẹ́ẹ̀kan, kò sì ní padà wá.',
       copySecret: 'Da àṣírí kọ́pì',
+      secretCopied: 'O ti da àṣírí kọ́pì.',
+      secretCopyFailed: 'A kò lè da àṣírí kọ́pì. Yan àṣírí náà kí o sì dà á fúnra rẹ.',
       recoveryCodesHeading: 'Àwọn kóòdù ìpadàbọ̀ rẹ',
       recoveryNote:
         'A fi àwọn kóòdù yìí hàn lẹ́ẹ̀kan, wọ́n lò ó lẹ́ẹ̀kan, a sì ń pààrọ̀ wọn nípasẹ̀ ìforúkọsílẹ̀ tuntun lẹ́yìn tí olùṣàkóso bá tún ṣe. Pa wọ́n mọ́ níbi tí o lè dé láìsí ojú-ìwé yìí.',

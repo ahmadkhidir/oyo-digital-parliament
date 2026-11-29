@@ -554,8 +554,12 @@ export const enNG = {
       confirming: 'Checking the code',
       enrolmentNote: 'The second factor is required for every staff role and is enrolled once.',
       secretLabel: 'Add this secret to your authenticator',
+      qrLabel: 'QR code that sets up the authenticator app for this account',
+      qrHint: 'Scan the code with your authenticator app, or type the secret below.',
       secretHint: 'It is shown once and never again.',
       copySecret: 'Copy secret',
+      secretCopied: 'The secret is copied.',
+      secretCopyFailed: 'The secret could not be copied. Select it and copy it yourself.',
       recoveryCodesHeading: 'Your recovery codes',
       recoveryNote:
         'These codes are shown once, are single use, and are replaced only by fresh enrolment after an operator reset. Keep them somewhere you can reach without this screen.',
