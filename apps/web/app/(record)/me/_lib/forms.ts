@@ -8,7 +8,7 @@
  *
  * Nothing in this module holds a member's values beyond the call that parsed them.
  */
-import type { ConsentPurpose, DataRequestType, Locale } from '@odp/domain';
+import type { ConsentPurpose, DataRequestType, Locale, MyRecord } from '@odp/domain';
 import type { Messages } from '../../../../messages';
 
 /** The catalogue slice these readers and mappings serve. */
@@ -143,6 +143,36 @@ export function backingStateWord(
   state: 'active' | 'withdrawn' | 'voided',
 ): string {
   return copy.backings.states[state];
+}
+
+/** One held backing as the record shows it: the state that stands, and whether it explains a withdrawal. */
+export interface HeldBackingWords {
+  /** The state word the row renders. */
+  readonly stateWord: string;
+  /** Whether the proposal's own withdrawal is what settles this backing (`FEAT-005`). */
+  readonly withdrawnByAuthor: boolean;
+}
+
+/**
+ * The words one held backing reads as (`C-032`, `FEAT-005`).
+ *
+ * A backing the member withdrew reads as withdrawn and one an anomaly review voided reads as voided.
+ * When the proposal itself was withdrawn by its author, `FEAT-005` says its backings stay recorded
+ * and are shown as withdrawn, so an active row under a withdrawn proposal reads as withdrawn and is
+ * explained: the record never states "Withdrawn by you — Active" about the same proposal, and it
+ * never lets a backing look as though it still counts towards a proposal nobody can back.
+ *
+ * @param copy - The screen's catalogue slice.
+ * @param backing - The backing's own state and the status of the proposal it belongs to.
+ */
+export function heldBackingWords(
+  copy: MyRecordCopy,
+  backing: Pick<MyRecord['heldBackings'][number], 'backingState' | 'submissionStatus'>,
+): HeldBackingWords {
+  if (backing.backingState === 'active' && backing.submissionStatus === 'withdrawn') {
+    return { stateWord: copy.backings.states.withdrawn, withdrawnByAuthor: true };
+  }
+  return { stateWord: backingStateWord(copy, backing.backingState), withdrawnByAuthor: false };
 }
 
 /** The translated word for one data-request type. */

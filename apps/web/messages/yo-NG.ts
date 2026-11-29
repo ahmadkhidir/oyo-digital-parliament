@@ -346,9 +346,15 @@ export const yoNG: Messages = {
       heading: 'Àwọn ìpètú rẹ',
       emptyHeading: 'A kò tíì fi ohun kankan ránṣẹ́',
       emptyBody:
-        'Nígbà tí o bá gbé ohun kan kalẹ̀ ní agbègbè rẹ, yóò hàn níbí pẹ̀lú ìdáhùn ìpolongo. Ìpètú ń gba ìṣẹ́jú díẹ̀, ó sì dúró nínú ìwé ìṣirò ìjànbulú.',
+        'Nígbà tí o bá gbé ohun kan kalẹ̀ ní agbègbè rẹ, yóò hàn níbí pẹ̀lú ìdáhùn ìpolongo, tí yóò dé láàárín ọjọ́ kọkànlélógún. Ìpètú ń gba ìṣẹ́jú díẹ̀, ó sì dúró nínú ìwé ìṣirò ìjànbulú.',
       emptyAction: 'Gbe ohun kan kalẹ̀',
       open: 'Ṣí ìpètú {reference}',
+      withdrawnNote:
+        'Ìwọ ló fagi lé èyí. Ó dúró nínú ìwé ìṣirò bí èyí tí a fagi lé, àwọn àtìlẹ́yìn tí ó kójọ sì wà ní àkọsílẹ̀.',
+      authority: 'A tọ́ka sí {authority}',
+      pages: 'Ìyókù àwọn ìpètú rẹ',
+      more: 'Wo àwọn ìpètú àtijọ́',
+      latest: 'Padà sí àwọn ìpètú tuntun rẹ',
       statuses: {
         awaiting_decision: 'Ó ń dúró ìpinnu',
         decided: 'A ti dáhùn',
@@ -369,6 +375,8 @@ export const yoNG: Messages = {
     backings: {
       heading: 'Àwọn àbá tí o ṣe àtìlẹ́yìn',
       empty: 'O kò tíì ṣe àtìlẹ́yìn àbá kankan.',
+      submissionWithdrawn:
+        'Olùkọ̀wé fagi lé àbá yìí, nítorí náà àtìlẹ́yìn rẹ kò dúró mọ́. Ó ṣì wà ní àkọsílẹ̀, a kò sì kà á.',
       states: {
         active: 'Ń ṣiṣẹ́',
         withdrawn: 'Ti yọ',
