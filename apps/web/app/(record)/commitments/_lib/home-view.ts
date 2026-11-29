@@ -10,16 +10,18 @@
  * Two rules are visible in the mapping:
  *
  * - **A small figure is not published.** The screen declares a Suppressed state: a count small enough
- *   to identify an author is replaced by a suppression notice. The threshold is `FEAT-009`'s own
- *   ("fewer than five"), which lives in the domain for the ward report; the rule is restated here as
- *   a screen constant and reported to the coordinator, because the domain exposes no policy yet.
+ *   to identify an author is replaced by a suppression notice. The threshold and the rule that applies
+ *   it live in the reporting domain (`summariseRecord`, `FEAT-009`); this view reads that result and
+ *   only chooses the label and the formatting, so no number is restated here.
  * - **A promise is a row, not a number.** The recent commitments are the shared Commitment Row with
  *   its owner, cost band, due date, withdrawal marker and status word, exactly as the register shows
  *   them, so a resident cannot read two different versions of the same promise.
  */
+import { summariseRecord } from '@odp/domain';
 import type {
   CommitmentRegisterPage,
   PublicLedgerPage,
+  RecordSummaryMetric,
   SearchPage,
   SearchResultRow,
 } from '@odp/domain';
@@ -28,14 +30,6 @@ import { formatInstant, interpolate } from '../../../../lib/i18n/format';
 import type { LaunchLocale, Messages } from '../../../../messages';
 import type { RegisterFilters } from './filters';
 import { buildRegisterView, formatCount, type RegisterRowView } from './view';
-
-/**
- * The ward-report suppression threshold (`FEAT-009`: "fewer than five submissions or commitments").
- *
- * A count of 1 to 4 identifies the author as surely as a name would; zero identifies nobody, so it
- * is published as itself.
- */
-export const SUPPRESSION_THRESHOLD = 5;
 
 /** One figure in the summary; `value` is `null` when the count is suppressed. */
 export interface HomeFigure {
@@ -50,6 +44,8 @@ export interface HomeSummary {
   readonly asAt: string | null;
   readonly scopeNote: string;
   readonly suppressedNote: string;
+  /** True when the domain withheld at least one figure, so the panel states the reason once. */
+  readonly suppressionApplied: boolean;
   /** Present for a signed-out visitor: the record is theirs once their ward is known. */
   readonly signedOutNote: string | null;
   /** Present when nothing at all has been recorded for this scope. */
@@ -185,12 +181,6 @@ export function buildSearchView(
   };
 }
 
-/** One figure, suppressed when disclosing it could identify an author. */
-function figure(locale: LaunchLocale, label: string, count: number): HomeFigure {
-  if (count > 0 && count < SUPPRESSION_THRESHOLD) return { label, value: null };
-  return { label, value: formatCount(locale, count) };
-}
-
 /**
  * Builds the home's rendered state.
  *
@@ -205,20 +195,21 @@ export function buildHomeView(input: HomeViewInput): HomeView {
   const unanswered = ledger === null ? null : ledger.totals.unanswered;
   const withheld = ledger === null ? null : ledger.totals.withheld;
 
-  const figures: HomeFigure[] = [];
-  if (commitments !== null)
-    figures.push(
-      figure(
-        locale,
-        wardScoped ? copy.summary.commitments : copy.summary.commitmentsState,
-        commitments,
-      ),
-    );
-  if (declined !== null) figures.push(figure(locale, copy.summary.declined, declined));
-  if (unanswered !== null) figures.push(figure(locale, copy.summary.unanswered, unanswered));
-  if (withheld !== null) figures.push(figure(locale, copy.summary.withheld, withheld));
+  // The suppression rule is the domain's: every figure above the threshold publishes as it is, a
+  // figure the reader could connect to one author is withheld, and a read that refused is absent.
+  const summary = summariseRecord({ commitments, declined, unanswered, withheld });
+  const summaryLabels: Readonly<Record<RecordSummaryMetric, string>> = {
+    commitments: wardScoped ? copy.summary.commitments : copy.summary.commitmentsState,
+    declined: copy.summary.declined,
+    unanswered: copy.summary.unanswered,
+    withheld: copy.summary.withheld,
+  };
+  const figures: HomeFigure[] = summary.figures.map((figure) => ({
+    label: summaryLabels[figure.metric],
+    value: figure.count === null ? null : formatCount(locale, figure.count),
+  }));
 
-  const nothingRecorded = commitments === 0 && declined === 0 && unanswered === 0 && withheld === 0;
+  const nothingRecorded = summary.empty;
   const asAtInstant = register?.totals.asAt ?? ledger?.totals.asAt ?? null;
 
   // The recent commitments are the register's own rows, resolved exactly as the register resolves
@@ -251,6 +242,7 @@ export function buildHomeView(input: HomeViewInput): HomeView {
           : interpolate(copy.summary.asAt, { date: formatInstant(locale, asAtInstant) }),
       scopeNote: wardScoped ? copy.summary.scopeNote : copy.summary.scopeNoteState,
       suppressedNote: copy.summary.suppressed,
+      suppressionApplied: summary.suppressionApplied,
       signedOutNote: signedIn ? null : copy.summary.signedOutNote,
       emptyBody: nothingRecorded
         ? interpolate(copy.summary.emptyBody, {

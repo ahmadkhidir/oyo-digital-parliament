@@ -90,6 +90,37 @@ export interface PublicLedgerTotals {
   readonly period: string;
 }
 
+/**
+ * `FEAT-009`, `screens/01`: the figures the record home summarises.
+ *
+ * The order is fixed, so the panel cannot reorder itself between two reads.
+ */
+export const RECORD_SUMMARY_METRICS = ['commitments', 'declined', 'unanswered', 'withheld'] as const;
+export type RecordSummaryMetric = (typeof RECORD_SUMMARY_METRICS)[number];
+
+/** One summary figure after the suppression rule: `count` is `null` when the figure is withheld. */
+export interface RecordSummaryFigure {
+  readonly metric: RecordSummaryMetric;
+  readonly count: number | null;
+}
+
+/** The facts a summary is derived from; an absent or `null` fact is a read that did not answer. */
+export interface RecordSummaryFacts {
+  readonly commitments?: number | null;
+  readonly declined?: number | null;
+  readonly unanswered?: number | null;
+  readonly withheld?: number | null;
+}
+
+/** The record's summary with the suppression rule already applied (`FEAT-009`). */
+export interface RecordSummary {
+  readonly figures: readonly RecordSummaryFigure[];
+  /** True when at least one figure was too small to publish. */
+  readonly suppressionApplied: boolean;
+  /** True when every figure answered and every one is zero: the record has nothing to report. */
+  readonly empty: boolean;
+}
+
 /** The decision a ledger entry publishes, when one exists (`C-025`). */
 export interface LedgerDecision {
   readonly type: 'commit' | 'decline' | 'refer';
