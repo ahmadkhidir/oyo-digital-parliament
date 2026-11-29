@@ -9,6 +9,7 @@ export {
   createAnalyticsEventRepository,
   type AnalyticsEventRepository,
 } from './analytics-event.repository.ts';
+export { createBackingRepository, type BackingRepository } from './backing/backing.repository.ts';
 export {
   createAuditEventRepository,
   readAuditEventsForEntity,

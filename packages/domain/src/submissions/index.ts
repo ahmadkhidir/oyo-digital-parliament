@@ -165,3 +165,5 @@ export {
   type FindSimilarSubmissionsInput,
   type FindSimilarSubmissionsResult,
 } from './use-cases/find-similar-submissions.ts';
+
+export * from './backing/index.ts';
