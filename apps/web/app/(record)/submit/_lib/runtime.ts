@@ -7,17 +7,15 @@
  * Nothing here opens a second pool, reads an environment variable or decides a rule: the use cases in
  * `@odp/domain` own the rules and the repositories own the rows.
  *
- * Two effects have no store yet and are composed as refusals rather than pretend implementations:
+ * One effect has no store yet and is composed as a refusal rather than a pretend implementation: the
+ * durable write queue (`C-001` `WRITE_QUEUED`) has no entity or table; the gap is #228, so a
+ * primary-store failure answers `SERVICE_DEGRADED` instead of promising a durable queue that does not
+ * exist.
  *
- * - the durable write queue (`C-001` `WRITE_QUEUED`) has no entity or table; the gap is #228, so a
- *   primary-store failure answers `SERVICE_DEGRADED` instead of promising a durable queue that does
- *   not exist;
- * - the platform's operator-configured rate-limit buckets name registration, sign-in and data
- *   requests but not submissions or backings. `NFR-027` requires a per-account and per-ward cap, so
- *   this module applies one over the platform's cache with the caps stated beside it; moving the caps
- *   into `packages/platform` is reported to the coordinator rather than done from this area.
+ * The submission and backing caps are operator configuration (`C-001`, `NFR-027`): the four buckets
+ * are declared in `packages/platform`'s schema, and this module composes the limiter that reads them
+ * rather than stating a cap of its own.
  */
-import { createHash } from 'node:crypto';
 import {
   createAnalyticsEventRepository,
   createAuditEventRepository,
@@ -45,7 +43,6 @@ import {
   type SubmissionMemberState,
   type SubmissionDraft,
   type SubmissionPorts,
-  type SubmissionRateLimitPort,
   type SessionMemberProjection,
 } from '@odp/domain';
 import type { Platform } from '@odp/platform';
@@ -54,6 +51,7 @@ import {
   readWardName as readRecordWardName,
   resolveMyRecordSession,
 } from '../../me/_lib/runtime';
+import { createSubmissionRateLimits } from '../../s/[reference]/_lib/rate-limits';
 import { createJsonLogger, type Logger } from '../../../../lib/logging';
 import {
   createDurableAnalyticsSink,
@@ -194,54 +192,6 @@ export async function similarSuggestionsEnabled(database: DatabaseHandle): Promi
     { flags: createFeatureFlagRepository(database.db) },
     'similar_submission_suggestions',
   );
-}
-
-/**
- * The per-account and per-ward caps `NFR-027` requires.
- *
- * `NFR-027` fixes the requirement but no numbers, and the operator's bucket list in
- * `packages/platform` has no submission or backing bucket yet. These are the values this deployable
- * applies over the platform's own configured window; the move into operator configuration is
- * reported to the coordinator rather than invented silently in a second place.
- */
-const DAILY_CAPS: Readonly<Record<string, number>> = {
-  submission_publish: 10,
-  submission_publish_ward: 60,
-  backing_create: 60,
-  backing_create_ward: 300,
-};
-
-/** One day, the window the screen's "today" wording promises. */
-const RATE_WINDOW_SECONDS = 24 * 60 * 60;
-
-/** A `C-001`-safe limiter over the platform cache: the subject is digested, never stored raw. */
-function createSubmissionRateLimits(platform: Platform): SubmissionRateLimitPort {
-  return {
-    async consume(input) {
-      const cap = DAILY_CAPS[input.bucket];
-      if (cap === undefined) {
-        throw new Error(`no submission rate-limit cap is configured for "${input.bucket}"`);
-      }
-      const now = platform.clock.now().getTime();
-      const windowMs = RATE_WINDOW_SECONDS * 1000;
-      const windowIndex = Math.floor(now / windowMs);
-      const digest = createHash('sha256')
-        .update(`${input.subject.kind}:${input.subject.value}`)
-        .digest('hex')
-        .slice(0, 32);
-      const count = await platform.cache.increment(
-        `odp:submission-limit:${input.bucket}:${digest}:${windowIndex}`,
-        RATE_WINDOW_SECONDS * 2,
-      );
-      const allowed = count <= cap;
-      return {
-        allowed,
-        retryAfterSeconds: allowed
-          ? 0
-          : Math.max(1, Math.ceil(((windowIndex + 1) * windowMs - now) / 1000)),
-      };
-    },
-  };
 }
 
 /** The durable queue `C-001` promises but the record does not model yet (#228). */
@@ -418,7 +368,10 @@ export async function emitFormEvent(
   event:
     | {
         readonly name: 'similar_submission_shown';
-        readonly properties: { readonly candidate_count: number; readonly top_similarity_band: string };
+        readonly properties: {
+          readonly candidate_count: number;
+          readonly top_similarity_band: string;
+        };
       }
     | {
         readonly name: 'duplicate_choice_recorded';
