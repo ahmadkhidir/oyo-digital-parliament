@@ -35,6 +35,22 @@ export {
 } from './pending-registration.repository.ts';
 export { createStaffUserRepository, type StaffUserRepository } from './staff-user.repository.ts';
 export {
+  createSubmissionDraftRepository,
+  type SubmissionDraftRepository,
+} from './submission/submission-draft.repository.ts';
+export {
+  createSubmissionIdempotencyRepository,
+  type SubmissionIdempotencyRepository,
+} from './submission/submission-idempotency.repository.ts';
+export {
+  createSubmissionRepository,
+  type SubmissionRepository,
+} from './submission/submission.repository.ts';
+export {
+  createSubmissionSearchRepository,
+  type SubmissionSearchRepository,
+} from './submission/submission-search.repository.ts';
+export {
   createStaffCredentialRepository,
   type StaffCredentialRepository,
   type StaffCredentialSeams,
