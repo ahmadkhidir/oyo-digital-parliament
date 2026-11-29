@@ -16,7 +16,7 @@ import {
   type FeatureFlagName,
   type IdentityCaller,
 } from '@odp/domain';
-import { OfflineNote } from '../../../(entry)/join/_shared/offline';
+import { OfflineNote } from '../../../../components/offline-note';
 import { getMessages, type Messages } from '../../../../messages';
 import { resolveLocale } from '../../../../lib/i18n/locale';
 import { getFlagDependencies } from './deps';

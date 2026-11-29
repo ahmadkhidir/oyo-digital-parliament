@@ -17,7 +17,7 @@ import { useEffect, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import { type ButtonVariant } from '@odp/ui';
 import { FlowField } from '../../_shared/field';
-import { GuardedSubmit, OfflineNote } from '../../_shared/offline';
+import { GuardedSubmit, OfflineNote } from '../../../../../components/offline-note';
 import { useOffline } from '../../_shared/use-offline';
 import { formatWait, interpolate, type WaitTemplates } from '../../../../../lib/i18n/format';
 import type { LaunchLocale } from '../../../../../messages';

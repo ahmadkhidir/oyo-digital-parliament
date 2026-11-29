@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * The offline banner and the guarded primary control, shared by the registration form, the
- * confirmation form and the sign-in forms (`screens/03`, `screens/04`, `screens/02` Offline
- * states; `NFR-044`: the reason is text, never a tint, and it is announced as it appears).
+ * The offline banner and the guarded primary control, shared by the entry, record and admin route
+ * groups (`screens/03`, `screens/04`, `screens/02` Offline states; `NFR-044`: the reason is text,
+ * never a tint, and it is announced as it appears).
  *
  * The banner renders only while the browser is offline; it is a live region so the change is
  * announced. The submit control disables itself with the same reason, and its label says so, so
@@ -11,7 +11,7 @@
  */
 import { Button, Notice, type ButtonVariant } from '@odp/ui';
 import { useFormStatus } from 'react-dom';
-import { useOffline } from './use-offline';
+import { useOffline } from '../app/(entry)/join/_shared/use-offline';
 
 export interface OfflineNoteProps {
   /** The banner sentence, already translated. */

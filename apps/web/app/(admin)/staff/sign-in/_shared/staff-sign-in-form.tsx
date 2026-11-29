@@ -9,7 +9,7 @@
  */
 import { useFormStatus } from 'react-dom';
 import { FlowField } from '../../../../(entry)/join/_shared/field';
-import { GuardedSubmit, OfflineNote } from '../../../../(entry)/join/_shared/offline';
+import { GuardedSubmit, OfflineNote } from '../../../../../components/offline-note';
 import { useOffline } from '../../../../(entry)/join/_shared/use-offline';
 
 export interface StaffSignInFormCopy {

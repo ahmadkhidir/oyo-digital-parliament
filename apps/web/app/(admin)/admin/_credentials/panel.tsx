@@ -10,7 +10,7 @@
  */
 import { Notice, focusRingClasses } from '@odp/ui';
 import { readStaffResetTargets, type IdentityCaller } from '@odp/domain';
-import { OfflineNote } from '../../../(entry)/join/_shared/offline';
+import { OfflineNote } from '../../../../components/offline-note';
 import { getMessages } from '../../../../messages';
 import { resolveLocale } from '../../../../lib/i18n/locale';
 import { getStaffResetDependencies } from './deps';

@@ -52,7 +52,7 @@ import {
   buttonClasses,
   focusRingClasses,
 } from '@odp/ui';
-import { OfflineNote } from '../(entry)/join/_shared/offline';
+import { OfflineNote } from '../../components/offline-note';
 import { getMessages, type LaunchLocale } from '../../messages';
 import { resolveLocale } from '../../lib/i18n/locale';
 import { presentedMemberSessionToken } from '../../lib/session/session-cookies';

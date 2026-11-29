@@ -24,7 +24,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Notice, focusRingClasses } from '@odp/ui';
 import { createWardResidenceReviewRepository } from '@odp/db';
-import { GuardedSubmit, OfflineNote } from '../../../../(entry)/join/_shared/offline';
+import { GuardedSubmit, OfflineNote } from '../../../../../components/offline-note';
 import { readWardReviewQueue, type WardCaller, type WardReviewWork } from '@odp/domain';
 import { getMessages } from '../../../../../messages';
 import { resolveLocale } from '../../../../../lib/i18n/locale';

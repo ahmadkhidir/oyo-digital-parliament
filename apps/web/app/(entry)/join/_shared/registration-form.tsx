@@ -22,7 +22,7 @@ import { interpolate } from '../../../../lib/i18n/format';
 import type { JoinFormValues } from '../../../../lib/identity/join-cookies';
 import { Notice, type NoticeTone } from '@odp/ui';
 import { ErrorSummary, FlowField } from './field';
-import { GuardedSubmit, OfflineNote } from './offline';
+import { GuardedSubmit, OfflineNote } from '../../../../components/offline-note';
 import { useOffline } from './use-offline';
 import { useFormStatus } from 'react-dom';
 import { useState } from 'react';
