@@ -7,17 +7,24 @@
  * domain excludes out-of-area submissions by construction, keeps a withheld row with its legal note,
  * and derives each label at read time; the handler adds nothing to those rules.
  *
+ * The domain names the reconciliation sentence by catalogue key so it carries no interface copy. The
+ * handler resolves that key in the requested locale before answering; a key the catalogue does not
+ * hold is a defect and is refused with `SERVICE_DEGRADED` rather than printed to a reader (`C-025`).
+ *
  * An empty ledger is `200` with zero totals, never `NOT_FOUND`.
  */
 import type { NextRequest } from 'next/server';
 import { rateLimited } from '../../../lib/http/rate-limit';
 import { readCorrelationId } from '../../../lib/logging';
+import { resolveLocale } from '../../../lib/i18n/locale';
 import { getRecordRuntime, readLedger } from '../../(record)/commitments/_lib/runtime';
 import {
+  boundaryFailure,
   failureResponse,
   readResponse,
   validationResponse,
 } from '../commitments/_lib/route-envelope';
+import { resolveLedgerNote } from './_lib/reconciliation-note';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,12 +52,27 @@ async function handleGet(request: NextRequest): Promise<Response> {
 
   if (!result.ok) return failureResponse(result, correlationId);
 
+  const reconciliationNote = resolveLedgerNote(
+    result.reconciliationNote,
+    await resolveLocale(),
+  );
+  if (reconciliationNote === null) {
+    return failureResponse(
+      boundaryFailure(
+        'SERVICE_DEGRADED',
+        'LEDGER_NOTE_UNRESOLVED',
+        'The ledger’s reconciliation note could not be resolved.',
+      ),
+      correlationId,
+    );
+  }
+
   return readResponse({
     correlationId,
     asAt: result.totals.asAt,
     data: {
       totals: result.totals,
-      reconciliationNote: result.reconciliationNote,
+      reconciliationNote,
       entries: result.entries,
     },
     nextCursor: result.nextCursor,
