@@ -1,10 +1,10 @@
 /**
  * The seed runner: reference data the platform publishes from, written once and then left alone.
  *
- * Three data sets are seeded: the ward reference (`wards.ts`, `FEAT-002`), the published discussion
- * rules (`rules.ts`, `FEAT-006`), and the first staff accounts (`staff.ts`, `C-092`, `C-093`). All are
- * reference data, not operational data: a seed run creates what is missing and never touches a row
- * that already exists.
+ * Four data sets are seeded: the ward reference (`wards.ts`, `FEAT-002`), the published discussion
+ * rules (`rules.ts`, `FEAT-006`), the seven release flags (`flags.ts`, `C-069`), and the first staff
+ * accounts (`staff.ts`, `C-092`, `C-093`). All are reference data, not operational data: a seed run
+ * creates what is missing and never touches a row that already exists.
  *
  * That rule is what makes a second run a no-op. A resident's confirmed wording, a reviewer's decided
  * match and a retired rule are all later states of the same row, and a seed that rewrote them would
@@ -16,6 +16,7 @@
  */
 import type { RuleSeedRow } from './rules.ts';
 import { ruleSeedRows } from './rules.ts';
+import { seedFeatureFlags } from './flags.ts';
 import { seedStaff, type StaffSeedOptions } from './staff.ts';
 import type { WardSeedRow } from './wards.ts';
 import { wardSeedRows } from './wards.ts';
@@ -101,6 +102,9 @@ export async function runSeeds(executor: Executor, staff: StaffSeedOptions): Pro
 async function runSeedsInScope(executor: Executor, staff: StaffSeedOptions): Promise<SeedReport> {
   const wards = await seedWards(executor);
   const rules = await seedRules(executor);
+  // The seven release flags are reference data too: all seven exist, all seven off (`release.md`,
+  // `C-069`). They are not part of the printed report, whose shape stays as callers already read it.
+  await seedFeatureFlags(executor);
   // The first staff accounts and the operator credential are reference data too, but the report
   // keeps its published shape: callers that print it do not gain a field, and the accounts are still
   // created in the same unit of work.

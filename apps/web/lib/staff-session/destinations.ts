@@ -11,7 +11,7 @@
 import type { StaffRole } from '@odp/domain';
 
 /** One destination the landing may show. */
-export type AdminDestinationKey = 'ward-review' | 'data-requests' | 'staff-credentials';
+export type AdminDestinationKey = 'ward-review' | 'data-requests' | 'staff-credentials' | 'flags';
 
 /** A destination's stable route and the panel id the landing anchors to. */
 export interface AdminDestination {
@@ -30,15 +30,16 @@ const DESTINATIONS: Readonly<Record<AdminDestinationKey, AdminDestination>> = {
     href: '/admin#staff-credentials',
     panel: 'staff-credentials',
   },
+  flags: { key: 'flags', href: '/admin#release-flags', panel: 'release-flags' },
 };
 
 /**
  * The destinations a role may work.
  *
  * Response staff work the ward review queue. The operator may work every queue above except assisted
- * intake, and the Staff credentials panel sits on the operator's own landing. The remaining roles
- * receive an empty list until the screens their permissions name ship in a later phase; the landing
- * then renders its Empty state rather than inventing a destination.
+ * intake, and the Staff credentials panel and the release flag panel sit on the operator's own landing.
+ * The remaining roles receive an empty list until the screens their permissions name ship in a later
+ * phase; the landing then renders its Empty state rather than inventing a destination.
  */
 export function destinationsForRole(role: StaffRole): readonly AdminDestination[] {
   switch (role) {
@@ -49,6 +50,7 @@ export function destinationsForRole(role: StaffRole): readonly AdminDestination[
         DESTINATIONS['ward-review'],
         DESTINATIONS['data-requests'],
         DESTINATIONS['staff-credentials'],
+        DESTINATIONS['flags'],
       ];
     case 'ward_organiser':
     case 'moderator':

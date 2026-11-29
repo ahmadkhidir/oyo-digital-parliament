@@ -25,6 +25,12 @@ export {
 } from './audit-event.repository.ts';
 export { createConsentRepository, type ConsentRepository } from './consent.repository.ts';
 export {
+  createFeatureFlagRepository,
+  createModelEvaluationRepository,
+  type FeatureFlagRepository,
+  type ModelEvaluationRepository,
+} from './feature-flag/index.ts';
+export {
   createDataRequestRepository,
   type DataRequestRepository,
   type DataRequestTransition,

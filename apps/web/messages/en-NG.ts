@@ -629,6 +629,83 @@ export const enNG = {
           'Check the staff member’s state before trying again. No password, secret or recovery code was shown.',
         retry: 'Try again',
       },
+      flagsEntry: 'Release flags',
+      flagsHeading: 'Release flags',
+      flagsBody:
+        'The live state of the seven release flags. Turning a capability off is always available, because switching it off is the first response to a quality regression.',
+      flagsLoading: 'Reading the release flags',
+      flags: {
+        empty: 'No release flag is defined.',
+        emptyBody: 'The flag reference has not been seeded, so no switch is shown.',
+        on: 'On',
+        off: 'Off',
+        launchState: 'Not changed since launch',
+        capabilityLabel: 'Capability',
+        versionLabel: 'Pinned version',
+        evaluationLabel: 'Authorising evaluation',
+        evaluationLine: 'Scored {result} against a bar of {threshold} on {date}',
+        judgedBarLabel: 'Judged bar still to clear',
+        fallbackLabel: 'While it is off',
+        lastChangeLabel: 'Last change',
+        thresholdLine: 'The next run must reach {threshold} on {anchor}.',
+        noEvaluation:
+          'No passing evaluation yet. This switch stays off until a run clears the judged bar.',
+        brokenAuthorisation:
+          'This flag reads as on, but the evaluation that authorised it is missing. Turn it off and investigate.',
+        switchOn: 'Turn on',
+        switchOff: 'Turn off',
+        switching: 'Applying the change',
+        confirmHeadingOn: 'Turn {flag} on?',
+        confirmBodyOn:
+          'The capability starts serving from the live record. You can turn it off again at any time.',
+        confirmHeadingOff: 'Turn {flag} off?',
+        confirmBodyOff: 'This takes effect straight away. {fallback}',
+        confirm: 'Apply the change',
+        cancel: 'Go back',
+        enabledNotice: '{flag} is on.',
+        disabledNotice: '{flag} is off.',
+        errorHeading: 'The release flags could not be read',
+        errorBody: 'No flag state is guessed. Try again.',
+        retry: 'Try again',
+        offline:
+          'You are offline. The last flag states stay readable and every switch is disabled.',
+        failures: {
+          noEvaluation:
+            'That capability has no passing evaluation at its judged bar, so it stays off.',
+          evaluationMissing: 'That evaluation is not in the record.',
+          flagMissing: 'That release flag has no row, so it cannot be changed.',
+          forbidden: 'Only the operator changes a release flag.',
+          generic: 'The change could not be applied. The flag was left in the state it held.',
+        },
+        capabilities: {
+          ward_candidate: 'Ward candidate suggestion',
+          similar_submission: 'Similar submission suggestion',
+          moderation_routing: 'Moderation routing',
+          budget_line_extraction: 'Budget line extraction',
+        },
+        labels: {
+          ward_candidate_suggestions: 'Ward candidate suggestions',
+          similar_submission_suggestions: 'Similar submission suggestions',
+          moderation_routing: 'Moderation routing',
+          assisted_intake: 'Assisted intake',
+          budget_line_extraction: 'Budget line extraction',
+          report_card_workbench: 'Report card workbench',
+          session_reservations: 'Session reservations',
+        },
+        fallbacks: {
+          ward_candidate_suggestions:
+            'Alias and exact matching only; the review queue absorbs the rest.',
+          similar_submission_suggestions:
+            'Exact string matching; submissions publish with no suggestion.',
+          moderation_routing:
+            'Chronological moderation queue; moderators read everything in order.',
+          assisted_intake: 'Intake stops; residents register themselves.',
+          budget_line_extraction: 'Manual reconciliation; commitments show as unmatched.',
+          report_card_workbench:
+            'The previous published card remains readable; no new card is published.',
+          session_reservations: 'Session details publish without reservation; attendance is open.',
+        },
+      },
       note: 'The console carries no resident personal data beyond what your role’s work requires. Every action is recorded with its actor, target, time and reason.',
       signOut: 'Sign out',
       errorHeading: 'Your role could not be read',

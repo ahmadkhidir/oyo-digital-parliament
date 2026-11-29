@@ -41,6 +41,7 @@ export * from './ward-pillar-snapshot.ts';
 export * from './data-request.ts';
 export * from './audit-event.ts';
 export * from './model-evaluation.ts';
+export * from './feature-flag.ts';
 
 export * from './idempotency-record.ts';
 export * from './outbound-notification.ts';

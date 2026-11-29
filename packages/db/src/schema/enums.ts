@@ -244,3 +244,14 @@ export const modelCapability = pgEnum('model_capability', [
   'moderation_routing',
   'budget_line_extraction',
 ]);
+
+/** `FeatureFlag.name` — the seven release flags (`release.md`). A name is never reused. */
+export const featureFlagName = pgEnum('feature_flag_name', [
+  'ward_candidate_suggestions',
+  'similar_submission_suggestions',
+  'moderation_routing',
+  'assisted_intake',
+  'budget_line_extraction',
+  'report_card_workbench',
+  'session_reservations',
+]);
