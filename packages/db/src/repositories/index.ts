@@ -42,6 +42,10 @@ export {
   createPendingRegistrationRepository,
   type PendingRegistrationRepository,
 } from './pending-registration.repository.ts';
+export {
+  createReportingRepository,
+  type ReportingRepository,
+} from './reporting/index.ts';
 export { createStaffUserRepository, type StaffUserRepository } from './staff-user.repository.ts';
 export {
   createSubmissionDraftRepository,
