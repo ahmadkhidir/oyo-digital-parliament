@@ -1159,10 +1159,10 @@ export const enNG = {
         'A colleague is already working on this submission. The case is released when their draft expires.',
       liveDecision:
         'A decision already answers this submission. Reload the page and publish a revision instead.',
-      staleRevision: 'A newer version already exists. Reload the page and revise the live decision.',
+      staleRevision:
+        'A newer version already exists. Reload the page and revise the live decision.',
       noPermission: 'Only response staff can record a decision.',
-      degraded:
-        'The decision could not be written. Nothing was published; try again in a moment.',
+      degraded: 'The decision could not be written. Nothing was published; try again in a moment.',
       conflictHeading: 'A live decision exists',
       conflictBody:
         'Publishing now publishes a revision and keeps the earlier version visible. The queue shows the live decision.',
@@ -1247,8 +1247,7 @@ export const enNG = {
     draftRestored: 'Your saved draft is here. Publish it when it is ready, or discard it.',
     draftSaved: 'Your draft is saved. It stays private for thirty days.',
     draftDiscarded: 'Your draft was discarded.',
-    draftExpired:
-      'That draft has expired and was removed. What you write now starts a new draft.',
+    draftExpired: 'That draft has expired and was removed. What you write now starts a new draft.',
     draftMissing: 'That draft is no longer available. What you write now starts a new draft.',
     draftUnavailable:
       'Your draft could not be read just now. Nothing was changed; you can still write and publish, or try again in a moment.',
@@ -1422,6 +1421,239 @@ export const enNG = {
         out_of_area: 'Outside the area',
         withheld: 'Withheld from publication',
       },
+    },
+  },
+  recordHome: {
+    title: 'The record',
+    heading: 'Your ward, on the record',
+    intro:
+      'Every proposal young people in Oyo State have tabled, and the campaign’s answer to each one, including the ones it declined.',
+    summary: {
+      headingWard: 'What your ward has asked for',
+      headingState: 'What the campaign’s record shows',
+      commitments: 'Commitments in this ward',
+      commitmentsState: 'Commitments',
+      declined: 'Declined',
+      unanswered: 'Past the answer date',
+      withheld: 'Held for legal review',
+      asAt: 'At {date}',
+      scopeNote:
+        'These figures speak for young people in this ward who took part, not for the ward as a whole.',
+      scopeNoteState:
+        'These figures cover every submission published on the record, whatever ward it came from.',
+      suppressed: 'A figure below five is not published, because it could identify the author.',
+      suppressedMark: 'Not published',
+      signedOutNote: 'Sign in and confirm your ward to see what your own area asked for.',
+      emptyBody:
+        'No submission has been decided, left past the answer date or withheld yet. These figures were read at {date}.',
+    },
+    recent: {
+      headingWard: 'Recent commitments in your ward',
+      headingAll: 'Recent commitments',
+      empty: 'No commitment has been made here yet.',
+      all: 'See every commitment',
+    },
+    how: {
+      heading: 'How the record works',
+      tableLabel: 'A resident tables something',
+      tableBody:
+        'A resident of Oyo State aged 18 to 35 writes what should change and where, and chooses the manifesto pillar it belongs to. A proposal also carries a cost band and the authority responsible.',
+      answerLabel: 'The campaign answers within twenty-one days',
+      answerBody:
+        'Every published submission receives a decision: commit, decline or refer. The reason is published in full, and the day the twenty-one days run out the record marks the submission overdue.',
+      ledgerLabel: 'What it declines is published too',
+      ledgerBody:
+        'The public ledger lists every declined submission, every one that passed twenty-one days without an answer, and every one withheld for legal review. Its total stays visible, so a takedown cannot quietly lower it.',
+      trackLabel: 'Every promise is tracked',
+      trackBody:
+        'A commitment carries an owner, a cost band and a date. It stays on the register when it is delivered, when it slips and when it is dropped, with the reason stated.',
+    },
+    raise: 'Raise something',
+    register: 'Open the commitment register',
+    ledger: 'Read the public ledger',
+    offline: 'You are offline. What is on this page is the last thing the record sent.',
+    search: {
+      label: 'Search the record',
+      headingShort: 'Find a submission',
+      hint: 'Words from a submission. It searches what has been published, never a draft.',
+      submit: 'Search',
+      heading: 'Results for “{query}”',
+      countOne: 'One submission matches your search.',
+      countOther: '{count} submissions match your search.',
+      empty:
+        'No published submission matches those words. Try a shorter phrase, or read the commitment register.',
+      clear: 'Clear the search',
+      more: 'More results',
+      degradedHeading: 'Search is unavailable just now',
+      degradedBody:
+        'The search index could not be read. Nothing was lost, and the record can still be read by ward.',
+      degradedFallback: 'Open the ward list',
+      degradedRegister: 'Read the commitment register',
+      statuses: {
+        awaiting_decision: 'Awaiting a decision',
+        decided: 'Answered',
+        withdrawn: 'Withdrawn',
+        withheld: 'Withheld',
+        out_of_area: 'Outside the area',
+      },
+      errors: {
+        REQUIRED: 'Enter the words to search for.',
+        TOO_SHORT: 'Use at least two characters.',
+        PATTERN_MISMATCH: 'That search cannot be run as sent.',
+      },
+    },
+    unresolved: {
+      heading: 'Your ward is not confirmed yet',
+      body: 'The record is kept by ward. Confirm yours to see what your area has asked for and what the campaign answered.',
+      action: 'Confirm your ward',
+    },
+    states: {
+      errorHeading: 'The record could not be loaded',
+      errorBody: 'Nothing on this page is shown as current. Try again in a moment.',
+      figuresError:
+        'The ledger’s figures could not be read just now, so they are missing from the panel above.',
+      listErrorHeading: 'The commitments could not be loaded',
+      listErrorBody:
+        'The figures above come from a separate read. The list is missing, not empty. Try again in a moment.',
+      retry: 'Try again',
+    },
+  },
+  commitments: {
+    title: 'Commitment register',
+    heading: 'Every commitment the campaign has made',
+    intro:
+      'Each line is a promise with an owner, a cost band and a date. It stays here whether it is delivered, slips or is dropped, and it stays when its author withdraws.',
+    filters: {
+      heading: 'Filter the register',
+      ward: 'Ward',
+      allWards: 'Every ward',
+      area: 'Local government area',
+      allAreas: 'Every local government area',
+      pillar: 'Pillar',
+      allPillars: 'Every pillar',
+      status: 'Status',
+      allStatuses: 'Every status',
+      apply: 'Apply the filters',
+      clear: 'Clear the filters',
+      clearOne: 'Clear',
+      clearNamed: 'Clear the {filter} filter',
+      wardUnavailable:
+        'The ward list could not be read just now, so the ward and area filters are unavailable. The pillar and status filters still work.',
+    },
+    totals: {
+      heading: 'The register in full',
+      committed: 'Committed',
+      delivered: 'Delivered',
+      slipped: 'Slipped',
+      dropped: 'Dropped',
+      asAt: 'At {date}',
+      note: 'These are the register’s own figures. A filter narrows the list below, never these totals.',
+    },
+    results: {
+      countOne: 'One commitment matches these filters.',
+      countOther: '{count} commitments match these filters.',
+      countAll: '{count} commitments are in the register.',
+    },
+    ledgerLink: 'Read the declined and unanswered ledger',
+    listLabel: 'Commitments',
+    row: {
+      owner: 'Owner: {owner}',
+      costBand: 'Cost band: {band}',
+      target: 'Due: {date}',
+      reason: 'Reason: {reason}',
+      withdrawnFlag: 'The author withdrew the submission. The commitment stays in the register.',
+    },
+    pager: {
+      label: 'Pages of the register',
+      more: 'More commitments',
+      first: 'Back to the newest',
+    },
+    states: {
+      emptyHeading: 'Nothing matches those filters',
+      emptyBody:
+        'The register holds commitments, but none of them matches the filters in this address. The filter that emptied the list is named below, with the way to clear it.',
+      neverHeading: 'Nothing has been committed yet',
+      neverBody:
+        'When the campaign commits to a submission it appears here with its owner, cost band and date. These totals were read at {date}.',
+      partialHeading: 'The list could not be loaded',
+      partialBody:
+        'The totals above are the last figures read, at {date}. The list itself is not current; ask for it again.',
+      errorHeading: 'The register could not be loaded',
+      errorBody:
+        'Nothing is shown as current while the register cannot be read. Try again in a moment.',
+      retry: 'Try again',
+      invalidHeading: 'That filter cannot be used',
+      invalidFilter:
+        'The {field} filter in this address is not one the register accepts. Nothing was read with it.',
+      invalidQuery:
+        'A filter in this address is not one the register accepts. Nothing was read with it.',
+      wardNotFound:
+        'That ward is not in the ward reference. The register can still be read without it.',
+    },
+  },
+  ledger: {
+    title: 'Public ledger',
+    heading: 'What the campaign declined, did not answer or withheld',
+    intro:
+      'The register holds what was promised. This page holds what was refused, left past the answer date or taken out of view, so the record can be read for what it leaves out.',
+    registerLink: 'Read the commitment register',
+    filters: {
+      heading: 'Filter the ledger',
+      ward: 'Ward',
+      allWards: 'Every ward',
+      apply: 'Apply the filter',
+      clear: 'Clear the filter',
+      wardUnavailable:
+        'The ward list could not be read just now, so the ledger cannot be narrowed to one ward.',
+    },
+    totals: {
+      heading: 'The ledger’s totals',
+      declined: 'Declined',
+      unanswered: 'Past the answer date',
+      withheld: 'Held for legal review',
+      asAt: 'At {date}',
+      periodAll: 'Covering the whole published record',
+      periodMonth: 'Covering {period}',
+    },
+    note: 'These figures reconcile with the published answer rate. Out-of-area submissions are excluded.',
+    entriesLabel: 'Ledger entries',
+    entry: {
+      ward: 'Ward: {ward}',
+      wardUnknown: 'Ward not confirmed',
+      submitted: 'Published {date}',
+      overdueOne: 'One day past the answer date',
+      overdueOther: '{days} days past the answer date',
+      legalNoteLabel: 'Public legal note',
+    },
+    outcomes: {
+      declined: 'Declined',
+      unanswered: 'Unanswered',
+      withheld: 'Withheld',
+      later_accepted: 'Later accepted',
+      withdrawn: 'Withdrawn',
+    },
+    decision: {
+      commit: 'The campaign committed to this',
+      decline: 'The campaign declined this',
+      refer: 'The campaign referred this',
+      signatory: 'Signed by {name} on {date}',
+    },
+    pager: {
+      label: 'Pages of the ledger',
+      more: 'More entries',
+      first: 'Back to the newest entries',
+    },
+    states: {
+      emptyHeading: 'Nothing to record for this period',
+      emptyBody:
+        'No submission was declined, left past the answer date or withheld in the period named above. These totals were read at {date}.',
+      partialHeading: 'The entries could not be loaded',
+      partialBody:
+        'The totals above are the last figures read, at {date}. The entries are not current; ask for them again.',
+      errorHeading: 'The ledger could not be loaded',
+      errorBody:
+        'Nothing is shown as current while the ledger cannot be read. Try again in a moment.',
+      retry: 'Try again',
     },
   },
   wait: {
