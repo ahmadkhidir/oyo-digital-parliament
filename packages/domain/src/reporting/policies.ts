@@ -2,15 +2,20 @@
  * The reporting rules that outlive one call site (`C-024`, `C-025`, `C-038`; `FEAT-008`).
  *
  * Pure, total functions only: the page limit, the enum filters, the ledger month, the search term, the
- * ledger's presentation label, the search result title and the days an unanswered entry has run past
- * its twenty-one-day deadline. No I/O, no clock read, no argument mutation.
+ * ledger's presentation label, the search result title, the days an unanswered entry has run past
+ * its twenty-one-day deadline, the suppression rule and the summary it governs. No I/O, no clock read,
+ * no argument mutation.
  */
 import type { DecisionCommitmentStatus, DecisionPillar } from '../decision/entities.ts';
 import { DECISION_PILLARS, DECISION_COMMITMENT_STATUSES } from '../decision/entities.ts';
 import { daysOverdue as decisionDaysOverdue } from '../decision/policies.ts';
 import {
   LEDGER_ALL_PERIOD,
+  RECORD_SUMMARY_METRICS,
   type LedgerOutcomeLabel,
+  type RecordSummary,
+  type RecordSummaryFacts,
+  type RecordSummaryFigure,
   type ReportingFieldReason,
 } from './entities.ts';
 
@@ -42,6 +47,43 @@ export const LEDGER_RECONCILIATION_NOTE =
 
 /** A search result title is a presentation projection, never a stored field. */
 export const SEARCH_TITLE_MAX_LENGTH = 80;
+
+/**
+ * `FEAT-009`, `screens/01`: the smallest count the record publishes.
+ *
+ * A count of one to four in a ward's figure identifies its author as surely as a name would; zero
+ * identifies nobody, so it is published as itself. This is a product rule, not a presentation choice,
+ * and it lives here so no screen can restate a different number.
+ */
+export const SUPPRESSION_THRESHOLD = 5;
+
+/** Whether a count is too small to publish without identifying an author (`FEAT-009`). */
+export function isSuppressedCount(count: number): boolean {
+  return count > 0 && count < SUPPRESSION_THRESHOLD;
+}
+
+/**
+ * The record home's summary (`screens/01`), with the suppression rule applied to every figure.
+ *
+ * A figure the caller could not read is omitted rather than published as zero, so a refused read never
+ * reads as an empty ward. A figure that answered and fell under the threshold is withheld and the
+ * summary says so, which is what lets the screen state the rule instead of restating the number.
+ */
+export function summariseRecord(facts: RecordSummaryFacts): RecordSummary {
+  const figures: RecordSummaryFigure[] = [];
+  for (const metric of RECORD_SUMMARY_METRICS) {
+    const count = facts[metric];
+    if (count === undefined || count === null) continue;
+    figures.push({ metric, count: isSuppressedCount(count) ? null : count });
+  }
+  return {
+    figures,
+    suppressionApplied: figures.some((figure) => figure.count === null),
+    empty:
+      figures.length === RECORD_SUMMARY_METRICS.length &&
+      figures.every((figure) => figure.count === 0),
+  };
+}
 
 /** One reading from a request value. */
 export type Reading<T> =

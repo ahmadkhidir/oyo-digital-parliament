@@ -440,7 +440,7 @@ export default async function RecordHomePage({
                 <p className="max-w-prose text-small text-text-secondary">
                   {view.summary.scopeNote}
                 </p>
-                {view.summary.figures.some((figure) => figure.value === null) ? (
+                {view.summary.suppressionApplied ? (
                   <p className="max-w-prose text-small text-text-secondary">
                     {view.summary.suppressedNote}
                   </p>

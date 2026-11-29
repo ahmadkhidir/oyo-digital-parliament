@@ -4,7 +4,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   LEDGER_RECONCILIATION_NOTE,
+  SUPPRESSION_THRESHOLD,
   entryDaysOverdue,
+  isSuppressedCount,
   ledgerOutcomeLabel,
   ledgerPeriod,
   monthBounds,
@@ -15,6 +17,7 @@ import {
   readReportingLimit,
   readSearchQuery,
   searchFallbackPath,
+  summariseRecord,
   titleFromBody,
 } from './policies.ts';
 
@@ -166,5 +169,51 @@ describe('search title', () => {
     expect(title.length).toBeLessThanOrEqual(81);
     expect(title).not.toContain('  ');
     expect(title.slice(0, -1).trim()).toBe(title.slice(0, -1));
+  });
+});
+
+describe('ward figure suppression (FEAT-009, screens/01)', () => {
+  it('holds the product threshold at five, not a presentation choice', () => {
+    expect(SUPPRESSION_THRESHOLD).toBe(5);
+    expect(isSuppressedCount(4)).toBe(true);
+    expect(isSuppressedCount(5)).toBe(false);
+  });
+
+  it('suppresses a figure below the threshold and keeps zero publishable', () => {
+    const summary = summariseRecord({ commitments: 4, declined: 0, unanswered: 5, withheld: 12 });
+
+    expect(summary.figures).toEqual([
+      { metric: 'commitments', count: null },
+      { metric: 'declined', count: 0 },
+      { metric: 'unanswered', count: 5 },
+      { metric: 'withheld', count: 12 },
+    ]);
+    expect(summary.suppressionApplied).toBe(true);
+    expect(summary.empty).toBe(false);
+  });
+
+  it('publishes a borderline figure and every figure above it', () => {
+    const borderline = summariseRecord({ commitments: 5 });
+    expect(borderline.figures).toEqual([{ metric: 'commitments', count: 5 }]);
+    expect(borderline.suppressionApplied).toBe(false);
+
+    const above = summariseRecord({ declined: 6 });
+    expect(above.figures).toEqual([{ metric: 'declined', count: 6 }]);
+  });
+
+  it('omits a read that refused instead of reporting an empty ward', () => {
+    const summary = summariseRecord({ commitments: 6, declined: null, unanswered: 3 });
+
+    expect(summary.figures.map((figure) => figure.metric)).toEqual(['commitments', 'unanswered']);
+    expect(summary.suppressionApplied).toBe(true);
+    expect(summary.empty).toBe(false);
+  });
+
+  it('states nothing was recorded only when every figure answered and every one is zero', () => {
+    const empty = summariseRecord({ commitments: 0, declined: 0, unanswered: 0, withheld: 0 });
+    expect(empty.empty).toBe(true);
+
+    const partial = summariseRecord({ commitments: 0, declined: 0 });
+    expect(partial.empty).toBe(false);
   });
 });

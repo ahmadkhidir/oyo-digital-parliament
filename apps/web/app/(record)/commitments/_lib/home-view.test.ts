@@ -6,9 +6,14 @@
  * difference between "nothing recorded" and "could not be read".
  */
 import { describe, expect, it } from 'vitest';
-import type { CommitmentRegisterPage, PublicLedgerPage, SearchPage } from '@odp/domain';
+import {
+  SUPPRESSION_THRESHOLD,
+  type CommitmentRegisterPage,
+  type PublicLedgerPage,
+  type SearchPage,
+} from '@odp/domain';
 import { catalogues } from '../../../../messages';
-import { buildHomeView, buildSearchView, SUPPRESSION_THRESHOLD } from './home-view';
+import { buildHomeView, buildSearchView } from './home-view';
 
 const messages = catalogues['en-NG'];
 const copy = messages.recordHome;
@@ -96,6 +101,7 @@ describe('the record home view (screens/01-record-home.md)', () => {
     expect(SUPPRESSION_THRESHOLD).toBe(5);
     const view = build(register({ resultCount: 4 }), ledger());
     expect(view.summary.figures[0]).toEqual({ label: copy.summary.commitments, value: null });
+    expect(view.summary.suppressionApplied).toBe(true);
 
     const five = build(register({ resultCount: 5 }), ledger());
     expect(five.summary.figures[0]?.value).toBe('5');
