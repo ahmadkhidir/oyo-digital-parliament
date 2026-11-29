@@ -91,6 +91,9 @@ const LOCAL_EXAMPLES = {
   // The published form the Contact screen opens. A disposable address: a real deployment publishes
   // its own, and the screen states its fallback when none is set.
   CONTACT_FORM_URL: 'https://contact-form.example.test/odp-contact',
+  // The secret a scheduled job is authorised by (C-083 to C-088 Auth). A local placeholder only; a
+  // deployed worker reads the real value from the managed secret store (NFR-024).
+  WORKER_SECRET: 'odp-local-worker-secret',
 };
 
 /** The application variables, keyed by name, for the entries this module orders. */

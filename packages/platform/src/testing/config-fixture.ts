@@ -22,6 +22,8 @@ export function validEnvironment(
     S3_FORCE_PATH_STYLE: 'true',
     // A disposable 32-byte key for sealing second-factor secrets in a test; never a real one.
     STAFF_TOTP_SECRET_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+    // The secret every scheduled job is authorised by (C-083 to C-088); a test placeholder.
+    WORKER_SECRET: 'test-worker-secret',
     ...overrides,
   };
 }
