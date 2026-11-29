@@ -37,11 +37,13 @@ import {
   OVERDUE_PAGE_LIMIT,
   applyOverdueRule,
   runOverdueCheck,
+  type ClaimingRunLedger,
   type InStateOverdueReader,
   type OverdueCheckContext,
   type OverdueCheckPorts,
   type OverdueEventSink,
   type OverduePage,
+  type OverdueRunLedger,
 } from './run.ts';
 
 const AS_OF = '2026-11-19T06:00:00Z';
@@ -69,16 +71,36 @@ function row(overrides: Partial<OverdueSubmission> = {}): OverdueSubmission {
 }
 
 /** An in-memory run ledger, so a replay is a second call rather than a re-implementation. */
-function memoryRunLedger(): RunLedger<OverdueCheckResponse> & {
-  readonly records: Map<string, CompletedRun<OverdueCheckResponse>>;
-} {
+function memoryRunLedger(
+  options: { readonly completeFailures?: number } = {},
+): RunLedger<OverdueCheckResponse> &
+  ClaimingRunLedger<OverdueCheckResponse> & {
+    readonly records: Map<string, CompletedRun<OverdueCheckResponse>>;
+    readonly claims: Set<string>;
+  } {
   const records = new Map<string, CompletedRun<OverdueCheckResponse>>();
+  // A claim is committed before a run emits, exactly as the durable ledger commits it, so a run whose
+  // completion fails leaves the key claimed rather than free to emit again.
+  const claims = new Set<string>();
+  let failuresLeft = options.completeFailures ?? 0;
   return {
     records,
+    claims,
     async read(runKey) {
       return records.get(runKey) ?? null;
     },
+    async claim(runKey) {
+      const completed = records.get(runKey);
+      if (completed !== undefined) return { kind: 'completed', response: completed.response };
+      if (claims.has(runKey)) return { kind: 'in-progress' };
+      claims.add(runKey);
+      return { kind: 'claimed' };
+    },
     async complete(runKey, response, at) {
+      if (failuresLeft > 0) {
+        failuresLeft -= 1;
+        throw new Error('the run ledger is unavailable');
+      }
       records.set(runKey, { response, completedAt: at });
     },
   };
@@ -177,7 +199,7 @@ function harness(
     readonly auditFails?: boolean;
     readonly failingFamilies?: readonly CacheFamily[];
     readonly lockHeld?: boolean;
-    readonly ledger?: RunLedger<OverdueCheckResponse>;
+    readonly ledger?: OverdueRunLedger;
   } = {},
 ): {
   readonly ports: OverdueCheckPorts;
@@ -186,7 +208,7 @@ function harness(
   readonly audit: ReturnType<typeof recordingAudit>;
   readonly cache: ReturnType<typeof recordingCache>;
   readonly lock: ReturnType<typeof memoryLock>;
-  readonly ledger: RunLedger<OverdueCheckResponse>;
+  readonly ledger: OverdueRunLedger;
 } {
   const reader = scriptedReader(
     options.pages ?? [{ rows: options.rows ?? [], nextCursor: null }],
@@ -492,6 +514,103 @@ describe('a repeated run key (C-083)', () => {
   });
 });
 
+describe('the run key claim (C-083)', () => {
+  it('claims the run key before the first event is written', async () => {
+    const ledger = memoryRunLedger();
+    const h = harness({ rows: [row(), row({ submittedAt: '2026-10-29T05:00:00Z' })], ledger });
+    const claimedAtEmit: boolean[] = [];
+    const sink: OverdueEventSink = {
+      async emit() {
+        claimedAtEmit.push(ledger.claims.has(RUN_KEY));
+      },
+    };
+
+    const result = await runOverdueCheck(request(), CONTEXT, { ...h.ports, events: sink });
+    expect(result.kind).toBe('completed');
+    expect(claimedAtEmit).toEqual([true, true]);
+  });
+
+  it('emits no second set of events when the completion fails after the analytics write', async () => {
+    // The failure this test guards: the analytics write landed, the run-key completion then failed,
+    // and a replay announced the same submissions again.
+    const ledger = memoryRunLedger({ completeFailures: 1 });
+    const rows = [row(), row({ submittedAt: '2026-10-29T05:00:00Z' })];
+
+    const first = harness({ rows, ledger });
+    const firstResult = await runOverdueCheck(request(), CONTEXT, first.ports);
+    expect(firstResult.kind === 'refused' && firstResult.failure.code).toBe('SERVICE_DEGRADED');
+    expect(first.sink.requests).toHaveLength(2);
+    expect(await ledger.read(RUN_KEY)).toBeNull();
+
+    const replay = harness({ rows, ledger });
+    const replayResult = await runOverdueCheck(request(), CONTEXT, replay.ports);
+    expect(replayResult.kind === 'refused' && replayResult.failure.code).toBe('SERVICE_DEGRADED');
+
+    expect(replay.sink.requests).toHaveLength(0);
+    expect(replay.audit.records).toHaveLength(0);
+    expect(replay.cache.families).toHaveLength(0);
+    expect(first.sink.requests.length + replay.sink.requests.length).toBe(rows.length);
+  });
+
+  it('announces nothing when an earlier attempt claimed the key and never completed it', async () => {
+    const ledger = memoryRunLedger();
+    await ledger.claim(RUN_KEY, AS_OF);
+    const h = harness({ rows: [row()], ledger });
+
+    const result = await runOverdueCheck(request(), CONTEXT, h.ports);
+    expect(result.kind).toBe('refused');
+    if (result.kind !== 'refused') return;
+    expect(result.failure.code).toBe('SERVICE_DEGRADED');
+    expect(result.failure.cause).toBe('PRIMARY_STORE_UNAVAILABLE');
+    expect(h.sink.requests).toHaveLength(0);
+    expect(h.audit.records).toHaveLength(0);
+    expect(h.cache.families).toHaveLength(0);
+  });
+
+  it('answers the prior result when the claim reports the key already completed', async () => {
+    const ledger = memoryRunLedger();
+    const first = await runOverdueCheck(
+      request(),
+      CONTEXT,
+      harness({ rows: [row()], ledger }).ports,
+    );
+    expect(first.kind).toBe('completed');
+    if (first.kind !== 'completed') return;
+
+    // A replay whose lookup missed the completed row still learns it from the claim.
+    const replay = harness({ rows: [row()], ledger });
+    const blind: RunLedger<OverdueCheckResponse> = {
+      read: async () => null,
+      complete: ledger.complete,
+    };
+    const result = await runOverdueCheck(request(), CONTEXT, {
+      ...replay.ports,
+      runs: { ...blind, claim: ledger.claim },
+    });
+
+    expect(result.kind).toBe('refused');
+    if (result.kind !== 'refused') return;
+    expect(result.failure.code).toBe('CONFLICT_ALREADY_DECIDED');
+    expect(result.failure.cause).toBe('RUN_KEY_ALREADY_COMPLETED');
+    expect(result.failure.prior).toEqual(first.response);
+    expect(replay.sink.requests).toHaveLength(0);
+  });
+
+  it('stops on a ledger that cannot claim rather than being free to announce twice', async () => {
+    const h = harness({ rows: [row()] });
+    const withoutClaim: RunLedger<OverdueCheckResponse> = {
+      read: async () => null,
+      complete: async () => {},
+    };
+
+    await expect(
+      runOverdueCheck(request(), CONTEXT, { ...h.ports, runs: withoutClaim }),
+    ).rejects.toThrow(/claim/);
+    expect(h.sink.requests).toHaveLength(0);
+    expect(h.audit.records).toHaveLength(0);
+  });
+});
+
 describe('lock contention (services/worker/AGENTS.md)', () => {
   it('exits cleanly, without work and without an error, when another instance holds the scope', async () => {
     const h = harness({ rows: [row()], lockHeld: true });
@@ -508,7 +627,8 @@ describe('lock contention (services/worker/AGENTS.md)', () => {
 
 describe('a rehearsal (C-083 dryRun)', () => {
   it('reports what the run would do and writes nothing', async () => {
-    const h = harness({ rows: [row(), row({ submittedAt: '2026-10-29T05:00:00Z' })] });
+    const ledger = memoryRunLedger();
+    const h = harness({ rows: [row(), row({ submittedAt: '2026-10-29T05:00:00Z' })], ledger });
     const result = await runOverdueCheck(request({ dryRun: true }), CONTEXT, h.ports);
 
     expect(result.kind).toBe('completed');
@@ -521,7 +641,8 @@ describe('a rehearsal (C-083 dryRun)', () => {
     expect(h.sink.requests).toHaveLength(0);
     expect(h.audit.records).toHaveLength(0);
     expect(h.cache.families).toHaveLength(0);
-    expect(await h.ledger.read(RUN_KEY)).toBeNull();
+    expect(ledger.claims.size).toBe(0);
+    expect(await ledger.read(RUN_KEY)).toBeNull();
   });
 });
 
@@ -540,19 +661,29 @@ describe('a refused dependency (C-083 SERVICE_DEGRADED)', () => {
     expect(await h.ledger.read(RUN_KEY)).toBeNull();
   });
 
-  it('stops before invalidating any cache when an event cannot be emitted', async () => {
+  it('stops before invalidating any cache when an event cannot be emitted, and never re-emits', async () => {
+    const ledger = memoryRunLedger();
     const h = harness({
       rows: [row(), row({ submittedAt: '2026-10-29T05:00:00Z' })],
       sinkFailsOn: 1,
+      ledger,
     });
     const result = await runOverdueCheck(request(), CONTEXT, h.ports);
 
     expect(result.kind === 'refused' && result.failure.code).toBe('SERVICE_DEGRADED');
     expect(h.cache.families).toHaveLength(0);
-    expect(await h.ledger.read(RUN_KEY)).toBeNull();
+    // The key was claimed before the sink failed, so an interrupted emit is never replayed.
+    expect(ledger.claims.has(RUN_KEY)).toBe(true);
+    expect(await ledger.read(RUN_KEY)).toBeNull();
+
+    const replay = harness({ rows: [row()], sinkFailsOn: 1, ledger });
+    await expect(runOverdueCheck(request(), CONTEXT, replay.ports)).resolves.toMatchObject({
+      kind: 'refused',
+    });
+    expect(replay.sink.requests).toHaveLength(0);
   });
 
-  it('does not claim a completed run when the audit append refuses', async () => {
+  it('does not record a completed run when the audit append refuses', async () => {
     const h = harness({ rows: [row()], auditFails: true });
     const result = await runOverdueCheck(request(), CONTEXT, h.ports);
 

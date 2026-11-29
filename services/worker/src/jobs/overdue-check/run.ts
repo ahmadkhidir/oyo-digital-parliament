@@ -13,19 +13,21 @@
  * 5. **Apply the twenty-one-day rule** with `daysOverdue`, the same function the ledger and the queue
  *    use, so the figures cannot disagree. A row the read returned but the rule does not call overdue
  *    is not counted, which is the one defensive check this body makes.
- * 6. **Emit `submission_overdue`** once per overdue submission for this run. Each payload is built
+ * 6. **Claim the run key** before the first event is written. The claim is durable, so a run whose
+ *    analytics write landed and whose completion then failed is replayed as claimed and announces
+ *    nothing a second time.
+ * 7. **Emit `submission_overdue`** once per overdue submission for this run. Each payload is built
  *    and validated by the taxonomy's own builder (`C-089`), so an event the sink would reject cannot
- *    leave here. The run key is the day, and a completed key never runs twice, which is what "once
+ *    leave here. The run key is the day, and a claimed key never emits twice, which is what "once
  *    per submission per day" rests on.
- * 7. **Invalidate the ledger and register families** (`C-024`, `C-025`, `C-075`) so the entries appear
+ * 8. **Invalidate the ledger and register families** (`C-024`, `C-025`, `C-075`) so the entries appear
  *    without anyone adding them. A refused invalidation does not fail the run — `C-075` makes the
- *    write path proceed and leaves the pre-warmer to clear it — and a family that refused is not
- *    claimed in the response.
- * 8. **Append one audit event** for the run as the `system` actor, carrying counts only.
- * 9. **Record the completed run**, then answer in the contract's exact shape.
+ *    write path proceed and a cache family that refused is not claimed in the response.
+ * 9. **Append one audit event** for the run as the `system` actor, carrying counts only.
+ * 10. **Record the completed run**, then answer in the contract's exact shape.
  *
- * A `dryRun` stops after step 5: it reports what the run would do and writes nothing — no run key, no
- * event, no invalidation, no audit record — so rehearsal never consumes a real run.
+ * A `dryRun` stops after step 5: it reports what the run would do and writes nothing — no claim, no
+ * run key, no event, no invalidation, no audit record — so rehearsal never consumes a real run.
  *
  * The job stages and reports; it never publishes a decision or edits a submission (`C-083`
  * Authority). Nothing here writes SQL, and every effect arrives through a port.
@@ -96,9 +98,39 @@ export interface OverdueEventSink {
   emit(request: AnalyticsEmitRequest): Promise<void>;
 }
 
+/**
+ * What a run key's claim answers.
+ *
+ * - `claimed` — this invocation owns the key and is the only one that may emit for it.
+ * - `completed` — the key already finished; its prior response is returned unchanged, exactly as
+ *   `C-083`'s replay conflict does.
+ * - `in-progress` — an earlier attempt claimed the key and never completed it. The events it wrote
+ *   may already exist, so nothing is emitted again for the key.
+ */
+export type RunClaim<TResponse> =
+  | { readonly kind: 'claimed' }
+  | { readonly kind: 'completed'; readonly response: TResponse }
+  | { readonly kind: 'in-progress' };
+
+/**
+ * The run ledger capability the overdue check needs besides `read` and `complete`.
+ *
+ * The shared seam (`jobs/run-control.ts`) declares the lookup and the completion; the durable ledger
+ * (`runtime/runs.ts`) implements this claim beside them. The capability is detected on the wired
+ * ledger rather than assumed by the type, and a ledger without it stops the run as a wiring defect:
+ * without the claim a failed completion is replayed and the same submission is announced twice.
+ */
+export interface ClaimingRunLedger<TResponse> {
+  claim(runKey: string, at: string): Promise<RunClaim<TResponse>>;
+}
+
+/** The ledger this job dispatches through: the shared seam, plus the claim it takes before emitting. */
+export type OverdueRunLedger = RunLedger<OverdueCheckResponse> &
+  Partial<ClaimingRunLedger<OverdueCheckResponse>>;
+
 /** Every effect the overdue check needs, and nothing else. */
 export interface OverdueCheckPorts {
-  readonly runs: RunLedger<OverdueCheckResponse>;
+  readonly runs: OverdueRunLedger;
   readonly locks: ScopeLock;
   readonly overdue: InStateOverdueReader;
   readonly events: OverdueEventSink;
@@ -185,6 +217,25 @@ async function collectOverdue(
     cursor = read.nextCursor;
   }
   return rows;
+}
+
+/**
+ * The wired ledger's claim step.
+ *
+ * A ledger without it is a wiring defect, not a degradation to absorb: without the claim a failed
+ * completion is replayed and the same submission is announced twice, which is the defect this run
+ * exists to prevent. It stops the run loudly for the same reason an unauthorised invocation does.
+ *
+ * @param ledger - The run ledger the deployment wired.
+ */
+function claimStep(ledger: OverdueRunLedger): ClaimingRunLedger<OverdueCheckResponse> {
+  const claim = ledger.claim;
+  if (claim === undefined) {
+    throw new Error(
+      'overdue-check needs a run ledger that claims a run key before the run emits; without one a replay would announce the same submission twice',
+    );
+  }
+  return { claim: (runKey, at) => claim.call(ledger, runKey, at) };
 }
 
 /** One row the rule agrees is overdue, with the whole days it has run past the deadline. */
@@ -289,8 +340,51 @@ export async function runOverdueCheck(
       };
     }
 
-    // `submission_overdue` (`EVT-027`), once per overdue submission for this run. A completed run key
-    // never runs again, and the key is the Lagos day, so a submission is announced once a day at most.
+    // Claim the run key before the first event is written. The claim is the run's own record, so a
+    // run whose analytics write landed and whose completion then failed is answered from the claim
+    // on a replay instead of being emitted a second time (`services/worker/AGENTS.md` Discipline).
+    // The ledger's claim step is resolved outside the refusal path: a ledger that cannot claim is a
+    // wiring defect and stops the run rather than being reported as a store that refused.
+    const claiming = claimStep(ports.runs);
+    let claim: RunClaim<OverdueCheckResponse>;
+    try {
+      claim = await claiming.claim(request.runKey, request.asOf);
+    } catch {
+      return {
+        kind: 'refused',
+        failure: storeUnavailable(
+          'The run key could not be claimed, so no submission was announced; nothing was written and the run can be retried.',
+        ),
+      };
+    }
+
+    if (claim.kind === 'completed') {
+      // The key completed between the lookup and the claim: the prior result still answers.
+      return {
+        kind: 'refused',
+        failure: {
+          ...failure(
+            'CONFLICT_ALREADY_DECIDED',
+            'RUN_KEY_ALREADY_COMPLETED',
+            'That run key already completed; its prior result is returned unchanged.',
+          ),
+          prior: claim.response,
+        },
+      };
+    }
+    if (claim.kind === 'in-progress') {
+      // An earlier attempt owns the key and did not complete it. Its events may already exist, so
+      // this run emits nothing: a submission is announced once for a run key, never twice.
+      return {
+        kind: 'refused',
+        failure: storeUnavailable(
+          'An earlier attempt claimed this run key and did not complete it, so this run announces nothing rather than announcing the same submission twice. The next scheduled tick runs under the next day’s key.',
+        ),
+      };
+    }
+
+    // `submission_overdue` (`EVT-027`), once per overdue submission for this run. The key was claimed
+    // above and the key is the Lagos day, so a submission is announced once a day at most.
     const sessionId = ports.identifiers.next('ses');
     const subject = systemEventSubjectFor(request.runKey);
     for (const row of overdue) {
@@ -317,15 +411,16 @@ export async function runOverdueCheck(
         return {
           kind: 'refused',
           failure: storeUnavailable(
-            'The overdue events could not all be emitted, so the run stops before invalidating any cache; the next tick retries it.',
+            'The overdue events could not all be emitted, so the run stops before invalidating any cache. The key stays claimed, so no submission is announced twice; the next scheduled tick runs under a new key.',
           ),
         };
       }
     }
 
     // The ledger and the register, in one pass each. `C-075` makes a cache failure non-fatal: the
-    // publication path proceeds and the pre-warmer clears the family on its next pass, so a family
-    // that refused is simply not claimed here.
+    // publication path proceeds and the family keeps serving until its own TTL, so a family that
+    // refused is simply not claimed here. Nothing else clears it: `C-086`'s pre-warm pass renders
+    // the public pages and never writes or invalidates a cache entry.
     for (const family of INVALIDATED_FAMILIES) {
       try {
         await ports.cache.invalidate({ family: family.family });
@@ -374,7 +469,7 @@ export async function runOverdueCheck(
       return {
         kind: 'refused',
         failure: storeUnavailable(
-          'The run completed but could not be recorded, so it will be retried on the next tick.',
+          'The run finished its work but could not be recorded; the key stays claimed, so nothing is announced twice for it.',
         ),
       };
     }

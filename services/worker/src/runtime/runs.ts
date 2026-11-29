@@ -8,12 +8,16 @@
  * stored result. This module is the adapter that turns that store into the jobs' `RunLedger` seam
  * (`src/jobs/run-control.ts`), which is why no job knows the store exists.
  *
- * Two properties shape it:
+ * Three properties shape it:
  *
  * - **A read writes nothing.** The jobs check the ledger before they work, and a rehearsal (`C-083`
- *   `dryRun`) must leave no run key behind. The store's claim operation creates a record, so it is used
- *   only by `complete`, inside the transaction that records the finished run; the lookup is one
- *   parameterised select of the same committed table, filtered to a completed row.
+ *   `dryRun`) must leave no run key behind. The lookup is one parameterised select of the committed
+ *   table, filtered to a completed row.
+ * - **The key is claimed before the run's effects.** `claim` commits the in-progress record before a
+ *   job emits anything, so a run whose analytics write landed and whose completion then failed is
+ *   found claimed on the replay and writes no second set of events (`C-083`). The claim survives a
+ *   process death because it is committed on its own; a claim held past its replay window is
+ *   forgotten by the store's own expiry and can be taken over then.
  * - **The stored payload is `{ completedAt, response }`.** The job's response stays unchanged inside a
  *   wrapper, because the contract's `prior` is the response itself while an operator still needs to
  *   know when it completed. A replay therefore never fabricates an instant.
@@ -26,9 +30,14 @@ import {
   claimIdempotencyKey,
   completeIdempotencyClaim,
   withTransaction,
+  type ClaimInput,
   type DatabaseHandle,
 } from '@odp/db';
 
+// The claim is a port shape the job declares and this adapter implements, exactly as
+// `runtime/analytics.ts` implements the overdue job's `OverdueEventSink`; the ledger keeps every
+// store detail behind it.
+import type { ClaimingRunLedger, RunClaim } from '../jobs/overdue-check/run.ts';
 import type { CompletedRun, RunLedger } from '../jobs/run-control.ts';
 
 /**
@@ -94,6 +103,20 @@ function isStoredRun(value: unknown): value is StoredRun<unknown> {
   return typeof candidate['completedAt'] === 'string' && 'response' in candidate;
 }
 
+/**
+ * The wrapper a stored run was committed as.
+ *
+ * @param stored - The payload the store committed for the key.
+ * @throws when the payload is not the wrapper this adapter writes, rather than replaying a shape the
+ *   caller cannot trust.
+ */
+function storedRun<TResponse>(stored: unknown): StoredRun<TResponse> {
+  if (!isStoredRun(stored)) {
+    throw new Error('the run ledger holds a completed record whose payload is not a run result');
+  }
+  return { completedAt: stored.completedAt, response: stored.response as TResponse };
+}
+
 /** What the ledger needs. */
 interface RunLedgerOptions {
   readonly database: DatabaseHandle;
@@ -107,8 +130,17 @@ interface RunLedgerOptions {
  */
 export function createIdempotencyRunLedger<TResponse>(
   options: RunLedgerOptions,
-): RunLedger<TResponse> {
+): RunLedger<TResponse> & ClaimingRunLedger<TResponse> {
   const fingerprint = (runKey: string): string => runFingerprint(runKey);
+
+  /** The claim one run key takes: the fixed scope, the key's own fingerprint and its replay window. */
+  const claimInput = (runKey: string, at: string): ClaimInput => ({
+    scope: RUN_LEDGER_SCOPE,
+    key: runKey,
+    fingerprint: fingerprint(runKey),
+    now: at,
+    expiresAt: replayWindowEnd(at),
+  });
 
   return {
     async read(runKey): Promise<CompletedRun<TResponse> | null> {
@@ -118,27 +150,33 @@ export function createIdempotencyRunLedger<TResponse>(
       ]);
       const stored = rows.rows[0]?.response;
       if (stored === undefined) return null;
-      if (!isStoredRun(stored)) {
-        throw new Error(
-          'the run ledger holds a completed record whose payload is not a run result',
-        );
+      return storedRun<TResponse>(stored);
+    },
+
+    /**
+     * Claims the key on its own, outside any transaction, so the claim is committed before the job
+     * emits anything and survives the run being interrupted.
+     */
+    async claim(runKey, at): Promise<RunClaim<TResponse>> {
+      const claimed = await claimIdempotencyKey(options.database.db, claimInput(runKey, at));
+      if (claimed.kind === 'claimed') return { kind: 'claimed' };
+      if (claimed.kind === 'replay') {
+        return { kind: 'completed', response: storedRun<TResponse>(claimed.response).response };
       }
-      return {
-        completedAt: stored.completedAt,
-        response: stored.response as TResponse,
-      };
+      if (claimed.kind === 'in_progress') return { kind: 'in-progress' };
+      // The fingerprint is the key's own digest, so a mismatch is a corrupt record rather than a
+      // reused key with another payload.
+      throw new Error(
+        'the run ledger holds a run key with a fingerprint this adapter did not write',
+      );
     },
 
     async complete(runKey, response, at): Promise<void> {
       const stored: StoredRun<TResponse> = { completedAt: at, response };
       await withTransaction(async (scope) => {
-        const claimed = await claimIdempotencyKey(scope, {
-          scope: RUN_LEDGER_SCOPE,
-          key: runKey,
-          fingerprint: fingerprint(runKey),
-          now: at,
-          expiresAt: replayWindowEnd(at),
-        });
+        const claimed = await claimIdempotencyKey(scope, claimInput(runKey, at));
+        // `in_progress` is the claim this run took before it emitted, and `replay` is a record that
+        // already completed; both are this key's own row and completing it stores the same payload.
         if (claimed.kind === 'conflict') {
           throw new Error('the run ledger refused a run key with a different fingerprint');
         }
