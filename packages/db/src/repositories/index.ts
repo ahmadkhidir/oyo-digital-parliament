@@ -37,19 +37,19 @@ export { createStaffUserRepository, type StaffUserRepository } from './staff-use
 export {
   createSubmissionDraftRepository,
   type SubmissionDraftRepository,
-} from './submission/submission-draft.repository.ts';
+} from './submissions/submission-draft.repository.ts';
 export {
   createSubmissionIdempotencyRepository,
   type SubmissionIdempotencyRepository,
-} from './submission/submission-idempotency.repository.ts';
+} from './submissions/submission-idempotency.repository.ts';
 export {
   createSubmissionRepository,
   type SubmissionRepository,
-} from './submission/submission.repository.ts';
+} from './submissions/submission.repository.ts';
 export {
   createSubmissionSearchRepository,
   type SubmissionSearchRepository,
-} from './submission/submission-search.repository.ts';
+} from './submissions/submission-search.repository.ts';
 export {
   createStaffCredentialRepository,
   type StaffCredentialRepository,
