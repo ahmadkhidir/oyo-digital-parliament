@@ -1,8 +1,8 @@
 ---
 id: C-069
-status: frozen
+status: frozen-revision-1
 surface: server-action
-entities: []
+entities: [FeatureFlag, ModelEvaluation, StaffUser]
 ---
 
 # C-069: Feature flag administration
@@ -41,6 +41,10 @@ entities: []
 ```
 
 The seven flags are `ward_candidate_suggestions`, `similar_submission_suggestions`, `moderation_routing`, `assisted_intake`, `budget_line_extraction`, `report_card_workbench` and `session_reservations`.
+
+## Entities and storage
+
+The request's `flag` is `FeatureFlag.name`, and the write sets `FeatureFlag.enabled` on that row. A `modelEvaluationId` names the `ModelEvaluation` that cleared the threshold for the pinned version and authorises the enabling; it is recorded as `FeatureFlag.modelEvaluationId`, and it is what the model-flag condition above is checked against. `StaffUser` is `FeatureFlag.lastChangedById`, taken from the acting staff session. The `FeatureFlag` row, not a cache, is the authority on a flag's state, so a restart cannot restore a flag and a disabled flag stays disabled until a staff change turns it on. `fallback` is a `release.md` value reported on the answer and is not stored state.
 
 ## Failure codes
 

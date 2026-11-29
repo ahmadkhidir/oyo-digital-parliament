@@ -35,7 +35,7 @@ Read-only inputs: `docs/OyoDigitalParliament/schema.md` for entities and propert
 | `api/paths/C-###-<slug>.yaml` | One Path Item per HTTP interface, each referenced from `api/openapi.yaml`. |
 | `lib/C-###-<slug>.md` | Server actions, internal RPC and cross-cutting conventions as structured markdown. |
 | `cli/C-###-<slug>.md` | Scheduled jobs as structured markdown. |
-| `schemas/<Entity>.json` | The 31 entity schemas emitted from `schema.md`. Generated, never edited by hand. |
+| `schemas/<Entity>.json` | The 32 entity schemas emitted from `schema.md`. Generated, never edited by hand. |
 
 Placement rules:
 
