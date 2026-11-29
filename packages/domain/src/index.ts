@@ -10,4 +10,5 @@ export * from './audit/index.ts';
 export * from './identity/index.ts';
 export * from './notifications/index.ts';
 export * from './ports/index.ts';
+export * from './submissions/index.ts';
 export * from './wards/index.ts';
