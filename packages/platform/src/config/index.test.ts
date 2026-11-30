@@ -16,6 +16,9 @@ describe('getConfig', () => {
   });
 
   it('loads once and returns the same frozen configuration', async () => {
+    // The suite clears the ambient SMS provider so the run proves the documented default, not the
+    // environment the runner exported (`SMS_PROVIDER` is optional and has a default of `none`).
+    vi.stubEnv('SMS_PROVIDER', '');
     for (const [name, value] of Object.entries(validEnvironment())) vi.stubEnv(name, value);
 
     vi.resetModules();
