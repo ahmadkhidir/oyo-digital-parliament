@@ -1,5 +1,5 @@
 /**
- * Status marker geometry — `assets/ASSETS.md`, Family: Status marker; `branding.md`,
+ * Status marker geometry — `.assets/ASSETS.md`, Family: Status marker; `branding.md`,
  * Component Tokens → Status labels ("a word first, a shape second, and colour third").
  *
  * The ten markers are built from five primitives on a 16-unit artboard with the shape in a

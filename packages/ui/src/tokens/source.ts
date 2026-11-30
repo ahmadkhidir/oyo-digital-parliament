@@ -140,21 +140,21 @@ export const fontFamilies = {
 export type FontRole = keyof typeof fontFamilies;
 
 /**
- * The two font slots (`assets/ASSETS.md`, A-042 and A-043). `publicPath` is the serving path the
+ * The two font slots (`.assets/ASSETS.md`, A-042 and A-043). `publicPath` is the serving path the
  * deployable is expected to expose the slot files at — the assets area owns the files and no
  * assets path is served directly, so this convention is stated in the task report.
  */
 export const fontAssets = {
   body: {
     slot: 'A-042',
-    file: 'assets/fonts/noto-sans-latin-yoruba.woff2',
+    file: '.assets/fonts/noto-sans-latin-yoruba.woff2',
     publicPath: '/fonts/noto-sans-latin-yoruba.woff2',
     /** Variable `wght` axis kept at 400–600 so body, body-strong and caption come from one file. */
     weightRange: '400 600',
   },
   display: {
     slot: 'A-043',
-    file: 'assets/fonts/noto-serif-latin-yoruba.woff2',
+    file: '.assets/fonts/noto-serif-latin-yoruba.woff2',
     publicPath: '/fonts/noto-serif-latin-yoruba.woff2',
     /** Noto Serif is requested at 600 only (ASSETS.md Font family settings). */
     weightRange: '600',
@@ -453,7 +453,7 @@ export type StatusKey =
 export interface StatusToken {
   readonly background: ColorRef;
   readonly text: ColorRef;
-  /** The marker shape name and its `assets/ASSETS.md` slot. Shape carries the status second, after the word. */
+  /** The marker shape name and its `.assets/ASSETS.md` slot. Shape carries the status second, after the word. */
   readonly marker: { readonly shape: string; readonly slot: string };
 }
 

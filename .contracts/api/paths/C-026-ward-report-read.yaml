@@ -1,0 +1,372 @@
+# C-026 — Ward report read
+# HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
+
+x-contract-id: "C-026"
+x-contract-status: "frozen"
+x-contract-entities: ["Ward", "WardReportSnapshot", "WardPillarSnapshot"]
+x-contract-surface: "route-handler"
+x-contract-auth: "Public"
+x-contract-spec:
+  - "FEAT-009"
+  - "FEAT-002"
+  - "NFR-002"
+  - "EVT-031"
+  - "screens/10-ward-report.md"
+get:
+  operationId: "readWardReport"
+  summary: "Ward report read"
+  description: |-
+      **Auth:** Public
+      **Surface:** Route handler `GET /api/wards/{wardId}/report`
+      **Spec anchors:** FEAT-009, FEAT-002, NFR-002, EVT-031, `screens/10-ward-report.md`
+      **Authority:** Reads a ward report. A closed quarter is read from the fixed snapshot published with its report card; the open quarter is read live and labelled as current. Figures below five in a ward-pillar cell are suppressed and the cell says so.
+
+      A suppressed cell returns `null` for a count and `suppressionApplied:true`; it never returns a substituted or rounded figure. When no card exists for the requested quarter, `basis` is `"live"` and the current figures are returned with `meta.degradedReason:"REPORT_STALE"` only if a stale snapshot is served.
+
+      `VALIDATION_FAILED` with `fields:{"quarter":"PATTERN_MISMATCH"}` outside `YYYY-QN`. `NOT_FOUND` when the ward is unknown. `SERVICE_DEGRADED` with the last generated report and its date.
+  tags:
+    - "public"
+  security: []
+  parameters:
+    - in: "path"
+      name: "wardId"
+      required: true
+      schema:
+        type: "string"
+      description: "The ward identifier."
+    - in: "query"
+      name: "quarter"
+      required: false
+      schema:
+        type: "string"
+        pattern: "^\\d{4}-Q[1-4]$"
+      description: "Quarter, YYYY-QN."
+    - in: "header"
+      name: "X-Correlation-Id"
+      required: false
+      schema:
+        type: "string"
+        pattern: "^req_[0-9A-Z]{4,32}$"
+      description: "Optional transport identifier; echoed unchanged and refused outside the pattern."
+  responses:
+    "200":
+      description: "Response 200"
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            properties:
+              data:
+                type: "object"
+                properties:
+                  ward:
+                    type: "object"
+                    properties:
+                      id:
+                        $ref: "../../schemas/Ward.json#/properties/id"
+                      name:
+                        $ref: "../../schemas/Ward.json#/properties/name"
+                      localGovernmentArea:
+                        $ref: "../../schemas/Ward.json#/properties/localGovernmentArea"
+                  quarter:
+                    type: "string"
+                    description: "Contract field: a projection or figure this interface defines, not an entity property."
+                  basis:
+                    type: "string"
+                    enum:
+                      - "snapshot"
+                      - "live"
+                    description: "A closed quarter reads its fixed snapshot; an open quarter reads live."
+                  counters:
+                    type: "object"
+                    properties:
+                      submissions:
+                        $ref: "../../schemas/WardReportSnapshot.json#/properties/submissions"
+                      decisions:
+                        $ref: "../../schemas/WardReportSnapshot.json#/properties/decisions"
+                      commitments:
+                        $ref: "../../schemas/WardReportSnapshot.json#/properties/commitments"
+                      overdue:
+                        $ref: "../../schemas/WardReportSnapshot.json#/properties/overdue"
+                      generatedAt:
+                        $ref: "../../schemas/WardReportSnapshot.json#/properties/generatedAt"
+                  pillars:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        pillar:
+                          $ref: "../../schemas/WardPillarSnapshot.json#/properties/pillar"
+                        submissions:
+                          $ref: "../../schemas/WardPillarSnapshot.json#/properties/submissions"
+                        decisions:
+                          anyOf:
+                            - $ref: "../../schemas/WardPillarSnapshot.json#/properties/decisions"
+                            - type: "null"
+                        commitments:
+                          anyOf:
+                            - $ref: "../../schemas/WardPillarSnapshot.json#/properties/commitments"
+                            - type: "null"
+                        overdue:
+                          anyOf:
+                            - $ref: "../../schemas/WardPillarSnapshot.json#/properties/overdue"
+                            - type: "null"
+                        suppressionApplied:
+                          $ref: "../../schemas/WardPillarSnapshot.json#/properties/suppressionApplied"
+                    description: "Contract field: a projection or figure this interface defines, not an entity property."
+                  statewideCommitments:
+                    type: "integer"
+                    description: "Contract field: a projection or figure this interface defines, not an entity property."
+                  unresolvedDescriptionCount:
+                    type: "integer"
+                    description: "Contract field: a projection or figure this interface defines, not an entity property."
+                  neighbouringWards:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        id:
+                          $ref: "../../schemas/Ward.json#/properties/id"
+                        name:
+                          $ref: "../../schemas/Ward.json#/properties/name"
+                    description: "Contract field: a projection or figure this interface defines, not an entity property."
+                description: "Response payload. Entity-defined properties are referenced from .contracts/schemas; other fields are this interface's own."
+              meta:
+                type: "object"
+                properties:
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; this field is envelope, not entity data."
+                  asAt:
+                    type: "string"
+                    format: "date-time"
+                    description: "Transport-only; this field is envelope, not entity data."
+                  degraded:
+                    type: "boolean"
+                    description: "Transport-only; this field is envelope, not entity data."
+                description: "Transport-only; this field is envelope, not entity data."
+          examples:
+            response1:
+              value:
+                data:
+                  ward:
+                    id: "wrd_01J9Z5A1B2C3D4E5F6G7H8J9KM"
+                    name: "Ward IV, Agbowo"
+                    localGovernmentArea: "Ibadan North"
+                  quarter: "2026-Q4"
+                  basis: "snapshot"
+                  counters:
+                    submissions: 63
+                    decisions: 51
+                    commitments: 22
+                    overdue: 4
+                    generatedAt: "2027-01-02T05:00:00Z"
+                  pillars:
+                    - pillar: "infrastructure"
+                      submissions: 24
+                      decisions: 20
+                      commitments: 9
+                      overdue: 2
+                      suppressionApplied: false
+                    - pillar: "agriculture_and_minerals"
+                      submissions: 3
+                      decisions: null
+                      commitments: null
+                      overdue: null
+                      suppressionApplied: true
+                  statewideCommitments: 214
+                  unresolvedDescriptionCount: 2
+                  neighbouringWards:
+                    - id: "wrd_01J9Z5B2C3D4E5F6G7H8J9KMP"
+                      name: "Ward V, Bodija"
+                meta:
+                  correlationId: "req_01J9Z6M2V4"
+                  asAt: "2027-01-02T05:00:00Z"
+                  degraded: false
+    "400":
+      description: "VALIDATION_FAILED: Body, field or query failed a stated rule; fields is populated."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "VALIDATION_FAILED"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"
+    "404":
+      description: "NOT_FOUND: The addressed entity does not exist for this caller."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "NOT_FOUND"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"
+    "503":
+      description: "SERVICE_DEGRADED: A dependency is down and the call cannot be answered at all."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "SERVICE_DEGRADED"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"

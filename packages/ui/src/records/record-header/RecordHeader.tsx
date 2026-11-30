@@ -4,7 +4,7 @@
  * Four fixed pieces, one per row of the screen table:
  * - Lockup (mark + name link) fixed top left. The mark is an image and holds nothing; it sits
  *   beside the name, never around it. The name is set in the body family at `body-strong`
- *   (the lockup setting in `assets/ASSETS.md`, Family: Brand mark) and is never shortened; on
+ *   (the lockup setting in `.assets/ASSETS.md`, Family: Brand mark) and is never shortened; on
  *   a narrow screen the mark yields first, because the caller can simply omit it.
  * - Menu fixed top right, a `<details>` disclosure so the record destinations open with no
  *   scripting at all — the server-render path of `packages/ui/AGENTS.md`.

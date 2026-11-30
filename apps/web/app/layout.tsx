@@ -12,7 +12,7 @@ import { getMessages } from '../messages';
 import { resolveLocale } from '../lib/i18n/locale';
 import '../styles/globals.css';
 
-/** The favicon and touch icon slots (`assets/ASSETS.md` A-005 to A-010), served from `/brand/`. */
+/** The favicon and touch icon slots (`.assets/ASSETS.md` A-005 to A-010), served from `/brand/`. */
 const ICONS: Metadata['icons'] = {
   icon: [
     { url: '/brand/favicon-16.png', sizes: '16x16', type: 'image/png' },

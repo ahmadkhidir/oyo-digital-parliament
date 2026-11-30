@@ -1,0 +1,245 @@
+# C-036 — Export file download
+# HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
+
+x-contract-id: "C-036"
+x-contract-status: "frozen"
+x-contract-entities: ["DataRequest"]
+x-contract-surface: "route-handler"
+x-contract-auth: "Member session"
+x-contract-spec:
+  - "FEAT-012"
+  - "NFR-040"
+  - "screens/13-my-record.md"
+get:
+  operationId: "downloadExportFile"
+  summary: "Export file download"
+  description: |-
+      **Auth:** Member session
+      **Surface:** Route handler `GET /api/me/data-requests/{requestId}/file`
+      **Spec anchors:** FEAT-012, NFR-040, `screens/13-my-record.md`
+      **Authority:** Serves the machine-readable export produced for the caller's own completed `export` request. Returns the same file for a repeated request; never generates a second file.
+
+      binary body, `Content-Type: application/zip`, `Content-Disposition: attachment; filename="odp-export-mbr_01J9Z6Q7D2V4B8N0M3X5C1Z9KA.zip"`, and a signed object-storage URL valid for five minutes.
+
+      `NOT_FOUND` when the request is unknown, belongs to another member, or is not an export. `LEGAL_HOLD` when the request is `deferred_for_legal_hold`, with `meta.legalHoldNote` and `meta.legalHoldReviewAt`. `SERVICE_DEGRADED` with `cause:"OBJECT_STORAGE_UNAVAILABLE"`.
+  tags:
+    - "member"
+  security:
+    - memberSession: []
+  parameters:
+    - in: "path"
+      name: "requestId"
+      required: true
+      schema:
+        type: "string"
+      description: "The data request identifier."
+    - in: "header"
+      name: "X-Correlation-Id"
+      required: false
+      schema:
+        type: "string"
+        pattern: "^req_[0-9A-Z]{4,32}$"
+      description: "Optional transport identifier; echoed unchanged and refused outside the pattern."
+  responses:
+    "200":
+      description: "The machine-readable export, served from a signed object-storage URL valid for five minutes."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+        Content-Type:
+          description: "application/zip."
+          schema:
+            type: "string"
+        Content-Disposition:
+          description: "Attachment carrying the export filename."
+          schema:
+            type: "string"
+      content:
+        "application/zip":
+          schema:
+            type: "string"
+            format: "binary"
+    "404":
+      description: "NOT_FOUND: The addressed entity does not exist for this caller."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "NOT_FOUND"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"
+    "423":
+      description: "LEGAL_HOLD: A legal hold blocks the requested change; the review date is returned."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "LEGAL_HOLD"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"
+    "503":
+      description: "SERVICE_DEGRADED: A dependency is down and the call cannot be answered at all."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "SERVICE_DEGRADED"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"

@@ -36,6 +36,6 @@ apps/web/next-env.d.ts
 packages/db/drizzle/meta/
 
 # Binary and generated assets.
-assets/**/*.svg
-assets/**/*.png
-assets/**/*.woff2
+.assets/**/*.svg
+.assets/**/*.png
+.assets/**/*.woff2

@@ -21,7 +21,7 @@ rule that exists only to shape one screen is a screen concern and stays out of t
 second caller could break by forgetting it belongs here.
 
 Read-only inputs: `docs/OyoDigitalParliament/schema.md` for field names, enum spellings and required
-fields; `contracts/` for the failure taxonomy and the boundary envelopes; `analytics.md` for event names
+fields; `.contracts/` for the failure taxonomy and the boundary envelopes; `analytics.md` for event names
 and their permitted properties; the relevant `features/FEAT-###.md` for behaviour. The specification is
 the source of truth for *what*; this document governs *how*.
 
@@ -48,7 +48,7 @@ the source of truth for *what*; this document governs *how*.
 - `src/errors.ts` — the `DomainError` type: a `code` taken from the `C-001` taxonomy, a stable
   upper-snake `cause` token naming the specific reason, a `fields` map for validation, and the contract's
   recovery metadata where an entry defines it. Adding a failure mode adds a `cause`; a new `code` is a
-  change request against `contracts/lib/C-001-shared-request-response-and-failure-conventions.md`.
+  change request against `.contracts/lib/C-001-shared-request-response-and-failure-conventions.md`.
 - `src/index.ts` — the package's public surface: types, policies, and the per-module use-case factories.
   Nothing else is exported from the package root.
 - Tests sit beside the unit they test: `policies.test.ts` beside the policy, and a test file beside the
@@ -66,9 +66,9 @@ callers that exist.
 
 - Work only inside the issue's `Own` paths; everything outside `Own` is read-only.
 - Code tasks never write under `docs/`. A doc gap becomes a `doc-gap` issue.
-- Commit only your owned paths. Conventional Commits linking spec and issue (e.g. `Implements: FEAT-###`, `Fixes #<n>`). Never `git add -A`.
+- Commit only your owned paths. Conventional Commits linking spec and issue: cite the anchor the specification map defines, and `Fixes #<n>`. Never `git add -A`.
 - Branch from `main` with `<class>/<issue-number>-<slug>` (e.g. `implement/12-feat-001-auth`), open a PR, never push to `main`.
-- In code and tests, cite permanent spec anchors (`FEAT-###`, `NFR-###`, `EVT-###`, or `C-###`). Commits and PRs link the spec and the GitHub issue.
+- In code and tests, cite the durable anchors the specification map defines (`FEAT-###, NFR-###, EVT-###, C-###, A-###`), or `C-###`. Commits and PRs link the spec and the GitHub issue.
 - Implement all states, schemas, and events assigned to your area; never leave stubbed states or skip declared non-happy paths.
 - Never log or commit secrets, tokens, or unmasked identity; credentials live in the secret store.
 - Document code inline with docstrings and comments on non-obvious logic; skip trivial comments. Never create ad-hoc markdown documentation files.
@@ -76,6 +76,7 @@ callers that exist.
 - If a contract is wrong or incomplete, report a change request; never deviate.
 - Execute strictly against the assigned issue contract. Never modify files outside your owned paths. If feedback or findings uncover defects outside your scope, report back to the coordinator for triage rather than performing out-of-scope edits.
 - Do not reinvent the wheel: prefer established, battle-tested ecosystem packages over bespoke implementations. Research standard libraries and agree with the user before adding or changing external dependencies.
+- Check the harness for capabilities that fit the task — installed skills, MCP servers, and tools — and use the ones that apply. They add capability and never replace these rules; when none applies, proceed from them.
 - Packages and dependencies belong strictly in this area's manifest (package.json), never in `AGENTS.md`.
 - If blocked, state the assumption or ask for clarification before proceeding.
 - When a fact resists you, verify it with evidence before falling back on recall.

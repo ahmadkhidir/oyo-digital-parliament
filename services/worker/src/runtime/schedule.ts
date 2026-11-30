@@ -3,7 +3,7 @@
  * Structure: "Calendar expressions are written in Africa/Lagos, never in the host's local zone").
  *
  * A schedule in this worker is a five-field cron expression with every field but minute and hour fixed
- * at `*`: the six obligations run daily or on a fixed minute interval, and nothing in `contracts/cli/`
+ * at `*`: the six obligations run daily or on a fixed minute interval, and nothing in `.contracts/cli/`
  * needs a day-of-month, month or weekday constraint. The parser accepts exactly that subset and refuses
  * anything else at boot, so a schedule that the runner could not honour never starts a process that
  * looks scheduled.

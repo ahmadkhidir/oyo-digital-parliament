@@ -249,7 +249,7 @@ export function renderFontsCss(source: TokenSource): string {
   const out: string[] = [];
   out.push(HEADER);
   out.push(
-    '\n/* Font faces for the two font slots (assets/ASSETS.md, Family: Font — Noto Sans and Noto\n' +
+    '\n/* Font faces for the two font slots (.assets/ASSETS.md, Family: Font — Noto Sans and Noto\n' +
       "   Serif, variable WOFF2, SIL OFL 1.1). Coverage of Yoruba's sub-dotted vowels and tone marks\n" +
       '   is the reason these families were chosen, so a subset that drops them is a defect.\n' +
       '   The deployable serves the slot files at /fonts/ (the assets directory itself is never\n' +
