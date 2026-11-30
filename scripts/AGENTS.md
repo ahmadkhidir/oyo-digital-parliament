@@ -12,8 +12,8 @@ Root `AGENTS.md` is the coordinator's manual: read it for repository-wide workfl
 This area owns the command-line scripts that build, start, audit, export and verify the workspace: the CI
 capability probe, environment export, dependency audit, software bill of materials, aggregate gate, the
 local environment `check`/`render` command, the local Compose stack's `up`/`down`/`reset`/`status`/`logs`
-command, and the Phase 0 boot check. Each script is one purpose with a documented usage block and explicit
-exit codes.
+command, the loopback SMS sink that stack starts, and the Phase 0 boot check. Each script is one purpose
+with a documented usage block and explicit exit codes.
 
 It does not own product code, the application variable list (`packages/platform`), the local environment
 contract (`infra/local/environment.mjs` — imported, never re-implemented), the Compose service definitions
@@ -37,7 +37,8 @@ compatible with. The specification says what must hold; this file says how tooli
 | `scripts/ci/sbom.mjs` | Generates a CycloneDX 1.5 JSON bill of materials from the resolved `pnpm-lock.yaml`, refusing an unpinned version or a missing integrity hash. |
 | `scripts/ci/gate.mjs` | The aggregate verdict: reads the workflow's job results from `CI_RESULTS` and passes only when every job passed or was skipped with a stated reason. |
 | `scripts/dev/env.mjs` | The command line around the local environment contract: `check` validates, `render` writes `.env.example`, `render --check` detects drift. |
-| `scripts/dev/services.mjs` | The local Compose stack: `up`, `down`, `reset --yes`, `status` and `logs`, always scoped to the fixed `odp-local` project and always validating the environment first. |
+| `scripts/dev/sms-stub.mjs` | The loopback SMS sink (`C-076` transport, Development only): accepts `POST { to, body, sender }` with any bearer, answers `{ id }`, and appends each message with a masked destination and an intact body to a git-ignored log and stdout. |
+| `scripts/dev/services.mjs` | The local stack: `up`, `down`, `reset --yes`, `status` and `logs`, always scoped to the fixed `odp-local` project and always validating the environment first; it starts, stops and reports the SMS sink alongside the Compose services. |
 | `scripts/verify/boot-check.mjs` | The Phase 0 boot check: starts the built web application and the worker against the disposable stack and asserts the `C-091` probe bodies before stopping them. |
 
 Placement rules:
@@ -120,6 +121,9 @@ Run from the repository root on the pinned Node 24.
 - `pnpm build`, `node scripts/dev/services.mjs up`, `node scripts/verify/boot-check.mjs`, then
   `node scripts/dev/services.mjs down` — the boot path starts both processes and asserts the `C-091`
   probe bodies.
+- `node scripts/dev/services.mjs up`, then `status` and `logs sms` — the sink is listed and its output
+  follows. Start: `up`; stop: `down`; read the messages: `logs sms` or
+  `.cache/dev/sms.messages.log`; forget them: `reset --yes`.
 - Import scan: `rg -n "from '(\.\./)+(apps|packages|services)" scripts` matches nothing, and every
   non-built-in import resolves to `infra/local/environment.mjs`.
 - Mode scan: every `.mjs` file here is executable as written — `node --check` on each file passes, and
