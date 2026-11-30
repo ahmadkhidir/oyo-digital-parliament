@@ -212,9 +212,13 @@ export default async function DecisionQueuePage({ searchParams }: QueuePageProps
         <dl className="grid gap-sm tablet:grid-cols-3">
           <div className="rounded-md border border-border bg-surface p-md">
             <dt className="text-small text-text-secondary">{copy.answerRateLabel}</dt>
-            <dd className="font-display text-h2 text-text-primary">{view.answerRatePercent}</dd>
-            <p className="text-small text-text-secondary">{view.answerRateCounts}</p>
-            <p className="text-small text-text-secondary">{view.answerRatePeriod}</p>
+            {/* The count and period describe the rate, so they stay inside its `<dd>`; a `<p>`
+                here would break the definition list (`NFR-044`). */}
+            <dd className="text-text-primary">
+              <span className="block font-display text-h2">{view.answerRatePercent}</span>
+              <span className="block text-small text-text-secondary">{view.answerRateCounts}</span>
+              <span className="block text-small text-text-secondary">{view.answerRatePeriod}</span>
+            </dd>
           </div>
           <div className="rounded-md border border-border bg-surface p-md">
             <dt className="text-small text-text-secondary">{copy.dueTodayLabel}</dt>
