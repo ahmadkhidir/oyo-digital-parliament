@@ -80,6 +80,60 @@ describe('saveSubmissionDraft', () => {
     expect(fakes.audit[0]).toMatchObject({ reason: 'UPDATED' });
   });
 
+  it('saves a partial draft with an unchosen pillar and cost band as absent', async () => {
+    const fakes = harness();
+    const result = await saveSubmissionDraft(caller, fakes.ports, {
+      type: 'proposal',
+      body: 'Half a sentence',
+      pillar: '',
+      costBand: '',
+    });
+
+    expect(result.ok).toBe(true);
+    expect(fakes.drafts).toHaveLength(1);
+    const draft = fakes.drafts[0];
+    expect(draft).toBeDefined();
+    expect('pillar' in (draft ?? {})).toBe(false);
+    expect('costBand' in (draft ?? {})).toBe(false);
+  });
+
+  it('keeps the draft’s chosen pillar and cost band when the form posts empty selects', async () => {
+    const fakes = harness({
+      drafts: [
+        fakeDraft({
+          id: 'sdr_DRAFT1',
+          authorId: 'mbr_MEMBER1',
+          pillar: 'health',
+          costBand: 'under_5m',
+        }),
+      ],
+    });
+    const result = await saveSubmissionDraft(caller, fakes.ports, {
+      draftId: 'sdr_DRAFT1',
+      pillar: '',
+      costBand: '',
+    });
+
+    expect(result.ok).toBe(true);
+    expect(fakes.drafts[0]).toMatchObject({ pillar: 'health', costBand: 'under_5m' });
+  });
+
+  it('stores a chosen pillar and cost band', async () => {
+    const fakes = harness();
+    const result = await saveSubmissionDraft(caller, fakes.ports, {
+      type: 'proposal',
+      body: 'Half a sentence',
+      pillar: 'economy_and_jobs',
+      costBand: '100m_to_500m',
+    });
+
+    expect(result.ok).toBe(true);
+    expect(fakes.drafts[0]).toMatchObject({
+      pillar: 'economy_and_jobs',
+      costBand: '100m_to_500m',
+    });
+  });
+
   it('refuses a draft owned by another member', async () => {
     const fakes = harness({
       drafts: [fakeDraft({ id: 'sdr_OTHER', authorId: 'mbr_MEMBER2' })],

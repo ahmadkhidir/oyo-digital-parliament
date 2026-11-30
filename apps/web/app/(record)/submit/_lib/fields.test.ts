@@ -108,15 +108,35 @@ describe('readSuggestionBackingForm (C-017)', () => {
 });
 
 describe('the domain inputs', () => {
-  it('builds a draft input with absent values as empty strings', () => {
+  it('leaves an unchosen pillar and cost band out of a partial draft input', () => {
     const input = draftInput(readSubmissionFields(form({ type: 'issue' })), '');
     expect(input).toMatchObject({
       type: 'issue',
       body: '',
-      pillar: '',
       containsNamedEntity: false,
     });
+    expect('pillar' in input).toBe(false);
+    expect('costBand' in input).toBe(false);
     expect('idempotencyKey' in input).toBe(false);
+  });
+
+  it('treats the empty string a select posts as an absent choice', () => {
+    const input = draftInput(
+      readSubmissionFields(form({ ...PROPOSAL, pillar: '', costBand: '' })),
+      '',
+    );
+    expect('pillar' in input).toBe(false);
+    expect('costBand' in input).toBe(false);
+  });
+
+  it('carries a chosen pillar and cost band into the draft input', () => {
+    const input = draftInput(readSubmissionFields(form(PROPOSAL)), UUID);
+    expect(input).toMatchObject({
+      type: 'proposal',
+      pillar: 'infrastructure',
+      costBand: '5m_to_20m',
+      idempotencyKey: UUID,
+    });
   });
 
   it('builds a proposal publication with its cost band and authority only', () => {
