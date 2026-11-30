@@ -168,7 +168,10 @@ async function fixture(): Promise<Fixture> {
     status: 'decided',
     submittedAt: '2026-10-10T10:00:00Z',
   });
-  await db.update(submission).set({ locationScope: 'out_of_state' }).where(eq(submission.id, outOfArea));
+  await db
+    .update(submission)
+    .set({ locationScope: 'out_of_state' })
+    .where(eq(submission.id, outOfArea));
   await createDecision(db, {
     submissionId: outOfArea,
     signatoryId: staff,
@@ -255,7 +258,8 @@ async function fixture(): Promise<Fixture> {
       costBand: '5m_to_20m',
       targetDate: '2027-03-31',
       status: item.status,
-      statusReason: item.status === 'slipped' || item.status === 'dropped' ? 'Budget line moved.' : null,
+      statusReason:
+        item.status === 'slipped' || item.status === 'dropped' ? 'Budget line moved.' : null,
       withdrawnByAuthor: false,
       pillar: item.pillar,
       updatedAt: item.updatedAt,
@@ -401,6 +405,104 @@ describe('reporting repository — public ledger', () => {
         status: 'withheld',
         hasDeclineDecision: true,
         liveDecision: { type: 'decline' },
+      });
+    } finally {
+      await database.dispose();
+    }
+  });
+
+  it('publishes the declaration note while withheld, and withholds it once cleared or withdrawn', async () => {
+    const database = await createTestDatabase();
+    try {
+      const db = database.db;
+      const wardId = await createWard(db, {});
+      const author = await createMember(db, { wardId });
+      const staff = await createStaffUser(db, { fullName: 'A. Balogun' });
+
+      // Withheld on declaration: the case is still open, but the note is the public reason the
+      // ledger owes the reader (`FEAT-014`, `screens/09-public-ledger.md`).
+      const declared = await createSubmission(db, {
+        authorId: author,
+        wardId,
+        reference: 'ODP-004590',
+        status: 'withheld',
+        submittedAt: '2026-11-20T10:00:00Z',
+      });
+      const declarationNote = 'This submission is held for legal review before it is published.';
+      await db.insert(legalReview).values({
+        id: testId('lrv'),
+        submissionId: declared,
+        commentId: null,
+        requestedById: author,
+        reason: 'AUTHOR_DECLARED_NAMED_ENTITY',
+        status: 'open',
+        reviewerId: null,
+        outcomeReason: null,
+        publicNote: declarationNote,
+        requestedAt: '2026-11-20T10:00:00Z',
+        decidedAt: null,
+      });
+
+      // Later cleared: the item is published, so its overdue ledger row no longer carries a hold note.
+      const cleared = await createSubmission(db, {
+        authorId: author,
+        wardId,
+        reference: 'ODP-004591',
+        status: 'awaiting_decision',
+        submittedAt: '2026-10-30T10:00:00Z',
+      });
+      await db.insert(legalReview).values({
+        id: testId('lrv'),
+        submissionId: cleared,
+        commentId: null,
+        requestedById: staff,
+        reason: 'A named allegation needed a legal read before it could publish.',
+        status: 'cleared',
+        reviewerId: staff,
+        outcomeReason: 'The evidence was supplied.',
+        publicNote: 'Reviewed and cleared for publication.',
+        requestedAt: '2026-10-31T10:00:00Z',
+        decidedAt: '2026-11-01T10:00:00Z',
+      });
+
+      // Withdrawn after a declaration hold: the row stays in the ledger marked withdrawn, and the
+      // note that explained the hold is no longer the row's public reason.
+      const withdrawn = await createSubmission(db, {
+        authorId: author,
+        wardId,
+        reference: 'ODP-004592',
+        status: 'withdrawn',
+        submittedAt: '2026-10-28T10:00:00Z',
+        withdrawnAt: '2026-11-02T10:00:00Z',
+      });
+      await db.insert(legalReview).values({
+        id: testId('lrv'),
+        submissionId: withdrawn,
+        commentId: null,
+        requestedById: author,
+        reason: 'AUTHOR_DECLARED_NAMED_ENTITY',
+        status: 'open',
+        reviewerId: null,
+        outcomeReason: null,
+        publicNote: declarationNote,
+        requestedAt: '2026-10-28T10:00:00Z',
+        decidedAt: null,
+      });
+
+      const repository = createReportingRepository(db);
+      const ledger = await repository.readPublicLedger({ limit: 20, at: AT });
+
+      expect(ledger.entries.find((row) => row.reference === 'ODP-004590')).toMatchObject({
+        status: 'withheld',
+        legalNote: declarationNote,
+      });
+      expect(ledger.entries.find((row) => row.reference === 'ODP-004591')).toMatchObject({
+        status: 'awaiting_decision',
+        legalNote: null,
+      });
+      expect(ledger.entries.find((row) => row.reference === 'ODP-004592')).toMatchObject({
+        status: 'withdrawn',
+        legalNote: null,
       });
     } finally {
       await database.dispose();

@@ -368,6 +368,9 @@ describe('submission repository', () => {
       });
 
       const record = await repository.read({ reference: created.reference, commentLimit: 20 });
+      // The declaration holds the record: its status stays withheld for My Record, and the note is
+      // the only published reason until a reviewer decides the case.
+      expect(record?.submission.status).toBe('withheld');
       expect(record?.legalNote).toBe(
         'This submission is held for legal review before it is published.',
       );
