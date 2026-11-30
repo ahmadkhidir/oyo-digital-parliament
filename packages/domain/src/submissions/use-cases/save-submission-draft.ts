@@ -365,18 +365,38 @@ function unexpectedCaller(): SubmissionFailure {
   );
 }
 
-/** Takes the incoming value when the resident supplied one, else keeps what the draft held. */
+/** The draft columns backed by a Postgres enum, which has no empty member. */
+const DRAFT_CHOICE_FIELDS: ReadonlySet<keyof SubmissionDraft> = new Set([
+  'type',
+  'pillar',
+  'locationScope',
+  'costBand',
+]);
+
+/**
+ * Takes the incoming value when the resident supplied one, else keeps what the draft held.
+ *
+ * A draft form posts `''` for a select the resident has not reached. For a choice column that is the
+ * same absence as an omitted field, so it never overwrites the draft and never reaches an enum column
+ * that would refuse it. A text column keeps `''` as the resident's own cleared text.
+ */
 function mergeOptional<K extends keyof SubmissionDraft>(
   key: K,
   incoming: unknown,
   existing: SubmissionDraft | null,
 ): Partial<Record<K, SubmissionDraft[K]>> {
-  if (incoming !== undefined && incoming !== null) {
+  if (isSupplied(key, incoming)) {
     return { [key]: incoming as SubmissionDraft[K] } as Partial<Record<K, SubmissionDraft[K]>>;
   }
   const current = existing?.[key];
   if (current === undefined) return {};
   return { [key]: current } as Partial<Record<K, SubmissionDraft[K]>>;
+}
+
+/** Whether the incoming value is a value: an omitted field, or an unchosen enum, is not. */
+function isSupplied(key: keyof SubmissionDraft, incoming: unknown): boolean {
+  if (incoming === undefined || incoming === null) return false;
+  return !(incoming === '' && DRAFT_CHOICE_FIELDS.has(key));
 }
 
 /**

@@ -183,16 +183,23 @@ export function readSuggestionBackingForm(formData: FormData): SuggestionBacking
   };
 }
 
-/** The `C-012` input a draft save builds from the fields. An empty field is absent, not wrong. */
+/**
+ * The `C-012` input a draft save builds from the fields.
+ *
+ * A select the resident has not reached posts `''`. That is an absent choice, not an empty member of an
+ * enum, so it is left out of the request entirely: the merge keeps whatever the draft already held and a
+ * first insert writes `null` rather than a value the enum column would refuse. An empty text field is
+ * still the resident's own empty text and travels as it was typed.
+ */
 export function draftInput(fields: SubmissionFields, idempotencyKey: string) {
   return {
     ...(fields.draftId === null ? {} : { draftId: fields.draftId }),
     type: fields.type,
     body: fields.body,
-    pillar: fields.pillar,
+    ...(fields.pillar === '' ? {} : { pillar: fields.pillar }),
     locationText: fields.locationText,
     locationScope: fields.locationScope,
-    costBand: fields.costBand,
+    ...(fields.costBand === '' ? {} : { costBand: fields.costBand }),
     responsibleAuthority: fields.responsibleAuthority,
     containsNamedEntity: fields.containsNamedEntity,
     ...(idempotencyKey === '' ? {} : { idempotencyKey }),
