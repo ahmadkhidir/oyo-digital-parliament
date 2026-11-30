@@ -13,6 +13,10 @@
  *   the ledger whatever later happened to it;
  * - **the ledger never admits an out-of-area submission** (`FEAT-008`): its scope is `in_state` by
  *   construction, so no decision and no clock can bring one into the count;
+ * - **a withheld row publishes its legal note** (`FEAT-014`, `screens/09-public-ledger.md`): a
+ *   submission withheld on declaration is held by its own status while the review that explains it is
+ *   still `open`, so the note is published for the withheld state and not only for a reviewer's
+ *   `withheld` or `takedown` outcome;
  * - **search reads only the derived projection** (`C-038`), which a publication fills and a
  *   withdrawal empties, so no draft, held text or withdrawn body can be returned.
  *
@@ -286,6 +290,7 @@ export function createReportingRepository(executor: Executor): ReportingReposito
           end as live_published_at,
           case
             when legal.status in ('withheld', 'takedown') then legal.public_note
+            when legal.status = 'open' and s.status = 'withheld' then legal.public_note
             else null
           end as legal_note
         from submission s
