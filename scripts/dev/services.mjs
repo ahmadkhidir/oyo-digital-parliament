@@ -8,12 +8,13 @@
  *   node scripts/dev/services.mjs status   show each service and its health
  *   node scripts/dev/services.mjs logs [service...]   follow the stack's logs
  *
- * `up` starts PostgreSQL 16, Redis 7 and an S3-compatible object store from `docker-compose.yml`,
- * waits for every health check, and creates the private bucket. It also starts the loopback SMS sink
- * (`scripts/dev/sms-stub.mjs`) that `.env.example` points `SMS_API_URL` at, so a one-time code is
- * readable without a gateway account or a hand-started process. The Development environment holds
- * synthetic data and resets freely (`architecture.md` Environments); `reset` exists so that promise
- * is one command and cannot touch anything else.
+ * `up` starts PostgreSQL 16, Redis 7, an S3-compatible object store and the loopback SMS sink from
+ * `docker-compose.yml`, waits for every health check, and creates the private bucket. The sink is a
+ * Compose service like the rest — `node:24-alpine` running the committed `scripts/dev/sms-stub.mjs`
+ * read-only — so it shares their lifecycle, health, logs and teardown, and `.env.example` points
+ * `SMS_API_URL` at it so a one-time code is readable without a gateway account or a hand-started
+ * process. The Development environment holds synthetic data and resets freely (`architecture.md`
+ * Environments); `reset` exists so that promise is one command and cannot touch anything else.
  *
  * The Compose project name is fixed in `infra/local/environment.mjs` and passed explicitly to every
  * Docker call. `reset` therefore removes only the `odp-local` project's containers and its named
@@ -21,28 +22,17 @@
  * environment. The database, cache and bucket are reached through the one `.env`, which both the app
  * and the worker are configured from.
  *
- * The SMS sink is a host process, not a Compose service: it needs no image and no volume, and it is
- * the only part of the stack that must be reachable from the app by a loopback URL. Its pid and its
- * two logs live in the git-ignored `.cache/dev/` directory, which `reset` removes whole, so a reset
- * keeps no message. `down` stops it and keeps the logs.
+ * The sink's message log lives in the git-ignored `.cache/dev/` directory, which is bind-mounted into
+ * the container and which `reset` removes whole, so a reset keeps no message. `down` stops the sink
+ * with the rest of the stack and keeps the log.
  *
  * Every command except `logs` validates the environment first and refuses to call Docker when it is
  * invalid, so a missing variable is reported by name before anything starts.
  */
 
 import { spawn, spawnSync } from 'node:child_process';
-import {
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  readSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
-import { connect, createServer } from 'node:net';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -60,20 +50,15 @@ const composeFile = join(repoRoot, 'docker-compose.yml');
 const envPath = join(repoRoot, ENV_FILE_NAME);
 const examplePath = join(repoRoot, EXAMPLE_FILE_NAME);
 
-/** The sink's entry point, started detached by `up` and stopped by `down` and `reset`. */
-const smsStubScript = join(repoRoot, 'scripts', 'dev', 'sms-stub.mjs');
-
-/** Run state for the sink. Git-ignored, removed whole by `reset`. */
+/** Where the sink writes its message log. Git-ignored, removed whole by `reset`. */
 const runtimeDir = join(repoRoot, '.cache', 'dev');
-const smsPidPath = join(runtimeDir, 'sms-stub.pid');
-const smsOutPath = join(runtimeDir, 'sms-stub.out.log');
 const smsMessageLogPath = join(runtimeDir, 'sms.messages.log');
 
-/** How long the sink may take to accept a connection after `up` starts it. */
-const SMS_START_TIMEOUT_MS = 10_000;
+/** The Compose service that stands in for the SMS gateway. */
+const SINK_SERVICE = 'sms-sink';
 
-/** How long a stopped sink may take to exit before the command escalates. */
-const SMS_STOP_TIMEOUT_MS = 5_000;
+/** Names a developer may use on the command line for the sink. */
+const SINK_ALIASES = new Set(['sms', 'sms-stub', SINK_SERVICE]);
 
 const USAGE = `Usage:
   node scripts/dev/services.mjs up       Start PostgreSQL 16, Redis 7, object storage and the SMS sink.
@@ -85,7 +70,7 @@ const USAGE = `Usage:
   node scripts/dev/services.mjs status   Show each service and its health.
   node scripts/dev/services.mjs logs [service...]
                                         Follow the logs (Ctrl-C stops following, not the stack).
-                                        "sms" (or "sms-stub") follows the SMS sink.
+                                        "sms" is an alias for the "${SINK_SERVICE}" service.
 
 The stack is disposable local data only. Both the app and the worker read ${ENV_FILE_NAME}.`;
 
@@ -234,7 +219,7 @@ function parseComposeRows(stdout) {
 
 /**
  * Whether a host port can be bound. The probe binds only the loopback address, exactly as the
- * Compose stack does, so it reports the same conflict Docker would.
+ * Compose stack publishes it, so it reports the same conflict Docker would.
  *
  * @param {string} port - The port to probe.
  * @returns {Promise<boolean>} True when nothing holds the port.
@@ -255,8 +240,8 @@ function isPortFree(port) {
 }
 
 /**
- * The port the SMS sink binds: the local contract's value, or the documented default for a `.env`
- * written before `SMS_STUB_PORT` existed.
+ * The port the SMS sink publishes: the local contract's value, or the documented default for a
+ * `.env` written before `SMS_STUB_PORT` existed.
  *
  * @param {Record<string, string>} values - The validated environment.
  * @returns {string} The port.
@@ -266,189 +251,10 @@ function smsPort(values) {
 }
 
 /**
- * The sink pid `up` recorded, if any.
- *
- * @returns {number | null} The pid, or null when there is no readable pid file.
- */
-function readSmsPid() {
-  try {
-    const pid = Number(readFileSync(smsPidPath, 'utf8').trim());
-    return Number.isInteger(pid) && pid > 0 ? pid : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Whether a process exists. A permission error still means it exists.
- *
- * @param {number} pid - The process id.
- * @returns {boolean} True when the process is alive.
- */
-function isProcessAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return /** @type {NodeJS.ErrnoException} */ (error).code === 'EPERM';
-  }
-}
-
-/**
- * Whether something accepts a connection on a loopback port.
- *
- * @param {string} port - The port to probe.
- * @param {number} [timeoutMs] - How long to wait for the connection.
- * @returns {Promise<boolean>} True when the port answered.
- */
-function portAccepts(port, timeoutMs = 500) {
-  return new Promise((resolveProbe) => {
-    const socket = connect({ host: '127.0.0.1', port: Number(port) });
-    /** @param {boolean} value */
-    const finish = (value) => {
-      socket.destroy();
-      resolveProbe(value);
-    };
-    socket.setTimeout(timeoutMs);
-    socket.once('connect', () => finish(true));
-    socket.once('timeout', () => finish(false));
-    socket.once('error', () => finish(false));
-  });
-}
-
-/**
- * Wait between probes without pulling in a dependency.
- *
- * @param {number} ms - The delay.
- * @returns {Promise<void>} Resolves after the delay.
- */
-function sleep(ms) {
-  return new Promise((resolveSleep) => {
-    setTimeout(resolveSleep, ms);
-  });
-}
-
-/**
- * Start the SMS sink detached, or report that the one this project started is already healthy.
- *
- * The sink binds loopback only, so its port is probed exactly as the other services' ports are. A pid
- * file is written after the spawn and read back by `down`, `reset` and `status`; the pid alone is
- * never trusted to identify the sink, because a stale file can name a recycled process.
- *
- * @param {Record<string, string>} values - The validated environment.
- * @returns {Promise<void>}
- */
-async function startSmsSink(values) {
-  const port = smsPort(values);
-  const pid = readSmsPid();
-
-  if (pid !== null && isProcessAlive(pid) && (await portAccepts(port))) {
-    console.log(`services: the SMS sink is already running on 127.0.0.1:${port}.`);
-    return;
-  }
-
-  if (pid !== null) {
-    rmSync(smsPidPath, { force: true });
-  }
-  if (await portAccepts(port)) {
-    fail(
-      `127.0.0.1:${port} is already in use by a process this stack did not start; stop it, or change SMS_STUB_PORT and SMS_API_URL together`,
-    );
-  }
-
-  mkdirSync(runtimeDir, { recursive: true });
-  const output = openSync(smsOutPath, 'a');
-  const child = spawn(
-    process.execPath,
-    [smsStubScript, '--port', String(port), '--log', smsMessageLogPath],
-    {
-      cwd: repoRoot,
-      detached: true,
-      stdio: ['ignore', output, output],
-      windowsHide: true,
-    },
-  );
-  closeSync(output);
-
-  if (child.pid === undefined) {
-    fail('the SMS sink could not be started');
-  }
-  child.unref();
-  writeFileSync(smsPidPath, `${child.pid}\n`, 'utf8');
-
-  const deadline = Date.now() + SMS_START_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    if (await portAccepts(port)) {
-      console.log(`services: SMS sink listening on 127.0.0.1:${port}.`);
-      return;
-    }
-    await sleep(100);
-  }
-
-  fail(`the SMS sink did not start on 127.0.0.1:${port}; see ${relative(repoRoot, smsOutPath)}`);
-}
-
-/**
- * Stop the sink this project started, and nothing else.
- *
- * A pid file that names a dead process, or a process that does not hold the sink's port, is removed
- * without a signal: the stack never kills a process it cannot prove it started.
- *
- * @param {Record<string, string>} values - The validated environment.
- * @returns {Promise<void>}
- */
-async function stopSmsSink(values) {
-  const pid = readSmsPid();
-  if (pid === null) {
-    return;
-  }
-
-  const port = smsPort(values);
-  const listening = await portAccepts(port);
-  if (!isProcessAlive(pid) || !listening) {
-    rmSync(smsPidPath, { force: true });
-    if (listening) {
-      console.log(
-        `services: 127.0.0.1:${port} is held by a process this stack did not start; leaving it alone.`,
-      );
-    }
-    return;
-  }
-
-  if (process.platform === 'win32') {
-    spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], {
-      stdio: 'ignore',
-      windowsHide: true,
-    });
-  } else {
-    try {
-      process.kill(pid, 'SIGTERM');
-    } catch {
-      // The process may have exited between the liveness check and the signal.
-    }
-    const deadline = Date.now() + SMS_STOP_TIMEOUT_MS;
-    while (Date.now() < deadline && isProcessAlive(pid)) {
-      await sleep(100);
-    }
-    if (isProcessAlive(pid)) {
-      try {
-        process.kill(pid, 'SIGKILL');
-      } catch {
-        // Already gone.
-      }
-    }
-  }
-
-  rmSync(smsPidPath, { force: true });
-  console.log('services: SMS sink stopped.');
-}
-
-/**
  * Report a host port that another process already holds, naming the variable rather than only the
  * port, before Docker starts and fails with a message about "port is already allocated".
  *
- * The Compose ports are skipped when the stack is already up: those ports belong to this project. The
- * sink's port is skipped only when this project's sink owns it.
+ * The probes are skipped when the stack is already up: those ports then belong to this project.
  *
  * @param {Record<string, string>} values - The validated environment.
  * @returns {Promise<void>} Rejects the command on a conflict.
@@ -469,12 +275,8 @@ async function assertPortsAvailable(values) {
       ['POSTGRES_PORT', values.POSTGRES_PORT],
       ['REDIS_PORT', values.REDIS_PORT],
       ['S3_PORT', values.S3_PORT],
+      ['SMS_STUB_PORT', smsPort(values)],
     );
-  }
-
-  const pid = readSmsPid();
-  if (pid === null || !isProcessAlive(pid)) {
-    probes.push(['SMS_STUB_PORT', smsPort(values)]);
   }
 
   /** @type {string[]} */
@@ -493,46 +295,8 @@ async function assertPortsAvailable(values) {
 }
 
 /**
- * Print a file and follow it, so `logs sms` behaves like `docker compose logs --follow`.
- *
- * Node has no portable `tail -f`; polling the file's size and reading the new bytes is the same
- * behaviour without a shell. A truncation rewinds to the start, which is what `reset` produces.
- *
- * @param {string} path - The file to follow.
- * @returns {() => void} Stops the follower.
- */
-function followFile(path) {
-  let position = 0;
-
-  const pump = () => {
-    let stats;
-    try {
-      stats = statSync(path);
-    } catch {
-      return;
-    }
-    if (stats.size < position) position = 0;
-    if (stats.size === position) return;
-
-    const length = stats.size - position;
-    const buffer = Buffer.alloc(length);
-    const descriptor = openSync(path, 'r');
-    try {
-      readSync(descriptor, buffer, 0, length, position);
-    } finally {
-      closeSync(descriptor);
-    }
-    process.stdout.write(buffer);
-    position = stats.size;
-  };
-
-  pump();
-  const timer = setInterval(pump, 300);
-  return () => clearInterval(timer);
-}
-
-/**
- * Run `docker compose logs --follow` asynchronously, so a sink follower can run alongside it.
+ * Run `docker compose logs --follow` asynchronously, so a Ctrl-C stops following without stopping
+ * the stack.
  *
  * @param {string[]} services - Compose service names to narrow the output, possibly empty.
  * @returns {Promise<number | null>} The exit code.
@@ -573,6 +337,9 @@ function composeFollow(services) {
 /**
  * `up`: validate, check the host ports, start, wait for health, create the bucket, report.
  *
+ * The SMS sink is part of the same Compose project, so `--wait` covers its health check and a second
+ * `up` only reports the stack already running.
+ *
  * @returns {Promise<void>}
  */
 async function up() {
@@ -580,6 +347,10 @@ async function up() {
   const values = requireEnvironment();
 
   await assertPortsAvailable(values);
+
+  // The sink's log directory is a host bind mount. Creating it here keeps it owned by the developer
+  // instead of letting Docker create it as root on Linux, where `reset` could no longer remove it.
+  mkdirSync(runtimeDir, { recursive: true });
 
   console.log('services: starting the local stack...');
   const started = compose(['up', '--detach', '--wait', '--wait-timeout', '180']);
@@ -604,8 +375,6 @@ async function up() {
     fail('the private object-storage bucket could not be created; see the output above');
   }
 
-  await startSmsSink(values);
-
   printEndpoints(values);
 }
 
@@ -616,8 +385,7 @@ async function up() {
  */
 async function down() {
   ensureEnvFile();
-  const values = requireEnvironment();
-  await stopSmsSink(values);
+  requireEnvironment();
   if (compose(['down']).status !== 0) {
     fail('the stack could not be stopped cleanly; see the output above');
   }
@@ -645,15 +413,14 @@ async function reset(confirmed) {
   }
 
   ensureEnvFile();
-  const values = requireEnvironment();
-  await stopSmsSink(values);
+  requireEnvironment();
 
   const destroyed = compose(['down', '--volumes', '--remove-orphans']);
   if (destroyed.status !== 0) {
     fail('the stack could not be destroyed; see the output above');
   }
-  // The sink's pid and both logs live here; removing the directory is what makes a reset forget
-  // every message the previous run delivered.
+  // The sink's message log lives here; removing the directory is what makes a reset forget every
+  // message the previous run delivered.
   rmSync(runtimeDir, { recursive: true, force: true });
   console.log(
     'services: local data destroyed, including the SMS message log; recreating the stack.',
@@ -663,7 +430,7 @@ async function reset(confirmed) {
 }
 
 /**
- * `status`: show each service and its health, including the sink, or say that nothing is running.
+ * `status`: show each service and its health, or say that nothing is running.
  *
  * @returns {Promise<void>}
  */
@@ -692,17 +459,6 @@ async function status() {
     console.log(`${service} ${row.State ?? 'unknown'}${health}`);
   }
 
-  const pid = readSmsPid();
-  const sinkAlive = pid !== null && isProcessAlive(pid);
-  const sinkHealthy = sinkAlive && (await portAccepts(smsPort(values)));
-  let sinkState = 'stopped';
-  if (sinkHealthy) {
-    sinkState = 'running (healthy)';
-  } else if (sinkAlive) {
-    sinkState = 'running (unreachable)';
-  }
-  console.log(`${'sms-stub'.padEnd(18)} ${sinkState}`);
-
   if (rows.length === 0) {
     console.log('');
     console.log('services: the stack has no containers; run "node scripts/dev/services.mjs up"');
@@ -716,10 +472,10 @@ async function status() {
 }
 
 /**
- * `logs`: follow the stack's logs, including the sink's stdout.
+ * `logs`: follow the stack's logs through Compose.
  *
- * The sink is not a Compose service, so "sms" and "sms-stub" are taken out of the service list and
- * followed from `.cache/dev/sms-stub.out.log` while Docker follows the rest.
+ * All four services are Compose services, so `logs sms` only needs to resolve the alias; the sink's
+ * messages and its masked destinations follow from its own stdout.
  *
  * @param {string[]} requested - Optional service names to narrow the output.
  * @returns {Promise<void>}
@@ -727,35 +483,11 @@ async function status() {
 async function logs(requested) {
   ensureEnvFile();
 
-  const sinkNames = new Set(['sms', 'sms-stub']);
-  const wantsSink = requested.length === 0 || requested.some((name) => sinkNames.has(name));
-  const composeServices = requested.filter((name) => !sinkNames.has(name));
-  const stopFollowing = wantsSink ? followFile(smsOutPath) : null;
-
-  if (requested.length === 0 || composeServices.length > 0) {
-    const code = await composeFollow(composeServices);
-    stopFollowing?.();
-    if (code !== 0 && code !== null) {
-      process.exitCode = code;
-    }
-    return;
+  const services = requested.map((name) => (SINK_ALIASES.has(name) ? SINK_SERVICE : name));
+  const code = await composeFollow(services);
+  if (code !== 0 && code !== null) {
+    process.exitCode = code;
   }
-
-  if (!existsSync(smsOutPath)) {
-    stopFollowing?.();
-    console.log(
-      `services: the SMS sink has not written any output yet; run "up" first (${relative(repoRoot, smsOutPath)})`,
-    );
-    return;
-  }
-
-  // Only the sink was requested; follow it until Ctrl-C. Taking the signal lets the follower be
-  // cleared before the process exits, instead of leaving the interval to keep it alive.
-  await new Promise((resolveStop) => {
-    process.once('SIGINT', resolveStop);
-    process.once('SIGTERM', resolveStop);
-  });
-  stopFollowing?.();
 }
 
 /**
