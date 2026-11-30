@@ -521,6 +521,9 @@ export function ComposerForm({
           <form action={formAction} className="flex flex-wrap items-center gap-md">
             <input type="hidden" name="reference" value={reference} />
             <input type="hidden" name="intent" value="publish" />
+            {supersedesDecisionId === null ? null : (
+              <input type="hidden" name="supersedesDecisionId" value={supersedesDecisionId} />
+            )}
             <HiddenValues values={state.values} />
             <Button type="submit" variant="primary" isLoading={pending} disabled={pending}>
               {pending ? copy.publishing : copy.confirmPublish}

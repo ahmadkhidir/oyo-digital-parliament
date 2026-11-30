@@ -7,7 +7,8 @@
  * place.
  */
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { catalogues } from '../../../../../../../messages';
 import type { DecisionActionState } from '../actions';
 import type { ComposerView, DecisionFormValues } from '../../../_lib/composer-view';
@@ -118,6 +119,38 @@ describe('ComposerForm', () => {
     expect(screen.getByText('30 Jun 2027')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: copy.confirmPublish })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: copy.cancel })).toBeInTheDocument();
+  });
+
+  it('carries the live decision into the confirmation and posts it with the revision', async () => {
+    const posted: FormData[] = [];
+    const user = userEvent.setup();
+
+    render(
+      <ComposerForm
+        copy={copy}
+        locale="en-NG"
+        reference="ODP-004821"
+        view={view}
+        action={async (_state: DecisionActionState, formData: FormData) => {
+          posted.push(formData);
+          return idle({ status: 'confirm' });
+        }}
+        initialState={idle({ status: 'confirm' })}
+        supersedesDecisionId="dec_01"
+        cancelHref="/admin/queue/ODP-004821/decide"
+      />,
+    );
+
+    const dialog = screen.getByRole('dialog');
+    const hidden = dialog.querySelector<HTMLInputElement>('input[name="supersedesDecisionId"]');
+    expect(hidden).not.toBeNull();
+    expect(hidden).toHaveValue('dec_01');
+
+    await user.click(within(dialog).getByRole('button', { name: copy.confirmPublish }));
+
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]?.get('supersedesDecisionId')).toBe('dec_01');
+    expect(posted[0]?.get('intent')).toBe('publish');
   });
 
   it('names the reservation a saved draft holds', () => {
