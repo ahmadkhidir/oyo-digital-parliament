@@ -20,6 +20,11 @@
  *
  * A signed-out visitor is sent to registration before the form accepts text. No personal value enters
  * the URL, the echo key, the draft cookie or an event payload.
+ *
+ * There is deliberately no route-level `loading.tsx` on this segment: that boundary would stream
+ * the skeleton first and, with scripting disabled, the fallback would be the only visible content
+ * instead of the form. The page resolves into the buffered response, so the form and its
+ * server-action post arrive as server HTML (`apps/web/AGENTS.md` Discipline).
  */
 import { randomUUID } from 'node:crypto';
 import type { Metadata } from 'next';

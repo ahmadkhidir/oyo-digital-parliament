@@ -7,7 +7,10 @@
  *
  * - **Signed out** — a sign-in prompt rather than an empty record. The proxy sends a visitor with
  *   no cookie to sign-in; a cookie whose session has ended renders this state in place.
- * - **Loading** — `loading.tsx`, the fetch-level skeleton for the profile and the submission list.
+ * - **Loading** — this segment deliberately has no route-level `loading.tsx`. That boundary would
+ *   stream the skeleton before the record resolves, and with scripting disabled the skeleton is
+ *   the only visible content; resolving into the buffered response keeps the record and its forms
+ *   in the server HTML (`apps/web/AGENTS.md` Discipline).
  * - **Error** — the record could not be read. A retry is offered and the export and deletion forms
  *   stay available, because the right to ask is not suspended by a failed read.
  * - **No submissions yet / Populated** — the empty explanation with a route to raise something, or
