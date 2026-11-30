@@ -36,9 +36,9 @@ export const COMPOSE_PROJECT_NAME = 'odp-local';
 export const ENV_FILE_NAME = '.env';
 
 /**
- * The port the local SMS sink binds when a `.env` predates `SMS_STUB_PORT`.
+ * The port the local SMS sink publishes when a `.env` predates `SMS_STUB_PORT`.
  *
- * `services.mjs` starts the sink from the contract; the fallback keeps an older working `.env` usable
+ * `docker-compose.yml` publishes the sink at it; the fallback keeps an older working `.env` usable
  * instead of making every developer add a variable before the stack will start.
  */
 export const SMS_STUB_PORT_DEFAULT = '9099';

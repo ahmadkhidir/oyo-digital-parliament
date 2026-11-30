@@ -8,12 +8,17 @@
  * process. The body is printed verbatim because it carries the one-time code the developer needs;
  * the destination is masked in every line.
  *
- *   node scripts/dev/sms-stub.mjs [--port <port>] [--log <path>]
+ *   node scripts/dev/sms-stub.mjs [--host <host>] [--port <port>] [--log <path>]
  *
- * The listener binds 127.0.0.1 and has no host option: a disposable sink reachable from the network
- * would be a way to deliver somebody's code to the wrong machine. Any bearer value is accepted — the
- * sink holds no credential and never echoes the header. Each message is appended to a git-ignored log
- * and written to stdout; `services.mjs reset` removes the log with the rest of the disposable stack.
+ * The listener binds 127.0.0.1 by default, and that is the only address it accepts unless it is told
+ * it is running in the Compose container. A published port cannot reach a listener bound to the
+ * container's own loopback, so the stack passes `0.0.0.0`; the host mapping in `docker-compose.yml`
+ * is pinned to 127.0.0.1, and that mapping is the guarantee the sink is never reachable from the
+ * network. Any other host is refused. Any bearer value is accepted — the sink holds no credential and
+ * never echoes the header. Each message is appended to a git-ignored log and written to stdout;
+ * `services.mjs reset` removes the log with the rest of the disposable stack.
+ *
+ * `GET /healthz` answers while the listener is serving, which is what the Compose healthcheck probes.
  *
  * Exit codes: 0 on a clean shutdown, 1 when the port or the log cannot be used, 2 for a usage error.
  */
@@ -28,6 +33,15 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 /** The port `.env.example` points `SMS_API_URL` at. */
 const DEFAULT_PORT = 9099;
 
+/** The address the sink binds outside a container: loopback only. */
+const DEFAULT_HOST = '127.0.0.1';
+
+/**
+ * The addresses the sink will bind. `0.0.0.0` is for the Compose service, where the published port
+ * is pinned to the host's loopback; anywhere else it would be a listener on the network.
+ */
+const ALLOWED_HOSTS = new Set([DEFAULT_HOST, '0.0.0.0']);
+
 /** The git-ignored log `services.mjs` reads; the parent directory is created on start. */
 const DEFAULT_LOG = join(repoRoot, '.cache', 'dev', 'sms.messages.log');
 
@@ -41,13 +55,16 @@ const MAX_REQUEST_BYTES = 16 * 1024;
 let sequence = 0;
 
 const USAGE = `Usage:
-  node scripts/dev/sms-stub.mjs [--port <port>] [--log <path>]
+  node scripts/dev/sms-stub.mjs [--host <host>] [--port <port>] [--log <path>]
 
-  --port <port>  Loopback port to listen on (default ${DEFAULT_PORT}).
+  --host <host>  Address to listen on: 127.0.0.1 (default) or 0.0.0.0 (container only).
+  --port <port>  Port to listen on (default ${DEFAULT_PORT}).
   --log <path>   Append each message here (default .cache/dev/sms.messages.log).
 
-The listener binds 127.0.0.1 only. Any bearer value is accepted; the destination is masked and the
-body is printed verbatim. Exit codes: 0 clean shutdown, 1 bind or log failure, 2 usage.`;
+The listener binds 127.0.0.1 unless --host 0.0.0.0 is passed for the Compose container, whose
+published port is loopback only. Any bearer value is accepted; the destination is masked and the
+body is printed verbatim. GET /healthz answers while the sink is listening. Exit codes: 0 clean
+shutdown, 1 bind or log failure, 2 usage.`;
 
 /**
  * Print a usage error and stop.
@@ -133,23 +150,25 @@ function sendJson(response, status, payload) {
 /**
  * Start the sink.
  *
- * @param {{ port: number, logPath: string }} options - The listener port and the append-only log.
+ * @param {{ host: string, port: number, logPath: string }} options - The listener address and port,
+ *   and the append-only log.
  * @returns {void}
  */
-function start({ port, logPath }) {
-  const shownLog = relative(repoRoot, logPath) || logPath;
+function start({ host, port, logPath }) {
+  const relativeLog = relative(repoRoot, logPath);
+  const shownLog = relativeLog === '' || relativeLog.startsWith('..') ? logPath : relativeLog;
 
   const server = createServer((request, response) => {
     void handle(request, response, logPath);
   });
 
   server.on('error', (error) => {
-    console.error(`sms-stub: could not listen on 127.0.0.1:${port}: ${error.message}`);
+    console.error(`sms-stub: could not listen on ${host}:${port}: ${error.message}`);
     process.exitCode = 1;
   });
 
-  server.listen(port, '127.0.0.1', () => {
-    console.log(`sms-stub: listening on http://127.0.0.1:${port}/send`);
+  server.listen(port, host, () => {
+    console.log(`sms-stub: listening on http://${host}:${port}/send`);
     console.log(`sms-stub: messages append to ${shownLog} and print here; Ctrl-C stops the sink.`);
   });
 
@@ -180,6 +199,17 @@ function start({ port, logPath }) {
  */
 async function handle(request, response, logPath) {
   const path = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
+  if (path === '/healthz') {
+    if (request.method !== 'GET') {
+      response.setHeader('allow', 'GET');
+      sendJson(response, 405, { error: 'method_not_allowed' });
+      return;
+    }
+    // The probe's body is fixed: the healthcheck reads the status, and the sink has no state to
+    // report beyond "the listener is serving".
+    sendJson(response, 200, { status: 'ok' });
+    return;
+  }
   if (path !== '/send') {
     sendJson(response, 404, { error: 'not_found' });
     return;
@@ -251,12 +281,25 @@ async function handle(request, response, logPath) {
  * @returns {number} The exit code.
  */
 function main(argv) {
+  let host = DEFAULT_HOST;
   let port = DEFAULT_PORT;
   let logPath = DEFAULT_LOG;
 
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
-    if (argument === '--port') {
+    if (argument === '--host') {
+      const raw = argv[index + 1];
+      if (raw === undefined) {
+        return usageError('--host needs an address');
+      }
+      if (!ALLOWED_HOSTS.has(raw)) {
+        return usageError(
+          '--host accepts 127.0.0.1 (the default) or 0.0.0.0 (the Compose container only)',
+        );
+      }
+      host = raw;
+      index += 1;
+    } else if (argument === '--port') {
       const raw = argv[index + 1];
       if (raw === undefined || !/^\d+$/.test(raw) || Number(raw) < 1 || Number(raw) > 65535) {
         return usageError('--port needs an integer between 1 and 65535');
@@ -287,7 +330,7 @@ function main(argv) {
     return 1;
   }
 
-  start({ port, logPath });
+  start({ host, port, logPath });
   return 0;
 }
 

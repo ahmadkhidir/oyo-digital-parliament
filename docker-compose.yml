@@ -3,8 +3,9 @@
 # The three data stores the system is built on (`docs/OyoDigitalParliament/architecture.md`, Data
 # Architecture): PostgreSQL 16 as the Primary Database, Redis 7 for the read cache, sessions and
 # rate-limit counters, and an S3-compatible object store for exports, report cards, the handover
-# snapshot and evaluation artefacts. They are disposable: the Development environment holds synthetic
-# data and "resets freely" (`architecture.md` Environments, `nfr.md` Data lifecycle).
+# snapshot and evaluation artefacts. Alongside them runs the local SMS sink, which stands in for the
+# gateway behind the notification boundary (`C-076`). They are disposable: the Development environment
+# holds synthetic data and "resets freely" (`architecture.md` Environments, `nfr.md` Data lifecycle).
 #
 # Drive it through `node scripts/dev/services.mjs up|down|reset|status|logs`. That script creates
 # `.env` from `.env.example` on first use, validates it through `infra/local/environment.mjs`, then
@@ -13,7 +14,7 @@
 # developer starts; a bare `docker compose up` fails loudly, naming the variable it is missing.
 #
 # `name:` is the Compose project the reset command targets. With the project name passed explicitly
-# on every call, `down --volumes` can only remove this stack's containers and its three named volumes.
+# on every call, `down --volumes` can only remove this stack's containers and its named volumes.
 
 name: odp-local
 
@@ -114,6 +115,39 @@ services:
           aws --endpoint-url "$$S3_INTERNAL_ENDPOINT" s3api create-bucket --bucket "$$S3_BUCKET" >/dev/null
           echo "object storage: bucket $$S3_BUCKET created"
         fi
+
+  sms-sink:
+    # The local SMS sink (`C-076`, Development only). It runs the committed script mounted read-only,
+    # so there is no image to build and no second copy to drift. The listener binds 0.0.0.0 inside the
+    # container because a published port cannot reach a container-loopback listener; the host side of
+    # that mapping is pinned to 127.0.0.1, which is what keeps a one-time code on this machine.
+    image: node:24-alpine
+    command:
+      - node
+      - /app/scripts/dev/sms-stub.mjs
+      - --host
+      - '0.0.0.0'
+      - --port
+      - '9099'
+      - --log
+      - /logs/sms.messages.log
+    ports:
+      - '127.0.0.1:${SMS_STUB_PORT:-9099}:9099'
+    volumes:
+      - ./scripts/dev/sms-stub.mjs:/app/scripts/dev/sms-stub.mjs:ro
+      # The message log a developer reads. Git-ignored, and `services.mjs reset` removes it whole.
+      - ./.cache/dev:/logs
+    healthcheck:
+      # The sink's own answer, not just an open port.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:9099/healthz').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
 
 volumes:
   postgres-data:
