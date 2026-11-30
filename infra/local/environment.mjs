@@ -4,8 +4,8 @@
  * The application variables are not declared here: `packages/platform/src/config/schema.ts` owns
  * them, and this module imports that schema so the local stack, the app and the worker validate one
  * list (`packages/platform/AGENTS.md` Structure; `NFR-024`). What this file adds is the local-only
- * plumbing the Compose stack reads (the PostgreSQL role, database and published ports) and the
- * disposable placeholder each variable carries in `.env.example`.
+ * plumbing the Compose stack and the SMS sink read (the PostgreSQL role, database and published
+ * ports, and the sink's port) and the disposable placeholder each variable carries in `.env.example`.
  *
  * `scripts/dev/services.mjs` refuses to start Docker until a real `.env` passes this contract, and
  * `scripts/dev/env.mjs check` is the same validation from the command line.
@@ -34,6 +34,14 @@ export const COMPOSE_PROJECT_NAME = 'odp-local';
 
 /** The environment file both the app and the worker read in development. Git-ignored. */
 export const ENV_FILE_NAME = '.env';
+
+/**
+ * The port the local SMS sink binds when a `.env` predates `SMS_STUB_PORT`.
+ *
+ * `services.mjs` starts the sink from the contract; the fallback keeps an older working `.env` usable
+ * instead of making every developer add a variable before the stack will start.
+ */
+export const SMS_STUB_PORT_DEFAULT = '9099';
 
 /** The committed example file: shape and disposable defaults only, rendered from this module. */
 export const EXAMPLE_FILE_NAME = '.env.example';
@@ -76,8 +84,10 @@ const LOCAL_EXAMPLES = {
   STAFF_OPERATOR_INITIAL_PASSWORD: 'odp-local-operator-password',
   // The seeded response-staff member's one-time password. Disposable, like the operator's.
   STAFF_RESPONSE_STAFF_INITIAL_PASSWORD: 'odp-local-response-password',
-  SMS_PROVIDER: 'none',
-  SMS_API_URL: 'https://sms-gateway.example.test/send',
+  // The committed stack runs a loopback SMS sink (`scripts/dev/sms-stub.mjs`), so a fresh clone can
+  // receive a one-time code without a gateway account or an untracked process.
+  SMS_PROVIDER: 'http',
+  SMS_API_URL: 'http://127.0.0.1:9099/send',
   SMS_API_KEY: 'local-sms-placeholder',
   SMS_SENDER_ID: 'ODP',
   MODEL_PROVIDER: 'none',
@@ -208,6 +218,15 @@ export const VARIABLES = [
   }),
 
   ...appGroup('sms'),
+  localEntry({
+    name: 'SMS_STUB_PORT',
+    group: 'sms',
+    description:
+      'Host port the local SMS sink binds; SMS_API_URL must use it. Loopback only, and the sink keeps no message after a reset.',
+    secret: false,
+    example: SMS_STUB_PORT_DEFAULT,
+    spec: { ...portSpec, required: false },
+  }),
   ...appGroup('model'),
   ...appGroup('contact'),
   ...appGroup('flags'),
@@ -325,6 +344,20 @@ function crossCheck(values) {
   const storage = new URL(values.S3_ENDPOINT);
   if (isLoopback(storage.hostname)) {
     comparePort(problems, 'S3_ENDPOINT', storage, 'S3_PORT', values);
+  }
+
+  // The committed stack's only SMS endpoint is the loopback sink. A local URL that names another
+  // port would leave the app posting into a process the stack does not start, so it fails here.
+  if (values.SMS_PROVIDER === 'http') {
+    const sms = new URL(values.SMS_API_URL);
+    if (isLoopback(sms.hostname)) {
+      const stubPort = values.SMS_STUB_PORT ?? SMS_STUB_PORT_DEFAULT;
+      if (effectivePort(sms) !== stubPort) {
+        problems.push(
+          'SMS_API_URL reaches a port that is not SMS_STUB_PORT; they must describe the local SMS sink',
+        );
+      }
+    }
   }
 
   return problems;
