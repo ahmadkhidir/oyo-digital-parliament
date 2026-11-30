@@ -1,0 +1,273 @@
+# C-051 — Appeal queue read
+# HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
+
+x-contract-id: "C-051"
+x-contract-status: "frozen"
+x-contract-entities: ["Appeal", "Rule", "ModerationAction"]
+x-contract-surface: "route-handler"
+x-contract-auth: "Staff session (external_reviewer)"
+x-contract-spec:
+  - "FEAT-011"
+  - "screens/17-moderation-log.md"
+get:
+  operationId: "readAppealQueue"
+  summary: "Appeal queue read"
+  description: |-
+      **Auth:** Staff session (external_reviewer)
+      **Surface:** Route handler `GET /api/admin/moderation/appeals`
+      **Spec anchors:** FEAT-011, `screens/17-moderation-log.md`
+      **Authority:** Reads appeals and the removals they concern, for the external reviewer only. Never returns a member identifier, real name, telephone number or ward outside the submission in question.
+
+      `FORBIDDEN_ROLE`. `SERVICE_DEGRADED` with the last successful list and its `asAt`.
+  tags:
+    - "staff"
+  security:
+    - staffSession: []
+  parameters:
+    - in: "query"
+      name: "status"
+      required: false
+      schema:
+        type: "string"
+      description: "Filter by appeal status."
+    - in: "query"
+      name: "cursor"
+      required: false
+      schema:
+        type: "string"
+      description: "Pagination cursor."
+    - in: "query"
+      name: "limit"
+      required: false
+      schema:
+        type: "integer"
+        minimum: 1
+        maximum: 50
+      description: "Page size; default 20, maximum 50."
+    - in: "header"
+      name: "X-Correlation-Id"
+      required: false
+      schema:
+        type: "string"
+        pattern: "^req_[0-9A-Z]{4,32}$"
+      description: "Optional transport identifier; echoed unchanged and refused outside the pattern."
+  responses:
+    "200":
+      description: "Response 200"
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            properties:
+              data:
+                type: "object"
+                properties:
+                  appeals:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        id:
+                          $ref: "../../schemas/Appeal.json#/properties/id"
+                        commentId:
+                          $ref: "../../schemas/Appeal.json#/properties/commentId"
+                        reason:
+                          $ref: "../../schemas/Appeal.json#/properties/reason"
+                        status:
+                          $ref: "../../schemas/Appeal.json#/properties/status"
+                        assignedReviewerId:
+                          anyOf:
+                            - $ref: "../../schemas/Appeal.json#/properties/assignedReviewerId"
+                            - type: "null"
+                        createdAt:
+                          $ref: "../../schemas/Appeal.json#/properties/createdAt"
+                        decideBy:
+                          type: "string"
+                          format: "date-time"
+                        moderationAction:
+                          type: "object"
+                          properties:
+                            ruleCode:
+                              $ref: "../../schemas/Rule.json#/properties/code"
+                            occurredAt:
+                              $ref: "../../schemas/ModerationAction.json#/properties/occurredAt"
+                    description: "Contract field: a projection or figure this interface defines, not an entity property."
+                  overdueCount:
+                    type: "integer"
+                    description: "Contract field: a projection or figure this interface defines, not an entity property."
+                description: "Response payload. Entity-defined properties are referenced from .contracts/schemas; other fields are this interface's own."
+              meta:
+                type: "object"
+                properties:
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; this field is envelope, not entity data."
+                  asAt:
+                    type: "string"
+                    format: "date-time"
+                    description: "Transport-only; this field is envelope, not entity data."
+                  degraded:
+                    type: "boolean"
+                    description: "Transport-only; this field is envelope, not entity data."
+                description: "Transport-only; this field is envelope, not entity data."
+              page:
+                type: "object"
+                properties:
+                  nextCursor:
+                    description: "Transport-only; this field is envelope, not entity data."
+                  hasMore:
+                    type: "boolean"
+                    description: "Transport-only; this field is envelope, not entity data."
+                description: "Transport-only; this field is envelope, not entity data."
+          examples:
+            response1:
+              value:
+                data:
+                  appeals:
+                    - id: "apl_01J9Z7H5J7K9L1M3N5P7Q9R1ST"
+                      commentId: "cmt_01J9Z7G3H5J7K9L1M3N5P7Q9RS"
+                      reason: "The comment criticises the contractor selection and names no person."
+                      status: "open"
+                      assignedReviewerId: null
+                      createdAt: "2026-11-18T10:30:00Z"
+                      decideBy: "2026-11-23T10:30:00Z"
+                      moderationAction:
+                        ruleCode: "R-02"
+                        occurredAt: "2026-11-18T11:00:00Z"
+                  overdueCount: 1
+                meta:
+                  correlationId: "req_01J9Z6M2V4"
+                  asAt: "2026-11-19T09:00:00Z"
+                  degraded: false
+                page:
+                  nextCursor: null
+                  hasMore: false
+    "403":
+      description: "FORBIDDEN_ROLE: The session role does not hold the permission this interface requires."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "FORBIDDEN_ROLE"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"
+    "503":
+      description: "SERVICE_DEGRADED: A dependency is down and the call cannot be answered at all."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "SERVICE_DEGRADED"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"

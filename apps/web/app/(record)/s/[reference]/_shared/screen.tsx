@@ -24,7 +24,7 @@ import { interpolate } from '../../../../../lib/i18n/format';
 import type { DetailNotice } from '../_lib/outcome';
 import type { BackingView, DetailStatus, DetailView } from '../_lib/view';
 
-/** The pillar glyph each pillar binds (`assets/ASSETS.md` A-011 to A-017). */
+/** The pillar glyph each pillar binds (`.assets/ASSETS.md` A-011 to A-017). */
 const PILLAR_ICONS: Record<SubmissionPillar, string> = {
   local_government_autonomy: '/icons/pillars/local-government-autonomy.svg',
   infrastructure: '/icons/pillars/infrastructure.svg',

@@ -66,7 +66,7 @@ export const outboundNotification = pgTable(
   {
     /**
      * `C-001` `ntf_` identifier, per the prefix table in
-     * `contracts/lib/C-001-shared-request-response-and-failure-conventions.md`.
+     * `.contracts/lib/C-001-shared-request-response-and-failure-conventions.md`.
      */
     id: text('id').primaryKey(),
     /** `C-076` `channel`. */

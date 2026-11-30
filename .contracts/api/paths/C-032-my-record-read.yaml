@@ -1,0 +1,429 @@
+# C-032 — My Record read
+# HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
+
+x-contract-id: "C-032"
+x-contract-status: "frozen"
+x-contract-entities: ["Member", "Ward", "Consent", "Submission", "Decision", "Backing", "DataRequest"]
+x-contract-surface: "route-handler"
+x-contract-auth: "Member session"
+x-contract-spec:
+  - "FEAT-012"
+  - "NFR-040"
+  - "screens/13-my-record.md"
+get:
+  operationId: "readMyRecord"
+  summary: "My Record read"
+  description: |-
+      **Auth:** Member session
+      **Surface:** Route handler `GET /api/me`
+      **Spec anchors:** FEAT-012, NFR-040, `screens/13-my-record.md`
+      **Authority:** Rendered by the Identity and Access Service for the member alone. This is the only read in the system permitted to return `fullName`, `telephoneNumber` and `declaredAge`, and it returns them only for the session's own member.
+
+      Each `dataRequests` entry carries `legalHoldNote` and `legalHoldReviewAt`, each `null` unless the request is deferred for a legal hold, where they give the reason for the hold and the date it will next be reviewed. Each `heldItems` entry names one thing the member wrote that is currently withheld from publication, and carries exactly two fields. `reference` is the value the member knows the item by: the `ODP-` public reference for a submission and the `cmt_` identifier for a comment. `reason` is the member-facing sentence stating why the item is withheld, never the reviewer's internal case notes and never a citation of the held text. The entry carries no title, body or excerpt, because the member wrote the item and returning it here would keep a second copy of material under review. `heldItems` is not paginated and is `[]` when nothing the member wrote is withheld; an empty list is not an error.
+
+      `UNAUTHENTICATED`. `FORBIDDEN_ROLE` for any staff session; there is no staff view of this response. `SERVICE_DEGRADED` with `cause:"IDENTITY_STORE_UNAVAILABLE"`; no partial personal data is returned.
+  tags:
+    - "member"
+  security:
+    - memberSession: []
+  parameters:
+    - in: "query"
+      name: "submissionCursor"
+      required: false
+      schema:
+        type: "string"
+      description: "Cursor into the member submission list."
+    - in: "query"
+      name: "submissionLimit"
+      required: false
+      schema:
+        type: "integer"
+        minimum: 1
+        maximum: 50
+      description: "Page size; maximum 50."
+    - in: "header"
+      name: "X-Correlation-Id"
+      required: false
+      schema:
+        type: "string"
+        pattern: "^req_[0-9A-Z]{4,32}$"
+      description: "Optional transport identifier; echoed unchanged and refused outside the pattern."
+  responses:
+    "200":
+      description: "Response 200"
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            properties:
+              data:
+                type: "object"
+                properties:
+                  member:
+                    type: "object"
+                    properties:
+                      id:
+                        $ref: "../../schemas/Member.json#/properties/id"
+                      fullName:
+                        $ref: "../../schemas/Member.json#/properties/fullName"
+                      telephoneNumber:
+                        $ref: "../../schemas/Member.json#/properties/telephoneNumber"
+                      displayName:
+                        $ref: "../../schemas/Member.json#/properties/displayName"
+                      declaredAge:
+                        $ref: "../../schemas/Member.json#/properties/declaredAge"
+                      identityState:
+                        $ref: "../../schemas/Member.json#/properties/identityState"
+                      wardStatus:
+                        $ref: "../../schemas/Member.json#/properties/wardStatus"
+                      wardId:
+                        $ref: "../../schemas/Member.json#/properties/wardId"
+                      locale:
+                        $ref: "../../schemas/Member.json#/properties/locale"
+                      createdAt:
+                        $ref: "../../schemas/Member.json#/properties/createdAt"
+                  consents:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        id:
+                          $ref: "../../schemas/Consent.json#/properties/id"
+                        purpose:
+                          $ref: "../../schemas/Consent.json#/properties/purpose"
+                        granted:
+                          $ref: "../../schemas/Consent.json#/properties/granted"
+                        recordedAt:
+                          $ref: "../../schemas/Consent.json#/properties/recordedAt"
+                        withdrawnAt:
+                          anyOf:
+                            - $ref: "../../schemas/Consent.json#/properties/withdrawnAt"
+                            - type: "null"
+                    description: "Contract field: a projection or figure this interface defines, not an entity property."
+                  submissions:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        reference:
+                          $ref: "../../schemas/Submission.json#/properties/reference"
+                        status:
+                          $ref: "../../schemas/Submission.json#/properties/status"
+                        decision:
+                          type: "object"
+                          properties:
+                            type:
+                              $ref: "../../schemas/Decision.json#/properties/type"
+                            authority:
+                              anyOf:
+                                - $ref: "../../schemas/Decision.json#/properties/authority"
+                                - type: "null"
+                    description: "Contract field: a projection or figure this interface defines, not an entity property."
+                  heldBackings:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        submissionReference:
+                          $ref: "../../schemas/Submission.json#/properties/reference"
+                        submissionStatus:
+                          $ref: "../../schemas/Submission.json#/properties/status"
+                        backingState:
+                          $ref: "../../schemas/Backing.json#/properties/state"
+                    description: "Contract field: a projection or figure this interface defines, not an entity property."
+                  dataRequests:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        id:
+                          $ref: "../../schemas/DataRequest.json#/properties/id"
+                        type:
+                          $ref: "../../schemas/DataRequest.json#/properties/type"
+                        status:
+                          $ref: "../../schemas/DataRequest.json#/properties/status"
+                        requestedAt:
+                          $ref: "../../schemas/DataRequest.json#/properties/requestedAt"
+                        fileReference:
+                          $ref: "../../schemas/DataRequest.json#/properties/fileReference"
+                        legalHoldNote:
+                          anyOf:
+                            - $ref: "../../schemas/DataRequest.json#/properties/legalHoldNote"
+                            - type: "null"
+                        legalHoldReviewAt:
+                          anyOf:
+                            - $ref: "../../schemas/DataRequest.json#/properties/legalHoldReviewAt"
+                            - type: "null"
+                    description: "Contract field: a projection or figure this interface defines, not an entity property."
+                  heldItems:
+                    type: "array"
+                    items:
+                      type: "object"
+                      properties:
+                        reference:
+                          type: "string"
+                          description: "Contract field: a projection or figure this interface defines, not an entity property."
+                        reason:
+                          type: "string"
+                          description: "Contract field: a projection or figure this interface defines, not an entity property."
+                    description: "Contract field: a projection or figure this interface defines, not an entity property."
+                description: "Response payload. Entity-defined properties are referenced from .contracts/schemas; other fields are this interface's own."
+              meta:
+                type: "object"
+                properties:
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; this field is envelope, not entity data."
+                  asAt:
+                    type: "string"
+                    format: "date-time"
+                    description: "Transport-only; this field is envelope, not entity data."
+                  degraded:
+                    type: "boolean"
+                    description: "Transport-only; this field is envelope, not entity data."
+                description: "Transport-only; this field is envelope, not entity data."
+              page:
+                type: "object"
+                properties:
+                  nextCursor:
+                    description: "Transport-only; this field is envelope, not entity data."
+                  hasMore:
+                    type: "boolean"
+                    description: "Transport-only; this field is envelope, not entity data."
+                description: "Transport-only; this field is envelope, not entity data."
+          examples:
+            response1:
+              value:
+                data:
+                  member:
+                    id: "mbr_01J9Z6Q7D2V4B8N0M3X5C1Z9KA"
+                    fullName: "Oluwaseun Adeyemi"
+                    telephoneNumber: "+2348031234567"
+                    displayName: "Seun A."
+                    declaredAge: 24
+                    identityState: "checked"
+                    wardStatus: "resolved"
+                    wardId: "wrd_01J9Z5A1B2C3D4E5F6G7H8J9KM"
+                    locale: "en-NG"
+                    createdAt: "2026-11-18T09:16:00Z"
+                  consents:
+                    - id: "cns_01J9ZE1F3G5H7J9K1L3M5N7PQR"
+                      purpose: "decision_notices"
+                      granted: true
+                      recordedAt: "2026-11-18T09:16:00Z"
+                      withdrawnAt: null
+                  submissions:
+                    - reference: "ODP-004821"
+                      status: "decided"
+                      decision:
+                        type: "commit"
+                        authority: null
+                  heldBackings:
+                    - submissionReference: "ODP-004102"
+                      submissionStatus: "awaiting_decision"
+                      backingState: "active"
+                  dataRequests:
+                    - id: "drq_01J9ZE2G4H6J8K1L3M5N7P9QRS"
+                      type: "export"
+                      status: "completed"
+                      requestedAt: "2026-11-20T09:00:00Z"
+                      fileReference: "exports/mbr_01J9Z6Q7D2V4B8N0M3X5C1Z9KA/2026-11-20.zip"
+                      legalHoldNote: null
+                      legalHoldReviewAt: null
+                  heldItems:
+                    - reference: "cmt_01J9ZJ8K2M4N6P8Q1R3S5T7V9W"
+                      reason: "Withheld while a legal review checks a complaint about it."
+                meta:
+                  correlationId: "req_01J9Z6M2V4"
+                  asAt: "2026-11-20T09:05:00Z"
+                  degraded: false
+                page:
+                  nextCursor: null
+                  hasMore: false
+    "401":
+      description: "UNAUTHENTICATED: No session, an expired session, or a second factor that lapsed."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "UNAUTHENTICATED"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"
+    "403":
+      description: "FORBIDDEN_ROLE: The session role does not hold the permission this interface requires."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "FORBIDDEN_ROLE"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"
+    "503":
+      description: "SERVICE_DEGRADED: A dependency is down and the call cannot be answered at all."
+      headers:
+        RateLimit-Limit:
+          description: "The bucket cap for this caller."
+          schema:
+            type: "integer"
+        RateLimit-Remaining:
+          description: "Requests remaining in the window."
+          schema:
+            type: "integer"
+        RateLimit-Reset:
+          description: "Epoch seconds when the window resets."
+          schema:
+            type: "integer"
+      content:
+        "application/json":
+          schema:
+            type: "object"
+            description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+            properties:
+              error:
+                type: "object"
+                properties:
+                  code:
+                    type: "string"
+                    enum:
+                      - "SERVICE_DEGRADED"
+                  cause:
+                    type: "string"
+                    description: "Stable upper-snake token naming the specific reason."
+                  message:
+                    type: "string"
+                    description: "Human-readable explanation."
+                  fields:
+                    type: "object"
+                    description: "Present when validation is involved; maps a field path to a reason token."
+                    additionalProperties:
+                      type: "string"
+                  correlationId:
+                    type: "string"
+                    description: "Transport-only; C-001 correlation identifier."
+                  retryAfterSeconds:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on a refusal that carries a cooldown."
+                  attemptsRemaining:
+                    type: "integer"
+                    minimum: 0
+                    description: "Present on an attempt-limited refusal."
+                  meta:
+                    type: "object"
+                    additionalProperties: true
+                    description: "Transport-only; C-001 failure metadata."
+                required:
+                  - "code"
+            required:
+              - "error"

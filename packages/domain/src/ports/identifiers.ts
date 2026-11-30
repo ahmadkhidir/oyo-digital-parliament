@@ -26,7 +26,7 @@ export interface IdentifierPort {
  *
  * This is the closed vocabulary behind {@link IdentifierPort.next}. It is exported so a use case can
  * name its kind without spelling a literal, and it mirrors the prefixes
- * `contracts/lib/C-001-shared-request-response-and-failure-conventions.md` prints for the entities in
+ * `.contracts/lib/C-001-shared-request-response-and-failure-conventions.md` prints for the entities in
  * `schema.md`.
  */
 export type IdentifierPrefix =

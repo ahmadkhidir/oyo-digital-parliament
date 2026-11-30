@@ -1,7 +1,7 @@
 /**
  * Copies the generated asset slots into the deployable's `public/` directory.
  *
- * `assets/ASSETS.md` is the ledger and the source of every brand file; Next serves from an
+ * `.assets/ASSETS.md` is the ledger and the source of every brand file; Next serves from an
  * application-local `public/` directory, so the two are bridged at build and dev time instead
  * of keeping a second copy of the marks, fonts and icons in the repository. The destination is
  * git-ignored and recreated from the ledger on every run, so a stale file can never ship
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const appRoot = join(here, '..');
 const repositoryRoot = join(appRoot, '..', '..');
-const assets = join(repositoryRoot, 'assets');
+const assets = join(repositoryRoot, '.assets');
 const target = join(appRoot, 'public');
 
 /** One ledger source and the path it is served under. */

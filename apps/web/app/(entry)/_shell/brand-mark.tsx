@@ -1,5 +1,5 @@
 /**
- * The brand mark binding for the entry screens (`assets/ASSETS.md` A-001/A-003; `branding.md`,
+ * The brand mark binding for the entry screens (`.assets/ASSETS.md` A-001/A-003; `branding.md`,
  * Brand Mark & Logo System).
  *
  * The mark is the ledger's own drawing, never redrawn or recoloured here: the master ink form

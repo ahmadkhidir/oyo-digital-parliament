@@ -8,7 +8,7 @@
  *
  * The body carries exactly what `C-032` prints. `heldItems` carries the reference and the
  * member-facing reason, never the held text; a data request carries its hold note and review date
- * as `null` unless it is deferred (`contracts/lib/C-001-shared-request-response-and-failure-conventions.md`,
+ * as `null` unless it is deferred (`.contracts/lib/C-001-shared-request-response-and-failure-conventions.md`,
  * 1.6.0).
  */
 import type {

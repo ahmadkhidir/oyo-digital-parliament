@@ -47,7 +47,7 @@ const disabledClasses = 'disabled:cursor-not-allowed';
 
 /**
  * The A-025 glyph (Tabler `loader-2`, outline): the upstream 24×24 arc path, inlined verbatim
- * until `assets/ASSETS.md` slot A-025 is generated, at which point this binding moves to the
+ * until `.assets/ASSETS.md` slot A-025 is generated, at which point this binding moves to the
  * slot file. `currentColor` carries the variant's text token; the spin confirms pending work
  * only and stops under `prefers-reduced-motion`.
  */
