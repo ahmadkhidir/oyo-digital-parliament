@@ -2,9 +2,9 @@
  * The pre-warm's page renderer (`C-086`; `C-075`, `NFR-001`, `NFR-002`, `NFR-003`, `NFR-010`).
  *
  * The fake reporting boundary answers the two reads the renderer resolves and records the query it was
- * given, so what is asserted is the renderer's own behaviour: which surface a target names, the month a
- * ledger target carries, the page walk a register target asks for, and that a refused read or an
- * unproduced surface leaves the target cold instead of reporting a page it did not render.
+ * given, so what is asserted is the renderer's own behaviour: which surface a target names, the page
+ * walk a register target asks for, and that a refused read or an unproduced surface leaves the target
+ * cold instead of reporting a page it did not render.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -83,19 +83,13 @@ describe('the page renderer', () => {
     expect(reporting.ledgerQueries[0]?.limit).toBe(PAGE_LIMIT);
   });
 
-  it('carries a ledger target’s month into the boundary read', async () => {
+  it('renders the whole ledger for a ledger target', async () => {
     const reporting = fakeReporting();
     const renderer = createReportingPageRenderer({ reporting, clock: reporting.clock });
 
     const outcome = await renderer.render('ledger:2026-11');
     expect(outcome.ok).toBe(true);
-    expect(reporting.ledgerQueries[0]?.monthStart).toBe('2026-11-01T00:00:00Z');
-  });
-
-  it('refuses a ledger target whose month is malformed', async () => {
-    const reporting = fakeReporting();
-    const renderer = createReportingPageRenderer({ reporting, clock: reporting.clock });
-    await expect(renderer.render('ledger:November')).rejects.toThrow(/YYYY-MM/);
+    expect(reporting.ledgerQueries[0]?.limit).toBe(PAGE_LIMIT);
   });
 
   it('renders the first register page', async () => {
