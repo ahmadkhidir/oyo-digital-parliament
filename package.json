@@ -39,5 +39,10 @@
     "turbo": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:"
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn": "^7.1.2"
+    }
   }
 }
