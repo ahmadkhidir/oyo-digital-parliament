@@ -509,34 +509,10 @@ describe('reporting repository — public ledger', () => {
     }
   });
 
-  it('scopes the month to the submission and pages newest first', async () => {
-    const { database, wardA } = await fixture();
+  it('pages the whole ledger newest first', async () => {
+    const { database } = await fixture();
     try {
       const repository = createReportingRepository(database.db);
-
-      const november = await repository.readPublicLedger({
-        monthStart: '2026-11-01T00:00:00Z',
-        monthEnd: '2026-12-01T00:00:00Z',
-        limit: 20,
-        at: AT,
-      });
-      expect(november.totals).toEqual({ declined: 0, unanswered: 0, withheld: 0 });
-      expect(november.entries).toHaveLength(0);
-
-      const october = await repository.readPublicLedger({
-        monthStart: '2026-10-01T00:00:00Z',
-        monthEnd: '2026-11-01T00:00:00Z',
-        wardId: wardA,
-        limit: 20,
-        at: AT,
-      });
-      expect(october.entries.map((row) => row.reference)).toEqual([
-        'ODP-004512',
-        'ODP-004521',
-        'ODP-004520',
-        'ODP-004530',
-        'ODP-004401',
-      ]);
 
       const first = await repository.readPublicLedger({ limit: 2, at: AT });
       expect(first.entries).toHaveLength(2);

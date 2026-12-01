@@ -245,11 +245,6 @@ export function createReportingRepository(executor: Executor): ReportingReposito
       )`;
       const scope: SQL[] = [sql`s.location_scope = 'in_state'`, membership];
       if (query.wardId !== undefined) scope.push(sql`s.ward_id = ${query.wardId}`);
-      if (query.monthStart !== undefined && query.monthEnd !== undefined) {
-        scope.push(
-          sql`s.submitted_at >= ${query.monthStart}::timestamptz and s.submitted_at < ${query.monthEnd}::timestamptz`,
-        );
-      }
 
       const conditions = [...scope];
       const cursorId = decodeCursor(query.cursor, 'sub');
