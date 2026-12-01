@@ -39,6 +39,18 @@ describe('analytics personal-data rule', () => {
     }
   });
 
+  it('does not read an opaque C-001 identifier as a telephone number', () => {
+    for (const value of ['wrd_0454625404716272', 'sub_01J9Z7D8F1H3J5L7N9P1Q3R5ST']) {
+      expect(findPersonalDataFindings({ ward_id: value }), value).toEqual([]);
+    }
+    expect(findPersonalDataFindings({ ward_id: '08031234567' })).toEqual([
+      { kind: 'TELEPHONE_NUMBER', key: 'ward_id' },
+    ]);
+    expect(findPersonalDataFindings({ screen: 'call me on 08031234567 tomorrow' })).toEqual([
+      { kind: 'TELEPHONE_NUMBER', key: 'screen' },
+    ]);
+  });
+
   it('accepts a short number that is a count or a reference', () => {
     expect(findPersonalDataFindings({ version: 3 })).toEqual([]);
     expect(findPersonalDataFindings({ quarter: '2026-Q1' })).toEqual([]);

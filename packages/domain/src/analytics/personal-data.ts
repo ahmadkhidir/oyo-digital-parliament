@@ -60,6 +60,13 @@
 const LONG_DIGIT_RUN = 10;
 
 /**
+ * The `C-001` identifier form: three lower-case prefix letters, an underscore, then an upper-case
+ * alphanumeric body. An identifier is opaque and names no person, even when its body is a long digit
+ * run (a seeded ward id such as `wrd_0454625404716272` is sixteen digits).
+ */
+const IDENTIFIER_PATTERN = /^[a-z]{3}_[0-9A-Z]{4,26}$/;
+
+/**
  * A Nigerian telephone number, with the separators people type into a form: `0803 123 4567`,
  * `+234-803-123-4567`, `2348031234567`. The shape is a leading `0` with ten more digits, or `234`
  * with ten more, and the digits may be separated by spaces, dots, dashes or brackets.
@@ -121,6 +128,9 @@ export function findPersonalDataFindings(
       continue;
     }
     if (typeof value === 'string') {
+      // An opaque identifier is not a telephone number, a sentence or an address, whatever its body
+      // happens to contain; the `C-001` form is the boundary that says so.
+      if (IDENTIFIER_PATTERN.test(value)) continue;
       if (value.includes('@') && /\.[a-z]{2,}/i.test(value)) {
         findings.push({ kind: 'EMAIL_ADDRESS', key });
         continue;
