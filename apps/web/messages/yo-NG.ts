@@ -1587,6 +1587,66 @@ export const yoNG: Messages = {
         'Àyàn kan inú àdírẹ́sì yìí kì í ṣe èyí tí àkójọ náà gbà. A kò ka ohunkóhun pẹ̀lú rẹ̀.',
       wardNotFound: 'Agbègbè yẹn kò sí nínú àkójọ agbègbè. A ṣì lè ka àkójọ náà láìsí i.',
     },
+    staff: {
+      control: {
+        label: 'Ipò tuntun',
+        choose: 'Yan ipò tuntun',
+        formLabel: 'Ìyípadà ipò fún ìlérí {reference}',
+      },
+      reason: {
+        label: 'Ìdí fún ìyípadà náà',
+        hint: 'Ìdí yìí máa tẹ̀ jáde lẹ́gbẹ̀ẹ́ ipò tuntun. A kò lè fi í sílẹ̀ lófo.',
+      },
+      record: 'Kọ ìyípadà ipò sílẹ̀',
+      recording: 'Ń kọ ìyípadà náà',
+      offline:
+        'O kò sí lórí íńtánẹ́ẹ̀tì. Àwọn ohun ìṣàkóso ipò kò ṣiṣẹ́ títí ìsopọ̀ yóò fi padà, àkójọ náà sì ṣì lè kà.',
+      offlineControl: 'Kò sí lórí íńtánẹ́ẹ̀tì — a kò lè kọ ọ́',
+      confirm: {
+        heading: 'Ṣe kí a kọ ìyípadà ipò yìí sílẹ̀?',
+        body: 'Ìyípadà náà máa tẹ̀ jáde lẹ́gbẹ̀ẹ́ ìlérí náà. A kò pa ohunkóhun rẹ̀: ìlérí tí a fi sílẹ̀ máa wà nínú àkójọ pẹ̀lú ìdí rẹ̀.',
+        commitment: 'Ìlérí',
+        toStatus: 'Ó ń lọ sí',
+        reason: 'Ìdí tí yóò tẹ̀ jáde',
+        confirm: 'Kọ ìyípadà náà sílẹ̀',
+        confirming: 'Ń kọ ìyípadà náà',
+        cancel: 'Padà',
+      },
+      fields: {
+        generic: 'Ṣàyẹ̀wò ohun tí o kọ, kí o sì gbìyànjú lẹ́ẹ̀kan sí i.',
+        reason: {
+          REQUIRED: 'Sọ ìdí tí ipò fi ń yí padà.',
+          TOO_LONG: 'Fi ìdí náà mọ́ lẹ́tà 1000 tàbí kéré sí i.',
+          PATTERN_MISMATCH: 'Kọ ìdí náà gẹ́gẹ́ bí ọ̀rọ̀ lasan.',
+        },
+        toStatus: {
+          REQUIRED: 'Yan ipò tí ìlérí náà ń lọ sí.',
+          ENUM_MISMATCH: 'Yan ọ̀kan nínú àwọn ipò mẹ́rin náà.',
+        },
+      },
+      validation: {
+        heading: 'A kò kọ ìyípadà náà sílẹ̀',
+        body: 'Ṣàyẹ̀wò ipò àti ìdí tó wà nísàlẹ̀. Ìlérí náà kò yí padà.',
+      },
+      refused: {
+        heading: 'Ìyípadà ìlérí nílò ipa ìdáhùn',
+        body: 'O ti wọlé, ṣùgbọ́n àkọsílẹ̀ rẹ kò ní ipa ìdáhùn. Kò sí ohun tó yí padà.',
+      },
+      error: {
+        heading: 'A kò lè kọ ìyípadà náà sílẹ̀',
+        body: 'Ìlérí náà ń dúró ní ipò tó ní. Gbìyànjú lẹ́ẹ̀kan sí i.',
+        unchanged: 'Ìlérí náà ti wà ní ipò yẹn, nítorí náà a kò kọ ohunkóhun sílẹ̀.',
+        moved:
+          'Ìlérí náà yí padà kí a tó kọ ìyípadà yìí. Tún àkójọ náà kà, kí o sì gbìyànjú lẹ́ẹ̀kan sí i.',
+        notFound: 'Ìlérí yẹn kò sí nínú àkójọ. Tún àkójọ náà kà láti rí àkójọ tó wà nísinsìnyí.',
+        degraded: 'A kò lè kọ àkọsílẹ̀ náà ní báyìí. Kò sí ohun tó yí padà; gbìyànjú lẹ́ẹ̀kan sí i.',
+      },
+      success: {
+        heading: 'A kọ ipò náà sílẹ̀',
+        body: 'Ìlérí náà wà ní {status} báyìí. Ìdí rẹ̀ máa tẹ̀ jáde lẹ́gbẹ̀ẹ́ rẹ̀, ó sì máa wà nínú àkójọ.',
+        open: 'Ka ìfilọ́lẹ̀ tí ìlérí yìí ń dáhùn',
+      },
+    },
   },
   ledger: {
     title: 'Ìwé ìṣirò ìjànbulú',

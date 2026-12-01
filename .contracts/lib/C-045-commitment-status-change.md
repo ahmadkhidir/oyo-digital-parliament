@@ -1,6 +1,6 @@
 ---
 id: C-045
-status: frozen
+status: frozen-revision-1
 surface: server-action
 entities: [Commitment, CommitmentStatusChange]
 ---
@@ -15,7 +15,7 @@ entities: [Commitment, CommitmentStatusChange]
 
 **Spec anchors:** FEAT-007, FEAT-009, EVT-028, `screens/08-commitment-register.md`, `screens/11-quarterly-report-card.md`
 
-**Authority:** Moves a Commitment between `committed`, `delivered`, `slipped` and `dropped`, writes a CommitmentStatusChange, and sets `statusReason`. A dropped commitment stays in the register with its reason. Never deletes a commitment.
+**Authority:** Moves a Commitment between `committed`, `delivered`, `slipped` and `dropped`, writes a CommitmentStatusChange, and sets `statusReason`. Every move states its reason, whichever destination it names: the reason publishes beside the new status and is recorded with the change. A dropped commitment stays in the register with its reason. Never deletes a commitment and never edits the decision behind it.
 
 ## Request
 
@@ -27,6 +27,8 @@ entities: [Commitment, CommitmentStatusChange]
   "changedAt": null
 }
 ```
+
+`reason` is required on every change, not only on `slipped` and `dropped`: a move to `delivered` or back to `committed` states why it happened just as a slippage does. `changedAt` is transport-only and is never trusted: the record's clock stamps the change.
 
 ## Response 200
 
@@ -51,4 +53,4 @@ entities: [Commitment, CommitmentStatusChange]
 
 ## Failure codes
 
-`VALIDATION_FAILED` with `fields` for `toStatus` (`REQUIRED`, `ENUM_MISMATCH`) and `reason` (`REQUIRED` when `toStatus` is `slipped` or `dropped`, `TOO_LONG`). `CONFLICT_ALREADY_DECIDED` with `cause:"STATUS_UNCHANGED"`. `NOT_FOUND`. `FORBIDDEN_ROLE`.
+`VALIDATION_FAILED` with `fields` for `toStatus` (`REQUIRED`, `ENUM_MISMATCH`) and `reason` (`REQUIRED` for every destination, `TOO_LONG`). `CONFLICT_ALREADY_DECIDED` with `cause:"STATUS_UNCHANGED"`. `NOT_FOUND`. `FORBIDDEN_ROLE`. `SERVICE_DEGRADED`.

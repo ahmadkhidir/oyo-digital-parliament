@@ -17,6 +17,11 @@
  *   current and the retry re-asks for the same view.
  * - **Invalid filter** - an address names a pillar, a status or a ward the contract does not accept;
  *   the refusal is stated before a list is fetched, which is the screen's own edge case.
+ * - **Staff mode** - a response staff member's staff session is satisfied and holds the response
+ *   role; the register as everyone reads it, with a status control and a reason field on each
+ *   commitment (`C-045`).
+ * - **No permission** - every other reader, signed in or not: the same register with no status
+ *   control and no reason field, and no staff name anywhere on the screen.
  *
  * The screen's Loading state is deliberately not a route `loading.tsx`: a streamed segment delivers
  * the register inside a hidden boundary that only scripting reveals, and this public read must render
@@ -43,8 +48,14 @@ import {
   registerSignature,
   type SearchQuery,
 } from './_lib/filters';
-import { getRecordRuntime, listWardChoices, readRegister } from './_lib/runtime';
+import {
+  getRecordRuntime,
+  listWardChoices,
+  readRegister,
+  resolveRegisterStaff,
+} from './_lib/runtime';
 import { buildRegisterView, neverPopulated, type RegisterView } from './_lib/view';
+import { changeCommitmentStatusAction } from './actions';
 import { CommitmentRegisterScreen, type RegisterState } from './_shared/screen';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -104,6 +115,12 @@ export default async function CommitmentRegisterPage({
   const messages = getMessages(locale);
   const copy = messages.commitments;
 
+  // Staff mode is resolved from the staff cookie and the response role, never from the page's own
+  // member session. Everyone else — signed out, a member, another staff role — reads the register as
+  // published and receives no status control (`screens/08`, No permission).
+  const staff = await resolveRegisterStaff();
+  const staffMode = staff !== null;
+
   const runtime = await getRecordRuntime();
   const [choices, result] = await Promise.all([
     listWardChoices(runtime).catch(() => ({ ok: false as const })),
@@ -161,6 +178,8 @@ export default async function CommitmentRegisterPage({
       filters={filters}
       choices={choices.ok ? choices.choices : null}
       wardUnavailable={!choices.ok}
+      staffMode={staffMode}
+      staffAction={changeCommitmentStatusAction}
     />
   );
 }

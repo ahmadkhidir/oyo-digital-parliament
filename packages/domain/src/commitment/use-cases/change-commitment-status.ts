@@ -1,10 +1,10 @@
 /**
  * Moving a commitment between statuses (`C-045`, `FEAT-007`, `FEAT-009`, `EVT-028`).
  *
- * The four statuses are `committed`, `delivered`, `slipped` and `dropped`. A move to `slipped` or
- * `dropped` states why, and the move is recorded as a CommitmentStatusChange so a quarterly report
- * card can show movement rather than only the current total. A dropped commitment stays in the
- * register; nothing is deleted.
+ * The four statuses are `committed`, `delivered`, `slipped` and `dropped`. Every move states why — to
+ * any of the four destinations — and the move is recorded as a CommitmentStatusChange so a quarterly
+ * report card can show movement rather than only the current total. A dropped commitment stays in the
+ * register with its reason; nothing is deleted and the decision behind it is untouched.
  */
 import {
   commitmentFailure,
@@ -99,9 +99,9 @@ export async function changeCommitmentStatus(
   }
 
   const status = readCommitmentStatus(input.toStatus);
-  const reason = status.ok ? readStatusReason(input.reason, status.value) : null;
-  const refused = fieldsOf(reason === null ? [status] : [status, reason]);
-  if (!status.ok || reason === null || !reason.ok) {
+  const reason = readStatusReason(input.reason);
+  const refused = fieldsOf([status, reason]);
+  if (!status.ok || !reason.ok) {
     return commitmentFailure(
       'VALIDATION_FAILED',
       'COMMITMENT_STATUS_CHANGE_INVALID',
@@ -149,7 +149,7 @@ export async function changeCommitmentStatus(
       commitmentId: commitment.id,
       fromStatus: commitment.status,
       toStatus: status.value,
-      reason: reason.value ?? '',
+      reason: reason.value,
       changedById: caller.staffId,
       changedAt: now,
     });
@@ -180,7 +180,7 @@ export async function changeCommitmentStatus(
     action: 'commitment.status_changed',
     entityType: 'Commitment',
     entityId: outcome.commitment.id,
-    reason: reason.value ?? `STATUS_${status.value.toUpperCase()}`,
+    reason: reason.value,
     occurredAt: now,
     ...(caller.correlationId === undefined ? {} : { correlationId: caller.correlationId }),
   });

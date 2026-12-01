@@ -27,17 +27,20 @@ vi.mock('../me/_lib/runtime', () => ({
 
 vi.mock('./actions', () => ({
   changeLocaleAction: async () => {},
+  changeCommitmentStatusAction: async () => ({ status: 'idle' }),
 }));
 
 const holder = vi.hoisted(() => ({
   result: null as unknown,
   choices: { ok: true, choices: { wards: [], areas: [] } } as unknown,
+  staff: null as { staffId: string } | null,
 }));
 
 vi.mock('./_lib/runtime', () => ({
   getRecordRuntime: async () => ({ platform: {}, database: {}, reporting: {} }),
   readRegister: async () => holder.result,
   listWardChoices: async () => holder.choices,
+  resolveRegisterStaff: async () => holder.staff,
 }));
 
 import CommitmentRegisterPage from './page';
@@ -85,6 +88,7 @@ describe('CommitmentRegisterPage (screens/08-commitment-register.md)', () => {
       ok: true,
       choices: { wards: [{ id: 'wrd_01', name: 'Ward IV, Agbowo' }], areas: ['Ibadan North'] },
     };
+    holder.staff = null;
   });
 
   it('renders the totals, the result count, the row and the ledger link', async () => {
@@ -113,6 +117,25 @@ describe('CommitmentRegisterPage (screens/08-commitment-register.md)', () => {
     expect(screen.getByRole('option', { name: 'Ward IV, Agbowo' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Slipped' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: COPY.filters.apply })).toBeInTheDocument();
+  });
+
+  it('composes Staff mode for response staff, with a status control and reason on each commitment', async () => {
+    holder.staff = { staffId: 'stf_01' };
+    await renderPage();
+
+    expect(screen.getByRole('combobox', { name: COPY.staff.control.label })).toBeInTheDocument();
+    expect(screen.getByLabelText(COPY.staff.reason.label)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: COPY.staff.record })).toBeInTheDocument();
+    // The screen publishes the commitment, never the colleague who can change it.
+    expect(screen.queryByText('stf_01')).toBeNull();
+  });
+
+  it('keeps the register as published for every reader without the response role', async () => {
+    await renderPage();
+
+    expect(screen.queryByRole('combobox', { name: COPY.staff.control.label })).toBeNull();
+    expect(screen.queryByLabelText(COPY.staff.reason.label)).toBeNull();
+    expect(screen.queryByRole('button', { name: COPY.staff.record })).toBeNull();
   });
 
   it('names the filter that emptied the list and clears it', async () => {

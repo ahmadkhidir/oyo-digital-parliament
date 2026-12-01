@@ -36,6 +36,8 @@ export interface RegisterTotalView {
 export interface RegisterRowView {
   readonly href: string;
   readonly reference: string;
+  /** The commitment's identifier, which the staff status form posts back (`C-045`). */
+  readonly id: string;
   readonly pillarLabel: string;
   readonly detail: readonly string[];
   readonly flag: string | null;
@@ -133,6 +135,7 @@ export function rowView(
   return {
     href: `/s/${row.reference}`,
     reference: row.reference,
+    id: row.id,
     pillarLabel: pillarLabel(messages, row.pillar),
     detail: rowDetail(copy, messages, locale, row),
     flag: row.withdrawnByAuthor ? copy.row.withdrawnFlag : null,

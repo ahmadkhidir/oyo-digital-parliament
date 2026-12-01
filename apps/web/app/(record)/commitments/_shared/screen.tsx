@@ -9,14 +9,17 @@
  * reload in the address. The ledger link renders in every state that shows the register at all,
  * because `C-024` will not let a filter remove it.
  */
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
+import { randomUUID } from 'node:crypto';
 import { DECISION_COMMITMENT_STATUSES, DECISION_PILLARS } from '@odp/domain';
 import { Button, CommitmentRow, Notice, focusRingClasses } from '@odp/ui';
 import { interpolate } from '../../../../lib/i18n/format';
 import type { Messages } from '../../../../messages';
 import type { RegisterFilters } from '../_lib/filters';
 import type { WardFilterChoices } from '../_lib/runtime';
+import type { StatusChangeAction } from '../_lib/status-change';
 import type { RegisterTotalView, RegisterView } from '../_lib/view';
+import { CommitmentStatusForm, type StatusOption } from './status-form';
 
 /** The catalogue slice this component words. */
 type RegisterCopy = Messages['commitments'];
@@ -172,32 +175,72 @@ function FilterForm({
   );
 }
 
-/** The commitment lines, in the shared row's own slots. */
+/** The statuses the Staff mode control offers, already translated (`C-045`). */
+function statusChoices(messages: Messages): readonly StatusOption[] {
+  return DECISION_COMMITMENT_STATUSES.map((status) => ({
+    value: status,
+    label: messages.submissionDetail.commitment.statuses[status],
+  }));
+}
+
+/**
+ * The commitment lines, in the shared row's own slots.
+ *
+ * In Staff mode each line is followed by its own status form inside the same list. The row and the
+ * form are siblings because the shared `CommitmentRow` renders its own list item; the pair is keyed
+ * by the commitment's identifier so a recorded change updates the row without remounting the form
+ * that reported it.
+ */
 function Rows({
   copy,
+  messages,
   view,
+  staffMode,
+  staffAction,
 }: {
   readonly copy: RegisterCopy;
+  readonly messages: Messages;
   readonly view: RegisterView;
+  readonly staffMode: boolean;
+  readonly staffAction: StatusChangeAction;
 }): ReactNode {
   return (
     <ul aria-label={copy.listLabel} className="flex list-none flex-col gap-sm p-0">
-      {view.rows.map((row, index) => (
-        <CommitmentRow
-          key={`${row.reference}-${row.statusKey}-${String(index)}`}
-          href={row.href}
-          reference={row.reference}
-          pillarLabel={row.pillarLabel}
-          detail={
-            <span className="flex flex-col">
-              {row.detail.map((line) => (
-                <span key={line}>{line}</span>
-              ))}
-            </span>
-          }
-          flag={row.flag}
-          status={{ statusKey: row.statusKey, word: row.statusWord }}
-        />
+      {view.rows.map((row) => (
+        <Fragment key={row.id}>
+          <CommitmentRow
+            href={row.href}
+            reference={row.reference}
+            pillarLabel={row.pillarLabel}
+            detail={
+              <span className="flex flex-col">
+                {row.detail.map((line) => (
+                  <span key={line}>{line}</span>
+                ))}
+              </span>
+            }
+            flag={row.flag}
+            status={{ statusKey: row.statusKey, word: row.statusWord }}
+          />
+          {staffMode ? (
+            <CommitmentStatusForm
+              copy={messages.commitments.staff}
+              recordHref={row.href}
+              statusOptions={statusChoices(messages)}
+              initialState={{
+                status: 'idle',
+                values: {
+                  commitmentId: row.id,
+                  reference: row.reference,
+                  toStatus: '',
+                  reason: '',
+                  idempotencyKey: randomUUID(),
+                },
+              }}
+              action={staffAction}
+            />
+          ) : null}
+        </Fragment>
       ))}
     </ul>
   );
@@ -282,6 +325,10 @@ export interface CommitmentRegisterScreenProps {
   readonly filters: RegisterFilters;
   readonly choices: WardFilterChoices | null;
   readonly wardUnavailable: boolean;
+  /** Whether the reader is signed in as response staff (`screens/08` Staff mode). */
+  readonly staffMode: boolean;
+  /** The `C-045` action the status form posts to. */
+  readonly staffAction: StatusChangeAction;
 }
 
 /**
@@ -295,6 +342,8 @@ export function CommitmentRegisterScreen({
   filters,
   choices,
   wardUnavailable,
+  staffMode,
+  staffAction,
 }: CommitmentRegisterScreenProps): ReactNode {
   const copy = messages.commitments;
 
@@ -425,7 +474,13 @@ export function CommitmentRegisterScreen({
 
       {state.kind === 'loaded' ? (
         <>
-          <Rows copy={copy} view={view} />
+          <Rows
+            copy={copy}
+            messages={messages}
+            view={view}
+            staffMode={staffMode}
+            staffAction={staffAction}
+          />
           <Pager copy={copy} view={view} />
         </>
       ) : null}
