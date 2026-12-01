@@ -210,41 +210,40 @@ export default async function DecisionQueuePage({ searchParams }: QueuePageProps
         </Notice>
       )}
 
-      <section aria-labelledby="counts-heading" className="flex flex-col gap-sm">
-        <h2 id="counts-heading" className="font-display text-h2 text-text-primary">
-          {copy.answerRateLabel}
-        </h2>
-        <dl className="grid gap-sm tablet:grid-cols-3">
-          <div className="rounded-md border border-border bg-surface p-md">
+      {/* The screen's declared visual focus is the overdue count, so it leads the page as one large
+          figure against its short label; the answer rate and the due-today count are supporting
+          figures and follow it at the smaller heading size (`screens/15-decision-queue.md`). */}
+      <section aria-labelledby="overdue-heading" className="flex flex-col gap-md">
+        <div
+          className={`flex flex-col gap-xs rounded-md border p-lg ${
+            view.overdueCount > 0
+              ? 'border-warning-300 bg-warning-100 text-warning-900'
+              : 'border-border bg-surface text-text-primary'
+          }`}
+        >
+          <h2 id="overdue-heading" className="font-display text-display">
+            {view.overdueText}
+          </h2>
+          {view.overdueCount > 0 ? (
+            <p className="max-w-prose text-small">{copy.overdueNotice}</p>
+          ) : null}
+        </div>
+        <dl className="grid gap-md border-t border-border pt-md tablet:grid-cols-2">
+          <div className="flex flex-col gap-xs">
             <dt className="text-small text-text-secondary">{copy.answerRateLabel}</dt>
             {/* The count and period describe the rate, so they stay inside its `<dd>`; a `<p>`
                 here would break the definition list (`NFR-044`). */}
             <dd className="text-text-primary">
-              <span className="block font-display text-h2">{view.answerRatePercent}</span>
+              <span className="block font-display text-h3">{view.answerRatePercent}</span>
               <span className="block text-small text-text-secondary">{view.answerRateCounts}</span>
               <span className="block text-small text-text-secondary">{view.answerRatePeriod}</span>
             </dd>
           </div>
-          <div className="rounded-md border border-border bg-surface p-md">
+          <div className="flex flex-col gap-xs">
             <dt className="text-small text-text-secondary">{copy.dueTodayLabel}</dt>
-            <dd className="font-display text-h2 text-text-primary">{view.dueTodayText}</dd>
-          </div>
-          <div
-            className={`rounded-md border p-md ${
-              view.overdueCount > 0
-                ? 'border-warning-300 bg-warning-100 text-warning-900'
-                : 'border-border bg-surface text-text-primary'
-            }`}
-          >
-            <dt className="text-small">{copy.overdueLabel}</dt>
-            <dd className="font-display text-h2">{view.overdueText}</dd>
+            <dd className="font-display text-h3 text-text-primary">{view.dueTodayText}</dd>
           </div>
         </dl>
-        {view.overdueCount > 0 ? (
-          <Notice role="status" tone="warning">
-            {copy.overdueNotice}
-          </Notice>
-        ) : null}
       </section>
 
       <form method="get" action="/admin/queue" className="flex w-full flex-wrap items-end gap-md">
