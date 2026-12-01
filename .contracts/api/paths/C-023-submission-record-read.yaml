@@ -2,7 +2,7 @@
 # HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
 
 x-contract-id: "C-023"
-x-contract-status: "frozen"
+x-contract-status: "frozen-revision-1"
 x-contract-entities: ["Submission", "Ward", "Decision", "Commitment", "Comment"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Public"
@@ -20,9 +20,9 @@ get:
       **Auth:** Public
       **Surface:** Route handler `GET /api/submissions/{reference}`
       **Spec anchors:** FEAT-003, FEAT-007, FEAT-008, FEAT-014, NFR-001, `screens/07-submission-detail.md`
-      **Authority:** Reads the published record. Never returns `telephoneNumber`, `fullName`, `declaredAge`, `authorId` in a resolvable form, or any identifier of a member. Reads are served from the cache and remain available when writes are down.
+      **Authority:** Reads the published record. Never returns `telephoneNumber`, `fullName`, `declaredAge`, `authorId` in a resolvable form, or any identifier of a member. The read is served from the primary store: this deployable exposes no page-cache producer for the record, so no rendered page is held to serve in its place, and a write outage does not affect the read.
 
-      `NOT_FOUND` when the reference is unknown. `SERVICE_DEGRADED` with `meta.degradedReason:"READ_CACHE"` when the primary store is unavailable; the last rendered page is served with its `asAt`. A held or taken-down submission is returned `200` with `legalNote` populated and no body text.
+      `NOT_FOUND` when the reference is unknown. `SERVICE_DEGRADED` with `cause:"SUBMISSION_STORE_UNAVAILABLE"` when the primary store cannot be read; the call cannot be answered at all, so no page, stale or otherwise, is returned. A held or taken-down submission is returned `200` with `legalNote` populated and no body text.
   tags:
     - "public"
   security: []
