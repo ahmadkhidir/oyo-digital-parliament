@@ -86,7 +86,7 @@ describe('GET /api/ledger (C-025)', () => {
   });
 
   it('prints the totals, the reconciliation sentence and the entries', async () => {
-    const response = await GET(new NextRequest('http://localhost/api/ledger?month=2026-11'));
+    const response = await GET(new NextRequest('http://localhost/api/ledger'));
     const body = (await response.json()) as {
       data: {
         totals: typeof TOTALS;
@@ -106,10 +106,7 @@ describe('GET /api/ledger (C-025)', () => {
       outcomeLabel: 'unanswered',
     });
     expect(body.meta).toMatchObject({ asAt: TOTALS.asAt, degraded: false });
-    expect(mocks.readLedger).toHaveBeenCalledWith(
-      { marker: 'runtime' },
-      expect.objectContaining({ month: '2026-11' }),
-    );
+    expect(mocks.readLedger).toHaveBeenCalledWith({ marker: 'runtime' }, {});
   });
 
   it('prints the reconciliation sentence in the requested Yoruba locale', async () => {
@@ -151,23 +148,23 @@ describe('GET /api/ledger (C-025)', () => {
     expect(JSON.stringify(body)).not.toContain('ledger.unknown');
   });
 
-  it('answers the domain’s month refusal with its field map', async () => {
+  it('answers the domain’s query refusal with its field map', async () => {
     mocks.readLedger.mockResolvedValue({
       ok: false,
       code: 'VALIDATION_FAILED',
       cause: 'PUBLIC_LEDGER_QUERY_INVALID',
       message: 'One of the ledger filters cannot be used as sent.',
-      fields: { month: 'PATTERN_MISMATCH' },
+      fields: { limit: 'OUT_OF_BAND' },
     });
 
-    const response = await GET(new NextRequest('http://localhost/api/ledger?month=November'));
+    const response = await GET(new NextRequest('http://localhost/api/ledger?limit=51'));
 
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({
       error: {
         code: 'VALIDATION_FAILED',
         cause: 'PUBLIC_LEDGER_QUERY_INVALID',
-        fields: { month: 'PATTERN_MISMATCH' },
+        fields: { limit: 'OUT_OF_BAND' },
       },
     });
   });

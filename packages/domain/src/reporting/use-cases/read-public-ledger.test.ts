@@ -62,7 +62,7 @@ describe('readPublicLedger', () => {
       },
     });
 
-    const result = await readPublicLedger(caller, harness.ports, { month: '2026-11' });
+    const result = await readPublicLedger(caller, harness.ports, {});
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -71,7 +71,7 @@ describe('readPublicLedger', () => {
       unanswered: 7,
       withheld: 2,
       asAt: FAKE_NOW,
-      period: '2026-11',
+      period: 'all',
     });
     expect(result.entries.map((row) => row.outcomeLabel)).toEqual([
       'unanswered',
@@ -86,8 +86,6 @@ describe('readPublicLedger', () => {
     expect(result.entries[4]?.legalNote).toContain('legal review');
     expect(result.reconciliationNote).toBe('ledger.note');
     expect(harness.ledgerQueries[0]).toMatchObject({
-      monthStart: '2026-11-01T00:00:00Z',
-      monthEnd: '2026-12-01T00:00:00Z',
       limit: 20,
       at: FAKE_NOW,
     });
@@ -102,18 +100,8 @@ describe('readPublicLedger', () => {
     expect(result.entries).toEqual([]);
   });
 
-  it('refuses a month outside YYYY-MM and a page outside the band', async () => {
+  it('refuses a page outside the band', async () => {
     const harness = createReportingHarness();
-    expect(await readPublicLedger(caller, harness.ports, { month: '2026-13' })).toMatchObject({
-      ok: false,
-      code: 'VALIDATION_FAILED',
-      fields: { month: 'PATTERN_MISMATCH' },
-    });
-    expect(await readPublicLedger(caller, harness.ports, { month: '2026-1' })).toMatchObject({
-      ok: false,
-      code: 'VALIDATION_FAILED',
-      fields: { month: 'PATTERN_MISMATCH' },
-    });
     expect(await readPublicLedger(caller, harness.ports, { limit: 51 })).toMatchObject({
       ok: false,
       code: 'VALIDATION_FAILED',

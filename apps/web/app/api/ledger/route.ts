@@ -2,8 +2,8 @@
  * `GET /api/ledger` — public ledger read (`C-025`, `FEAT-008`, `NFR-003`,
  * `screens/09-public-ledger.md`).
  *
- * Public by contract. The handler reads the ward, the month, the cursor and the page size, hands them
- * to `readPublicLedger` and prints the totals, the reconciliation note and one page of entries. The
+ * Public by contract. The handler reads the ward, the cursor and the page size, hands them to
+ * `readPublicLedger` and prints the totals, the reconciliation note and one page of entries. The
  * domain excludes out-of-area submissions by construction, keeps a withheld row with its legal note,
  * and derives each label at read time; the handler adds nothing to those rules.
  *
@@ -45,7 +45,6 @@ async function handleGet(request: NextRequest): Promise<Response> {
   const runtime = await getRecordRuntime();
   const result = await readLedger(runtime, {
     ...(params.get('wardId') === null ? {} : { wardId: params.get('wardId') ?? '' }),
-    ...(params.get('month') === null ? {} : { month: params.get('month') ?? '' }),
     ...(params.get('cursor') === null ? {} : { cursor: params.get('cursor') ?? '' }),
     ...(params.get('limit') === null ? {} : { limit: params.get('limit') ?? '' }),
   });

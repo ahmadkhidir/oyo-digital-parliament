@@ -2,7 +2,7 @@
 # HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
 
 x-contract-id: "C-025"
-x-contract-status: "frozen"
+x-contract-status: "frozen-revision-1"
 x-contract-entities: ["Submission", "Ward", "Decision", "LegalReview"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Public"
@@ -21,7 +21,7 @@ get:
 
       `outcomeLabel` is one of `declined`, `unanswered`, `withheld`, `later_accepted`, `withdrawn`. It is a presentation label derived from `Submission.status`, `Decision.type` and `LegalReview.status`; it is not a stored enum.
 
-      `VALIDATION_FAILED` with `fields:{"month":"PATTERN_MISMATCH"}` outside `YYYY-MM`. `SERVICE_DEGRADED` with the cached ledger and its `asAt`. `NOT_FOUND` is never returned for an empty ledger; an empty ledger is `200` with zero totals.
+      `VALIDATION_FAILED` for a page size outside the band. `SERVICE_DEGRADED` with the cached ledger and its `asAt`. `NOT_FOUND` is never returned for an empty ledger; an empty ledger is `200` with zero totals.
   tags:
     - "public"
   security: []
@@ -32,13 +32,6 @@ get:
       schema:
         type: "string"
       description: "Filter by ward."
-    - in: "query"
-      name: "month"
-      required: false
-      schema:
-        type: "string"
-        pattern: "^\\d{4}-\\d{2}$"
-      description: "Calendar month, YYYY-MM."
     - in: "query"
       name: "cursor"
       required: false
@@ -102,7 +95,7 @@ get:
                         description: "Contract field: a projection or figure this interface defines, not an entity property."
                       period:
                         type: "string"
-                        description: "Contract field: a projection or figure this interface defines, not an entity property."
+                        description: "Contract field: the period the page covers; `all` when the whole published record is read."
                   reconciliationNote:
                     type: "string"
                     description: "Contract field: a projection or figure this interface defines, not an entity property."
@@ -185,7 +178,7 @@ get:
                     unanswered: 7
                     withheld: 2
                     asAt: "2026-11-25T12:00:00Z"
-                    period: "2026-11"
+                    period: "all"
                   reconciliationNote: "These figures reconcile with the published answer rate. Out-of-area submissions are excluded."
                   entries:
                     - reference: "ODP-004512"

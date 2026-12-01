@@ -18,8 +18,6 @@ import {
   entryDaysOverdue,
   ledgerOutcomeLabel,
   ledgerPeriod,
-  monthBounds,
-  readLedgerMonth,
   REPORTING_DEFAULT_LIMIT,
   readReportingLimit,
   readReportingCursor,
@@ -32,8 +30,6 @@ import { allRead, queryFailure, storeUnavailable, wardNotFound } from '../suppor
 /** The `C-025` request. */
 export interface ReadPublicLedgerInput {
   readonly wardId?: string;
-  /** The calendar month, `YYYY-MM`; absent reads the whole published record. */
-  readonly month?: string;
   readonly cursor?: string;
   readonly limit?: number | string;
 }
@@ -48,7 +44,7 @@ export type ReadPublicLedgerResult =
  *
  * @param caller - Public, member or staff; the ledger is public either way.
  * @param deps - The ledger, ward and clock ports.
- * @param input - The ward, the month and the page.
+ * @param input - The ward and the page.
  */
 export async function readPublicLedger(
   caller: ReportingCaller,
@@ -58,13 +54,12 @@ export async function readPublicLedger(
   void caller.correlationId;
 
   const limit = readReportingLimit(input.limit);
-  const month = readLedgerMonth(input.month);
   const ward = readWardFilter(input.wardId);
-  if (!allRead([limit, month, ward])) {
+  if (!allRead([limit, ward])) {
     return queryFailure(
       'PUBLIC_LEDGER_QUERY_INVALID',
       'One of the ledger filters cannot be used as sent.',
-      [limit, month, ward],
+      [limit, ward],
     );
   }
 
@@ -84,13 +79,11 @@ export async function readPublicLedger(
     if (!known) return wardNotFound();
   }
 
-  const bounds = month.ok && month.value !== null ? monthBounds(month.value) : null;
   const cursor = readReportingCursor(input.cursor);
   let read: Awaited<ReturnType<ReportingPorts['ledger']['readPublicLedger']>>;
   try {
     read = await deps.ledger.readPublicLedger({
       ...(ward.ok && ward.value !== null ? { wardId: ward.value } : {}),
-      ...(bounds === null ? {} : { monthStart: bounds.start, monthEnd: bounds.end }),
       ...(cursor === null ? {} : { cursor }),
       limit: limit.ok ? limit.value : REPORTING_DEFAULT_LIMIT,
       at,
@@ -126,7 +119,7 @@ export async function readPublicLedger(
     totals: {
       ...read.totals,
       asAt: at,
-      period: ledgerPeriod(month.ok ? month.value : null),
+      period: ledgerPeriod(),
     },
     reconciliationNote: LEDGER_RECONCILIATION_NOTE_KEY,
     entries,

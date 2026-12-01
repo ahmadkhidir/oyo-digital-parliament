@@ -61,10 +61,6 @@ export interface LedgerRow {
 /** The `C-025` query after the use case has validated it. */
 export interface PublicLedgerQuery {
   readonly wardId?: string;
-  /** The first instant of the month, when one was named. */
-  readonly monthStart?: string;
-  /** The first instant after the month, when one was named. */
-  readonly monthEnd?: string;
   readonly cursor?: string;
   readonly limit: number;
   /** The instant the twenty-one-day rule is applied at, supplied by the caller's clock. */

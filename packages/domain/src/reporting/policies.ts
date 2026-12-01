@@ -27,9 +27,6 @@ export const REPORTING_MAX_LIMIT = 50;
 /** `C-038`: the shortest query the search accepts. */
 export const SEARCH_MIN_QUERY_LENGTH = 2;
 
-/** `C-025`: the calendar month the ledger filters on. */
-export const LEDGER_MONTH_PATTERN = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
-
 /** `C-001`: a pagination cursor. */
 export const REPORTING_CURSOR_PATTERN = /^cur_[0-9A-Z]{4,26}$/;
 
@@ -133,33 +130,9 @@ export function readWardFilter(value: unknown): Reading<string | null> {
   return { ok: true, value: value };
 }
 
-/**
- * Reads the ledger month (`C-025`): `YYYY-MM`, or none for the whole published record.
- *
- * The period is the month the submission was published in, because that is when its answer clock
- * started; the ledger's rows and totals use the same bound.
- */
-export function readLedgerMonth(value: unknown): Reading<string | null> {
-  if (value === undefined || value === null || value === '') return { ok: true, value: null };
-  if (typeof value !== 'string' || !LEDGER_MONTH_PATTERN.test(value)) {
-    return { ok: false, field: 'month', reason: 'PATTERN_MISMATCH' };
-  }
-  return { ok: true, value };
-}
-
-/** The first instant of a month and the first instant after it, in `C-001` form. */
-export function monthBounds(month: string): { readonly start: string; readonly end: string } {
-  const [yearText, monthText] = month.split('-');
-  const year = Number(yearText);
-  const monthIndex = Number(monthText) - 1;
-  const start = new Date(Date.UTC(year, monthIndex, 1));
-  const end = new Date(Date.UTC(year, monthIndex + 1, 1));
-  return { start: toIsoSeconds(start), end: toIsoSeconds(end) };
-}
-
-/** The period label a page publishes: the month, or `all` when the whole record is read. */
-export function ledgerPeriod(month: string | null): string {
-  return month ?? LEDGER_ALL_PERIOD;
+/** The period label a page publishes: the whole published record. */
+export function ledgerPeriod(): string {
+  return LEDGER_ALL_PERIOD;
 }
 
 /** Reads a cursor: a well-formed one, or `null` when the caller's value cannot be used. */

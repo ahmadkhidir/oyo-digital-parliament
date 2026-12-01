@@ -9,9 +9,7 @@ import {
   isSuppressedCount,
   ledgerOutcomeLabel,
   ledgerPeriod,
-  monthBounds,
   readCommitmentStatusFilter,
-  readLedgerMonth,
   readPillarFilter,
   readReportingCursor,
   readReportingLimit,
@@ -46,32 +44,8 @@ describe('pagination and filters', () => {
     });
   });
 
-  it('accepts a calendar month and reads none as the whole record', () => {
-    expect(readLedgerMonth(undefined)).toEqual({ ok: true, value: null });
-    expect(readLedgerMonth('2026-11')).toEqual({ ok: true, value: '2026-11' });
-    expect(readLedgerMonth('2026-13')).toEqual({
-      ok: false,
-      field: 'month',
-      reason: 'PATTERN_MISMATCH',
-    });
-    expect(readLedgerMonth('November 2026')).toEqual({
-      ok: false,
-      field: 'month',
-      reason: 'PATTERN_MISMATCH',
-    });
-    expect(ledgerPeriod(null)).toBe('all');
-    expect(ledgerPeriod('2026-11')).toBe('2026-11');
-  });
-
-  it('bounds a month to the first instant of it and the first of the next', () => {
-    expect(monthBounds('2026-11')).toEqual({
-      start: '2026-11-01T00:00:00Z',
-      end: '2026-12-01T00:00:00Z',
-    });
-    expect(monthBounds('2026-12')).toEqual({
-      start: '2026-12-01T00:00:00Z',
-      end: '2027-01-01T00:00:00Z',
-    });
+  it('publishes the whole record as its period', () => {
+    expect(ledgerPeriod()).toBe('all');
   });
 
   it('ignores a cursor it did not mint', () => {

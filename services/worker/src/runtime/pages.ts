@@ -34,9 +34,6 @@ export const PAGE_LIMIT = 20;
 /** The furthest register page a pass will walk to; deeper pages are not hot reads. */
 export const MAX_REGISTER_PAGE = 20;
 
-/** The ledger month a target names: `YYYY-MM`. */
-const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
-
 /** What the renderer needs. */
 export interface ReportingPageRendererOptions {
   readonly reporting: ReportingPorts;
@@ -65,18 +62,6 @@ function registerPageOf(target: string): number {
     throw new Error('a commitment-register page must be between 1 and 20');
   }
   return page;
-}
-
-/** The month a `ledger` target names, or `null` for the whole published record. */
-function ledgerMonthOf(target: string): string | null {
-  const qualifiers = qualifiersOf(target);
-  if (qualifiers.length === 0) return null;
-  if (qualifiers.length !== 1) throw new Error('a ledger target names at most one month');
-  const month = qualifiers[0];
-  if (month === undefined || !MONTH_PATTERN.test(month)) {
-    throw new Error('a ledger target names a calendar month as YYYY-MM');
-  }
-  return month;
 }
 
 /**
@@ -112,13 +97,8 @@ export function createReportingPageRenderer(
     return { ok: true, renderedAt: isoSeconds(options.clock.now()) };
   };
 
-  const renderLedger = async (target: string): Promise<PageRenderOutcome> => {
-    const month = ledgerMonthOf(target);
-    const result = await readPublicLedger(
-      caller,
-      options.reporting,
-      month === null ? { limit: PAGE_LIMIT } : { limit: PAGE_LIMIT, month },
-    );
+  const renderLedger = async (): Promise<PageRenderOutcome> => {
+    const result = await readPublicLedger(caller, options.reporting, { limit: PAGE_LIMIT });
     if (!result.ok) return { ok: false, reason: 'STORE_UNAVAILABLE' };
     return { ok: true, renderedAt: isoSeconds(options.clock.now()) };
   };
@@ -146,7 +126,7 @@ export function createReportingPageRenderer(
         case 'commitment-register':
           return renderRegister(target);
         case 'ledger':
-          return renderLedger(target);
+          return renderLedger();
         case 'ward-report':
         case 'report-card':
           // The reporting boundary does not produce these pages yet: a ward report needs the ward
