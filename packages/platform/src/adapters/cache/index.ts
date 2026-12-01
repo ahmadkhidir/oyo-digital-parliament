@@ -11,4 +11,10 @@ export { createRedisCacheStore } from './redis/adapter.ts';
 export { createRedisConnection } from './redis/client.ts';
 export type { RedisCacheCommands, RedisConnection } from './redis/client.ts';
 export { createCacheInvalidator, currentGeneration } from './redis/invalidate.ts';
-export { cacheKey, generationKey, pageVariant, requireQueryHash } from './redis/keys.ts';
+export { cacheKey, generationKey, pageVariant, reportingReadKey, requireQueryHash } from './redis/keys.ts';
+export type { ReportingReadKey } from './redis/keys.ts';
+export {
+  createReadThroughCache,
+  type ReadThroughCache,
+  type ReadThroughRequest,
+} from './redis/read-through.ts';

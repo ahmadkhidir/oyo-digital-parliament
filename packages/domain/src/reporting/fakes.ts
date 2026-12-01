@@ -11,6 +11,9 @@ import type {
   CommitmentRegisterRead,
   PublicLedgerQuery,
   PublicLedgerRead,
+  ReportingCacheRead,
+  ReportingCacheRequest,
+  ReportingReadCachePort,
   ReportingPorts,
   SearchQuery,
   SearchRead,
@@ -36,6 +39,8 @@ export interface ReportingHarnessOptions {
   readonly wardsUnavailable?: boolean;
   /** Moves the clock, for the `asAt` and overdue cases. */
   readonly now?: string;
+  /** The read cache, when the test proves a copy was served (`C-075`). */
+  readonly cache?: ReportingReadCachePort;
 }
 
 /** The ports and the queries a test may inspect afterwards. */
@@ -59,6 +64,7 @@ export function createReportingHarness(options: ReportingHarnessOptions = {}): R
 
   const ports: ReportingPorts = {
     clock,
+    ...(options.cache === undefined ? {} : { cache: options.cache }),
     wards: {
       async exists(wardId) {
         if (options.wardsUnavailable === true) throw new Error('ward store unavailable');
@@ -111,4 +117,50 @@ export function createReportingHarness(options: ReportingHarnessOptions = {}): R
   };
 
   return { ports, registerQueries, ledgerQueries, searchQueries };
+}
+
+/**
+ * What one cached reporting read is looked up by.
+ *
+ * Deliberately mirrors the real scheme: the filters are the key, and the instant the read happened
+ * at is not — that instant is stamped into the value, so a copy served later still states when its
+ * figures were true.
+ */
+function cacheKeyOf(read: ReportingCacheRead): string {
+  const query = read.query;
+  const rest =
+    read.kind === 'commitment_register'
+      ? [read.query.pillar ?? '', read.query.status ?? '', read.query.localGovernmentArea ?? '']
+      : [];
+  return [
+    read.kind,
+    query.wardId ?? '',
+    query.cursor ?? '',
+    String(query.limit),
+    ...rest,
+  ].join('|');
+}
+
+/** The read cache a test proves a hit on. */
+export interface FakeReportingCache extends ReportingReadCachePort {
+  /** The reads that reached the authority, in the order they were asked for. */
+  readonly misses: ReportingCacheRead[];
+}
+
+/** A cache that keeps what it was given and counts the reads that missed. */
+export function createFakeReportingCache(): FakeReportingCache {
+  const entries = new Map<string, unknown>();
+  const misses: ReportingCacheRead[] = [];
+
+  return {
+    misses,
+    async read<T>(request: ReportingCacheRequest<T>): Promise<T> {
+      const key = cacheKeyOf(request.read);
+      if (entries.has(key)) return entries.get(key) as T;
+      misses.push(request.read);
+      const value = await request.load();
+      entries.set(key, value);
+      return value;
+    },
+  };
 }

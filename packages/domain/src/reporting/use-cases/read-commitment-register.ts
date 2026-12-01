@@ -22,8 +22,12 @@ import {
   readWardFilter,
   toIsoSeconds,
 } from '../policies.ts';
-import type { ReportingPorts } from '../ports.ts';
-import { allRead, queryFailure, storeUnavailable, wardNotFound } from '../support.ts';
+import type {
+  CommitmentRegisterQuery,
+  CommitmentRegisterRead,
+  ReportingPorts,
+} from '../ports.ts';
+import { allRead, cachedRead, queryFailure, storeUnavailable, wardNotFound } from '../support.ts';
 
 /** The `C-024` request. */
 export interface ReadCommitmentRegisterInput {
@@ -83,19 +87,26 @@ export async function readCommitmentRegister(
   }
 
   const cursor = readReportingCursor(input.cursor);
-  let read: Awaited<ReturnType<ReportingPorts['registers']['readCommitmentRegister']>>;
+  const query: CommitmentRegisterQuery = {
+    ...(ward.ok && ward.value !== null ? { wardId: ward.value } : {}),
+    ...(input.localGovernmentArea === undefined || input.localGovernmentArea === ''
+      ? {}
+      : { localGovernmentArea: input.localGovernmentArea }),
+    ...(pillar.ok && pillar.value !== null ? { pillar: pillar.value } : {}),
+    ...(status.ok && status.value !== null ? { status: status.value } : {}),
+    ...(cursor === null ? {} : { cursor }),
+    limit: limit.ok ? limit.value : REPORTING_DEFAULT_LIMIT,
+    at,
+  };
+
+  // The register is the read a reader opens, so it is cached on the same family a commitment change
+  // invalidates. The copy carries the instant the rows and the totals were counted at.
+  let page: { readonly at: string; readonly read: CommitmentRegisterRead };
   try {
-    read = await deps.registers.readCommitmentRegister({
-      ...(ward.ok && ward.value !== null ? { wardId: ward.value } : {}),
-      ...(input.localGovernmentArea === undefined || input.localGovernmentArea === ''
-        ? {}
-        : { localGovernmentArea: input.localGovernmentArea }),
-      ...(pillar.ok && pillar.value !== null ? { pillar: pillar.value } : {}),
-      ...(status.ok && status.value !== null ? { status: status.value } : {}),
-      ...(cursor === null ? {} : { cursor }),
-      limit: limit.ok ? limit.value : REPORTING_DEFAULT_LIMIT,
+    page = await cachedRead(deps, { kind: 'commitment_register', query }, async () => ({
       at,
-    });
+      read: await deps.registers.readCommitmentRegister(query),
+    }));
   } catch {
     return storeUnavailable(
       'COMMITMENT_REGISTER_UNAVAILABLE',
@@ -104,14 +115,14 @@ export async function readCommitmentRegister(
     );
   }
 
-  const totals: CommitmentRegisterTotals = { ...read.totals, asAt: at };
+  const totals: CommitmentRegisterTotals = { ...page.read.totals, asAt: page.at };
   return {
     ok: true,
     totals,
-    resultCount: read.resultCount,
-    commitments: read.commitments,
+    resultCount: page.read.resultCount,
+    commitments: page.read.commitments,
     ledgerPath: COMMITMENT_REGISTER_LEDGER_PATH,
-    nextCursor: read.nextCursor,
-    hasMore: read.hasMore,
+    nextCursor: page.read.nextCursor,
+    hasMore: page.read.hasMore,
   };
 }

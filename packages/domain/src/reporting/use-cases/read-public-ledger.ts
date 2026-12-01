@@ -24,8 +24,8 @@ import {
   readWardFilter,
   toIsoSeconds,
 } from '../policies.ts';
-import type { ReportingPorts } from '../ports.ts';
-import { allRead, queryFailure, storeUnavailable, wardNotFound } from '../support.ts';
+import type { PublicLedgerQuery, PublicLedgerRead, ReportingPorts } from '../ports.ts';
+import { allRead, cachedRead, queryFailure, storeUnavailable, wardNotFound } from '../support.ts';
 
 /** The `C-025` request. */
 export interface ReadPublicLedgerInput {
@@ -80,14 +80,22 @@ export async function readPublicLedger(
   }
 
   const cursor = readReportingCursor(input.cursor);
-  let read: Awaited<ReturnType<ReportingPorts['ledger']['readPublicLedger']>>;
+  const query: PublicLedgerQuery = {
+    ...(ward.ok && ward.value !== null ? { wardId: ward.value } : {}),
+    ...(cursor === null ? {} : { cursor }),
+    limit: limit.ok ? limit.value : REPORTING_DEFAULT_LIMIT,
+    at,
+  };
+
+  // The ledger page is cached on the family a decision publication and the overdue check invalidate.
+  // The copy carries the instant the twenty-one-day rule was applied at, so a row served from cache
+  // states its own as-at rather than implying the count is live (`C-025`).
+  let page: { readonly at: string; readonly read: PublicLedgerRead };
   try {
-    read = await deps.ledger.readPublicLedger({
-      ...(ward.ok && ward.value !== null ? { wardId: ward.value } : {}),
-      ...(cursor === null ? {} : { cursor }),
-      limit: limit.ok ? limit.value : REPORTING_DEFAULT_LIMIT,
+    page = await cachedRead(deps, { kind: 'public_ledger', query }, async () => ({
       at,
-    });
+      read: await deps.ledger.readPublicLedger(query),
+    }));
   } catch {
     return storeUnavailable(
       'PUBLIC_LEDGER_UNAVAILABLE',
@@ -96,6 +104,7 @@ export async function readPublicLedger(
     );
   }
 
+  const read = page.read;
   const entries: PublicLedgerEntry[] = read.entries.map((row) => {
     const outcomeLabel = ledgerOutcomeLabel({
       status: row.status,
@@ -108,7 +117,7 @@ export async function readPublicLedger(
       ward: row.ward,
       submittedAt: row.submittedAt,
       daysOverdue:
-        outcomeLabel === 'unanswered' ? entryDaysOverdue(row.submittedAt, at) : null,
+        outcomeLabel === 'unanswered' ? entryDaysOverdue(row.submittedAt, page.at) : null,
       decision: row.liveDecision,
       legalNote: row.legalNote,
     };
@@ -118,7 +127,7 @@ export async function readPublicLedger(
     ok: true,
     totals: {
       ...read.totals,
-      asAt: at,
+      asAt: page.at,
       period: ledgerPeriod(),
     },
     reconciliationNote: LEDGER_RECONCILIATION_NOTE_KEY,

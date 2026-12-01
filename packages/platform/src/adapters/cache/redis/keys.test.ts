@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createMemoryCache } from '../../../testing/memory-cache.ts';
-import { cacheKey, generationKey, pageVariant, requireQueryHash } from './keys.ts';
+import { cacheKey, generationKey, pageVariant, reportingReadKey, requireQueryHash } from './keys.ts';
 import { createCacheInvalidator, currentGeneration } from './invalidate.ts';
 
 const hash = 'a'.repeat(64);
@@ -50,6 +50,80 @@ describe('cache keys', () => {
   it('names a generation per family and scope', () => {
     expect(generationKey('public_ledger', '2026-11')).toBe(
       'odp:v1:generation:public_ledger:2026-11',
+    );
+  });
+});
+
+describe('reporting read keys', () => {
+  it('names the register on its own family and its filters as fixed vocabulary', () => {
+    expect(
+      reportingReadKey({
+        kind: 'commitment_register',
+        query: { limit: 20, at: '2026-11-25T10:00:00Z' },
+      }),
+    ).toEqual({ family: 'commitment_register', variant: 'register~w~all~lga~all~p~all~s~all~n~20' });
+
+    expect(
+      reportingReadKey({
+        kind: 'commitment_register',
+        query: {
+          wardId: 'wrd_01J9Z5A1B2C3D4E5F6G7H8J9KM',
+          localGovernmentArea: 'Ibadan North',
+          pillar: 'infrastructure',
+          status: 'committed',
+          limit: 50,
+          at: '2026-11-25T10:00:00Z',
+        },
+      }),
+    ).toMatchObject({ family: 'commitment_register' });
+
+    const key = reportingReadKey({
+      kind: 'commitment_register',
+      query: { pillar: 'infrastructure', status: 'committed', limit: 50, at: '2026-11-25T10:00:00Z' },
+    });
+    expect(key?.variant).toBe('register~w~all~lga~all~p~infrastructure~s~committed~n~50');
+  });
+
+  it('keeps a filter value outside the vocabulary out of the key', () => {
+    const key = reportingReadKey({
+      kind: 'public_ledger',
+      query: { wardId: 'wrd_01J9Z5A1B2C3D4E5F6G7H8J9KM', limit: 20, at: '2026-11-25T10:00:00Z' },
+    });
+
+    expect(key?.family).toBe('public_ledger');
+    // The ward identifier is a ULID: upper case, so it is digested rather than spelled into Redis.
+    expect(key?.variant).not.toContain('01J9Z5A1');
+    expect(key?.variant).toMatch(/^ledger~w~[0-9a-f]{16}~n~20$/);
+  });
+
+  it('distinguishes two readers asking different questions', () => {
+    const at = '2026-11-25T10:00:00Z';
+    const all = reportingReadKey({ kind: 'public_ledger', query: { limit: 20, at } });
+    const ward = reportingReadKey({
+      kind: 'public_ledger',
+      query: { wardId: 'wrd_0000000000000000000000001', limit: 20, at },
+    });
+    const deeper = reportingReadKey({ kind: 'public_ledger', query: { limit: 50, at } });
+
+    expect(all?.variant).not.toBe(ward?.variant);
+    expect(all?.variant).not.toBe(deeper?.variant);
+  });
+
+  it('leaves a cursor-addressed page uncached: it is not the page a reader opens', () => {
+    expect(
+      reportingReadKey({
+        kind: 'public_ledger',
+        query: { limit: 20, cursor: 'cur_01J9ZB4F6G8H1J3K5L7M9NPQR', at: '2026-11-25T10:00:00Z' },
+      }),
+    ).toBeNull();
+  });
+
+  it('builds a key the scheme accepts for either family', () => {
+    const key = reportingReadKey({ kind: 'public_ledger', query: { limit: 20, at: '2026-11-25T10:00:00Z' } });
+    expect(key).not.toBeNull();
+    if (key === null) return;
+    expect(cacheKey({ ...key, scope: 'global', generation: 0 })).toBe(
+      'odp:v1:public_ledger:global:v0:ledger~w~all~n~20',
     );
   });
 });

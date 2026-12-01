@@ -128,6 +128,45 @@ export interface ReportingSearchPort {
   search(query: SearchQuery): Promise<SearchRead>;
 }
 
+/**
+ * One reporting read the cache may hold (`C-075`, `C-086`; `NFR-001`, `NFR-003`).
+ *
+ * The use case that performs the read names it here with the filters it was asked for. The family,
+ * the key scheme and its generation live in `packages/platform`'s `keys.ts`, so this module states
+ * *what* was read and the adapter decides *where* it is stored and when it stops being served.
+ */
+export type ReportingCacheRead =
+  | { readonly kind: 'commitment_register'; readonly query: CommitmentRegisterQuery }
+  | { readonly kind: 'public_ledger'; readonly query: PublicLedgerQuery };
+
+/**
+ * One cached reporting read.
+ *
+ * `load` is the authoritative read: it runs on a miss, on an eviction and whenever the cache cannot
+ * answer, so the copy in Redis is never the only copy of a published fact.
+ */
+export interface ReportingCacheRequest<T> {
+  /** The read that produced the value, with the filters it was asked for. */
+  readonly read: ReportingCacheRead;
+  /** Reads the authority. Runs on a miss and on a cache that cannot answer. */
+  readonly load: () => Promise<T>;
+}
+
+/**
+ * The read cache in front of the public pages (`C-075`, `C-086`).
+ *
+ * A cached copy is never the record: a miss, an eviction or an unreachable Redis falls back to
+ * `load`. The value a use case caches carries the instant it was read at, so a figure that outlives
+ * its source is rendered with its own as-at date and never as current (`C-024`, `C-025`).
+ *
+ * A publication, a revision and a commitment change bump the generation of the family they affect,
+ * which makes every older copy unreachable in one write; the expiry bounds anything that changes
+ * without a declared family (`packages/platform`'s `invalidate.ts`, `keys.ts`).
+ */
+export interface ReportingReadCachePort {
+  read<T>(request: ReportingCacheRequest<T>): Promise<T>;
+}
+
 /** The port bundle every reporting use case receives. */
 export interface ReportingPorts {
   readonly registers: CommitmentRegisterPort;
@@ -135,4 +174,9 @@ export interface ReportingPorts {
   readonly search: ReportingSearchPort;
   readonly wards: ReportingWardPort;
   readonly clock: ClockPort;
+  /**
+   * The read cache the deployable supplies (`C-075`). Omitted, every read goes to the repository:
+   * correct, and uncached. The pre-warm job (`C-086`) fills it by calling the same reads.
+   */
+  readonly cache?: ReportingReadCachePort;
 }
