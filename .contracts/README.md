@@ -11,7 +11,7 @@ rules, the status vocabulary, the lifecycle and the conformance commands.
 `schemas/<Entity>.json` holds the 32 entity schemas emitted from `docs/OyoDigitalParliament/schema.md`.
 They are generated: regenerate with `scaffold.mjs entities --emit` and never edit one by hand.
 
-**Contract version:** 2.7.0
+**Contract version:** 2.8.0
 
 ## Version history
 
@@ -40,6 +40,7 @@ later correction is a new row rather than an edit to an older one.
 | 2.5.0 | Requires a stated reason on every commitment status change. `C-045` makes `reason` (`REQUIRED`) mandatory for all four destinations rather than only `slipped` and `dropped`, as screen 08 and `FEAT-007` state. `C-045` carries `frozen-revision-1`. No other field, status code, error code or behaviour changed. |
 | 2.6.0 | Gives the decision queue its own state. `C-040` gains `awaiting` — every submission that still owes an answer, with due and overdue work together and decided, out-of-area, withdrawn and legally withheld submissions left out — and makes it the state the queue opens on, so a screen no longer has to reach for `all` and list decided work beside it. `all` keeps its meaning as the explicit history view. `C-040` carries `frozen-revision-1`. No other field, status code, error code or behaviour changed. |
 | 2.7.0 | States that search returns the submission's current status. `C-038` now guarantees a decision publication (`C-043`) or revision (`C-044`) refreshes the submission's search document inside its own transaction from the authoritative submission, so a decided submission never remains `awaiting_decision` in a result. Drops the `screens/08-commitment-register.md` anchor, which declares no search control, and keeps `screens/01-record-home.md`, which declares it. `C-038` carries `frozen-revision-1`. No field, status code, error code or behaviour changed. |
+| 2.8.0 | States the submission record's degraded read truthfully. `C-023` answers `SERVICE_DEGRADED` with `cause:"SUBMISSION_STORE_UNAVAILABLE"` when the primary store cannot be read, and drops the claim that the last rendered page is served from a `READ_CACHE` with its `asAt`: the deployable exposes no page-cache producer for the record read, so no stale page is held to serve. Names the primary store as the record's source and keeps the held or taken-down `200`. `C-023` carries `frozen-revision-1`. No other field, status code, error code or behaviour changed. |
 
 ## Profiles in use
 
