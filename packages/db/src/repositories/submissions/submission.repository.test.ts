@@ -2,8 +2,9 @@
  * The submission repository and public record (`C-014`, `C-015`, `C-023`, `C-072`).
  *
  * Proves reference allocation, the withdrawal state, the ward list and the record read: ward, author
- * display name, live and superseded decisions, commitment, active backing summary, published comments
- * and the legal note. No member identifier, real name or telephone number appears in the read.
+ * display name, live and superseded decisions, commitment, the active backing summary and its held or
+ * published count, published comments and the legal note. No member identifier, real name or telephone
+ * number appears in the read.
  */
 import { describe, expect, it } from 'vitest';
 import { createSubmissionRepository } from './submission.repository.ts';
@@ -38,6 +39,47 @@ function candidate(
     submittedAt: T0,
     ...overrides,
   };
+}
+
+/** The instant `hours` from now, in `C-001` form; the anomaly rule reads the trailing day from now. */
+function hoursFromNow(hours: number): string {
+  return new Date(Date.now() + hours * 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+/**
+ * Records `count` active backings on one submission, each from its own member.
+ *
+ * The member's own creation time is what the daily volume rule counts (`FEAT-005`, `C-085`), so a
+ * caller places both instants inside or outside the trailing day deliberately.
+ */
+async function insertBackings(
+  database: Awaited<ReturnType<typeof createTestDatabase>>,
+  input: {
+    readonly submissionId: string;
+    readonly wardId: string;
+    readonly count: number;
+    readonly backedAt: string;
+    readonly memberCreatedAt: string;
+    readonly offset?: number;
+  },
+): Promise<void> {
+  const rows = [];
+  for (let index = 0; index < input.count; index += 1) {
+    const memberId = await createMember(database.db, {
+      wardId: input.wardId,
+      createdAt: input.memberCreatedAt,
+    });
+    rows.push({
+      id: `bkg_${String((input.offset ?? 0) + index + 1).padStart(4, '0')}`,
+      submissionId: input.submissionId,
+      memberId,
+      identityStateAtBacking: 'registered' as const,
+      wardIdAtBacking: input.wardId,
+      state: 'active' as const,
+      createdAt: input.backedAt,
+    });
+  }
+  await database.db.insert(backing).values(rows);
 }
 
 describe('submission repository', () => {
@@ -299,6 +341,76 @@ describe('submission repository', () => {
       expect(record.commitment).toMatchObject({ id: 'com_0001', status: 'committed' });
       expect(record.discussion.comments.map((row) => row.id)).toEqual(['cmt_0001']);
       expect(record.legalNote).toBeNull();
+    } finally {
+      await database.dispose();
+    }
+  });
+
+  it('holds the public count when the daily volume rule flags the backing', async () => {
+    const database = await createTestDatabase();
+    try {
+      const wardId = await createWard(database.db, {});
+      const authorId = await createMember(database.db, { wardId });
+      const repository = createSubmissionRepository(database.db);
+      const created = await repository.create(candidate({ id: 'sub_0001', authorId, wardId }));
+
+      // 51 backings today from accounts created in the last seven days: the first count above the
+      // limit, so the record must state the count is under review rather than publish it as settled.
+      await insertBackings(database, {
+        submissionId: created.id,
+        wardId,
+        count: 51,
+        backedAt: hoursFromNow(-1),
+        memberCreatedAt: hoursFromNow(-2),
+      });
+
+      const record = await repository.read({ reference: created.reference, commentLimit: 20 });
+      expect(record?.submission.backing).toMatchObject({
+        backingCount: 51,
+        countState: 'under_review',
+      });
+    } finally {
+      await database.dispose();
+    }
+  });
+
+  it('publishes a count at the limit and one whose concentration has left the trailing day', async () => {
+    const database = await createTestDatabase();
+    try {
+      const wardId = await createWard(database.db, {});
+      const authorId = await createMember(database.db, { wardId });
+      const repository = createSubmissionRepository(database.db);
+      const created = await repository.create(candidate({ id: 'sub_0001', authorId, wardId }));
+
+      // 50 backings is the ceiling the rule fixes, so the count is published at the boundary.
+      await insertBackings(database, {
+        submissionId: created.id,
+        wardId,
+        count: 50,
+        backedAt: hoursFromNow(-1),
+        memberCreatedAt: hoursFromNow(-2),
+      });
+      const atLimit = await repository.read({ reference: created.reference, commentLimit: 20 });
+      expect(atLimit?.submission.backing).toMatchObject({
+        backingCount: 50,
+        countState: 'published',
+      });
+
+      // A 51st backing from outside the trailing day is still counted, and does not hold the count:
+      // the rule reads the day at the instant of the read, not the submission's whole history.
+      await insertBackings(database, {
+        submissionId: created.id,
+        wardId,
+        count: 1,
+        backedAt: hoursFromNow(-30),
+        memberCreatedAt: hoursFromNow(-31),
+        offset: 50,
+      });
+      const after = await repository.read({ reference: created.reference, commentLimit: 20 });
+      expect(after?.submission.backing).toMatchObject({
+        backingCount: 51,
+        countState: 'published',
+      });
     } finally {
       await database.dispose();
     }
