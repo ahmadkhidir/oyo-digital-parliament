@@ -2,7 +2,7 @@
 # HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
 
 x-contract-id: "C-040"
-x-contract-status: "frozen"
+x-contract-status: "frozen-revision-1"
 x-contract-entities: ["Submission", "Ward", "StaffUser", "DecisionDraft"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Staff session (response_staff)"
@@ -20,7 +20,7 @@ get:
       **Spec anchors:** FEAT-007, FEAT-008, NFR-007, `screens/15-decision-queue.md`
       **Authority:** Reads the queue ordered by the twenty-one-day deadline, overdue first. Excludes out-of-area submissions, withdrawn submissions and submissions held for legal review. Reports a colleague's reservation without exposing the draft's content.
 
-      `state` is `due`, `overdue`, `decided` or `all`.
+      `state` is `awaiting`, `due`, `overdue`, `decided` or `all`. `awaiting` is the queue's own state and its default: every submission that still owes an answer, due and overdue together, with decided, out-of-area, withdrawn and legally withheld submissions left out. `due` and `overdue` narrow that work to the side of the twenty-one-day deadline, `decided` reads answered work alone, and `all` is the explicit history view that also lists decided submissions.
 
       `FORBIDDEN_ROLE` when the session is not `response_staff` or `operator`; the screen states what the role would require. `SERVICE_DEGRADED` with the last successful queue and its `asAt`.
   tags:
@@ -46,11 +46,12 @@ get:
       schema:
         type: "string"
         enum:
+          - "awaiting"
           - "due"
           - "overdue"
           - "decided"
           - "all"
-      description: "Queue state."
+      description: "Queue state; default `awaiting`."
     - in: "query"
       name: "cursor"
       required: false

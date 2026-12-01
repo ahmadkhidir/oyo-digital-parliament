@@ -2,10 +2,12 @@
  * The decision queue read (`C-040`, `screens/15-decision-queue.md`).
  *
  * Reads the queue ordered by the twenty-one-day deadline, overdue first, excluding out-of-area,
- * withdrawn and legally withheld submissions. The overdue state and the days on either side of the
- * deadline are derived from `submittedAt` and the clock at the moment of the read, never stored. A
- * colleague's reservation is reported by holder and expiry without exposing the draft's content. The
- * answer rate is computed from the same record.
+ * withdrawn and legally withheld submissions. The read defaults to `awaiting`, every submission that
+ * still owes an answer with due and overdue work together; `all` is the explicit history view a
+ * reader chooses to see decided submissions beside them. The overdue state and the days on either
+ * side of the deadline are derived from `submittedAt` and the clock at the moment of the read, never
+ * stored. A colleague's reservation is reported by holder and expiry without exposing the draft's
+ * content. The answer rate is computed from the same record.
  */
 import {
   decisionFailure,

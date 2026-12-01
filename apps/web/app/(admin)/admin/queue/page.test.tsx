@@ -53,6 +53,7 @@ const holder = vi.hoisted(() => ({
     kind: 'ready' as const,
     staff: { id: 'stf_01', role: 'response_staff', fullName: 'A. Adeyemi' },
   },
+  queries: [] as { readonly state?: string }[],
   read: {
     ok: true,
     answerRate: {
@@ -98,7 +99,22 @@ vi.mock('./_lib/runtime', async (importOriginal) => {
         ],
       },
     }),
-    readQueuePage: async () => holder.read,
+    readQueuePage: async (
+      _runtime: unknown,
+      _caller: unknown,
+      query: { readonly state?: string },
+    ) => {
+      holder.queries.push(query);
+      // The stub keeps `C-040`'s ordering of work: a decided row is only in the answer when the
+      // reader asked for the history view by name.
+      const state = query.state;
+      const rows = holder.read.ok
+        ? holder.read.rows.filter(
+            (row) => row.status !== 'decided' || state === 'all' || state === 'decided',
+          )
+        : [];
+      return holder.read.ok ? { ...holder.read, rows } : holder.read;
+    },
     asAtNow: () => holder.asAt,
   };
 });
@@ -115,6 +131,7 @@ async function renderPage(
 }
 
 beforeEach(() => {
+  holder.queries = [];
   holder.access = {
     kind: 'ready',
     staff: { id: 'stf_01', role: 'response_staff', fullName: 'A. Adeyemi' },
@@ -162,6 +179,36 @@ describe('DecisionQueuePage', () => {
       'href',
       '/admin/queue/ODP-004821/decide',
     );
+  });
+
+  it('opens on the work still owed and keeps decided work for the history view', async () => {
+    const row = (holder.read as Extract<QueueReadStub, { ok: true }>).rows[0]!;
+    holder.read = {
+      ...(holder.read as Extract<QueueReadStub, { ok: true }>),
+      rows: [
+        row,
+        {
+          ...row,
+          submissionId: 'sub_02',
+          reference: 'ODP-004822',
+          status: 'decided',
+          daysOverdue: null,
+        },
+      ],
+    };
+
+    // `C-040`: no state in the address is the queue's own state, so decided work stays out of it.
+    await renderPage();
+    expect(holder.queries.at(-1)?.state).toBeUndefined();
+    expect(screen.getByRole('link', { name: 'ODP-004821' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'ODP-004822' })).not.toBeInTheDocument();
+
+    // The history view is chosen rather than defaulted to, and the ward filter keeps it.
+    await renderPage({ state: 'all' });
+    expect(holder.queries.at(-1)?.state).toBe('all');
+    expect(screen.getByRole('link', { name: 'ODP-004822' })).toBeInTheDocument();
+    expect(screen.getByText(copy.decidedRow)).toBeInTheDocument();
+    expect(document.querySelector('input[name="state"]')).toHaveValue('all');
   });
 
   it('names a colleague’s reservation and its release time', async () => {

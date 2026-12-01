@@ -12,6 +12,11 @@
  * A colleague's live reservation is reported by holder and expiry; the draft's content never reaches
  * this screen.
  *
+ * The queue opens on `awaiting` — every submission that still owes an answer, overdue first — so a
+ * decided submission leaves the list rather than sitting above the work still owed (`C-040`). The
+ * history view is `state=all` in the address, chosen by the reader; the screen carries no control of
+ * its own for it, because screen 15 declares none.
+ *
  * The work is read through the domain boundary rather than this application's own `/api` route
  * (`apps/web/AGENTS.md` Structure). Every row also carries a first answer for the decision composer,
  * and an already-decided row opens the composer in its revision state.
@@ -243,6 +248,8 @@ export default async function DecisionQueuePage({ searchParams }: QueuePageProps
       </section>
 
       <form method="get" action="/admin/queue" className="flex w-full flex-wrap items-end gap-md">
+        {/* The ward filter must not silently take a reader out of the history view they chose. */}
+        {state === undefined ? null : <input type="hidden" name="state" value={state} />}
         <div className="flex w-full max-w-xs flex-col gap-xs">
           <label htmlFor="queue-area" className="text-small text-text-primary">
             {copy.filterLabel}

@@ -22,6 +22,7 @@ import type {
   DecisionDraftHolder,
   DecisionQueuePage,
   DecisionQueueRow,
+  DecisionQueueState,
   OverdueSubmission,
 } from './entities.ts';
 import {
@@ -152,7 +153,7 @@ export function createDecisionHarness(options: DecisionHarnessOptions = {}): Dec
   });
 
   const queueRows = (input: {
-    readonly state: 'due' | 'overdue' | 'decided' | 'all';
+    readonly state: DecisionQueueState;
     readonly wardId?: string;
     readonly localGovernmentArea?: string;
     readonly at: string;

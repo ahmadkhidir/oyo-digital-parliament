@@ -139,20 +139,26 @@ export function areaQueryValue(area: DecisionQueueArea): string | undefined {
 }
 
 /** The `C-040` state values this screen accepts. */
-const QUEUE_STATES = ['due', 'overdue', 'decided', 'all'] as const;
+const QUEUE_STATES = ['awaiting', 'due', 'overdue', 'decided', 'all'] as const;
 
-/** Reads the queue state from the address; anything unknown falls back to `all`. */
+/**
+ * Reads the queue state from the address; an absent or unknown value is `awaiting`.
+ *
+ * `awaiting` is the work the queue exists for — every submission that still owes an answer — so it is
+ * the state a reader lands on. `all` and `decided` stay reachable from the address as the explicit
+ * history view, never as the default.
+ */
 export function readScreenQueueState(value: string | undefined): DecisionQueueState {
   return (QUEUE_STATES as readonly string[]).includes(value ?? '')
     ? (value as DecisionQueueState)
-    : 'all';
+    : 'awaiting';
 }
 
 /**
  * Reads one page of the queue through `C-040`.
  *
- * The working order is `all` rather than `due`: the contract's `due` state excludes overdue rows, and
- * this screen exists to put them at the top.
+ * The read opens on `awaiting` rather than `all`: `C-040`'s `all` lists decided submissions beside
+ * the ones still owed, and this screen exists to put the owed work in front of the reader.
  *
  * @param runtime - The process-wide bundle.
  * @param caller - The staff session reading.

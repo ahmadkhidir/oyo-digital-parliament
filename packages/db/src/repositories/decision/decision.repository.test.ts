@@ -305,6 +305,14 @@ describe('decision repository', () => {
       const overdue = await repository.readQueue({ state: 'overdue', limit: 20, at: NOW });
       expect(overdue.rows.map((row) => row.reference)).toEqual(['ODP-000001']);
 
+      // `C-040`: the queue's own state is the work still owed, so the decided row stays out of it.
+      const awaiting = await repository.readQueue({ state: 'awaiting', limit: 20, at: NOW });
+      expect(awaiting.rows.map((row) => row.reference)).toEqual(['ODP-000001', 'ODP-000002']);
+      expect(awaiting.overdueCount).toBe(1);
+
+      const due = await repository.readQueue({ state: 'due', limit: 20, at: NOW });
+      expect(due.rows.map((row) => row.reference)).toEqual(['ODP-000002']);
+
       const page1 = await repository.readQueue({ state: 'all', limit: 2, at: NOW });
       expect(page1.rows).toHaveLength(2);
       expect(page1.nextCursor).not.toBeNull();

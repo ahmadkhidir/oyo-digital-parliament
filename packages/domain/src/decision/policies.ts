@@ -315,9 +315,9 @@ export function readInstant(value: unknown): string | null {
   return typeof value === 'string' && INSTANT_PATTERN.test(value) ? value : null;
 }
 
-/** Reads a queue state; `due` is the queue's default working order (`C-040`). */
+/** Reads a queue state; `awaiting` is the queue's default working order (`C-040`). */
 export function readQueueState(value: unknown): Reading<DecisionQueueState> {
-  if (value === undefined || value === null || value === '') return { ok: true, value: 'due' };
+  if (value === undefined || value === null || value === '') return { ok: true, value: 'awaiting' };
   if (!isDecisionQueueState(value)) {
     return { ok: false, field: 'state', reason: 'ENUM_MISMATCH' };
   }
