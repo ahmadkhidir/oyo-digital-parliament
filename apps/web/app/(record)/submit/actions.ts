@@ -62,7 +62,6 @@ import {
   emitFormEvent,
   getSubmissionRuntime,
   resolveSubmitSession,
-  similarSuggestionsEnabled,
   similarityBand,
   type SubmissionRuntime,
   type SubmitLocale,
@@ -289,7 +288,11 @@ async function publish(
   }
 
   const continuedFromSuggestion = post.continuedFromSuggestion && post.echoKey !== null;
-  if (!continuedFromSuggestion && (await similarSuggestionsEnabled(runtime.database))) {
+  if (!continuedFromSuggestion) {
+    // The deterministic exact and near-string match is the shipped path: `release.md` keeps the
+    // similar-submission flag off until NFR-050 passes and ships the exact-match fallback on. The
+    // flag only decides whether the model capability may rank the same set; with no inference client
+    // composed into this deployable, the deterministic set is what the sheet shows (`C-079`).
     const similar = await findSimilarSubmissions(
       caller,
       buildSubmissionPorts(runtime.database.db, runtime.platform, memberId, locale, correlationId),
