@@ -139,6 +139,7 @@ export {
 export {
   publishSubmission,
   readPublicationFields,
+  validatePublication,
   type PublicationQueued,
   type PublishSubmissionInput,
   type PublishSubmissionResult,

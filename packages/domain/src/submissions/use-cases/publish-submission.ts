@@ -129,6 +129,39 @@ function isPublicationQueued(value: unknown): value is PublicationQueued {
 }
 
 /**
+ * Validates a publication's fields before the record is touched and emits `EVT-013` when they are
+ * incomplete.
+ *
+ * The Submission Form calls this at its own boundary, so the resident fixes every missing field before
+ * the out-of-area confirmation or the similarity check. The publication use case calls it again as its
+ * first step, so the transport and the use case cannot disagree about what is missing, and the refusal
+ * emits the same `EVT-013` whichever boundary caught it.
+ *
+ * @param caller - The member publishing.
+ * @param deps - The submission ports, for the analytics emit.
+ * @param input - The publication's fields, as the form submitted them.
+ * @returns The `VALIDATION_FAILED` refusal, or `null` when every field is complete.
+ */
+export async function validatePublication(
+  caller: SubmissionCaller,
+  deps: SubmissionPorts,
+  input: PublishSubmissionInput,
+): Promise<SubmissionFailure | null> {
+  const fields = readPublicationFields(input);
+  if (Object.keys(fields).length === 0) return null;
+  return refuseBeforeSubmission(
+    deps,
+    caller,
+    submissionFailure(
+      'VALIDATION_FAILED',
+      'SUBMISSION_PUBLICATION_INVALID',
+      'Check the highlighted fields before publishing.',
+      fields,
+    ),
+  );
+}
+
+/**
  * Publishes one submission for the caller.
  *
  * @param caller - The member publishing.
@@ -149,17 +182,8 @@ export async function publishSubmission(
   const fail = async (failure: SubmissionFailure): Promise<SubmissionFailure> =>
     refuseBeforeSubmission(deps, caller, failure);
 
-  const fields = readPublicationFields(input);
-  if (Object.keys(fields).length > 0) {
-    return fail(
-      submissionFailure(
-        'VALIDATION_FAILED',
-        'SUBMISSION_PUBLICATION_INVALID',
-        'Check the highlighted fields before publishing.',
-        fields,
-      ),
-    );
-  }
+  const invalid = await validatePublication(caller, deps, input);
+  if (invalid !== null) return invalid;
 
   const member = await readMember(deps, caller.memberId);
   if (member === 'degraded') {
