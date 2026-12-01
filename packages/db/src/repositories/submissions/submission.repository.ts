@@ -5,7 +5,12 @@
  * The write half owns the submission row, its public reference, the withdrawal state and the legal case
  * a declared allegation opens. The read half assembles the record `C-023` returns: the submission with
  * its ward and author display name, the live decision and the decisions it superseded, the commitment,
- * the active backing summary and the published comment page.
+ * the active backing summary and the state of its count, and the published comment page.
+ *
+ * A count the concentration rule holds is published as `under_review`, never as a settled number
+ * (`FEAT-005`, `C-017`, `C-085`). The rule is the domain's, evaluated over the trailing day at the
+ * instant of the read rather than stored on the row, so the record read and the backing read cannot
+ * disagree about a count.
  *
  * The read is the public projection, so it carries no personal field: the author is named by the
  * display name the platform already publishes, never by a member identifier, a real name or a number
@@ -16,6 +21,7 @@
  * released with the transaction, so a failed publication leaves no gap to clean up.
  */
 import { and, asc, desc, eq, gt, inArray, lt, or, sql } from 'drizzle-orm';
+import { anomalyWindow, backingCountState } from '@odp/domain';
 import type {
   Submission,
   SubmissionCommitmentPort,
@@ -29,6 +35,7 @@ import type {
 import { executorOf, isTransactionScope, withTransaction, type Executor } from '../../client.ts';
 import { backing } from '../../schema/backing.ts';
 import { comment } from '../../schema/comment.ts';
+import { toContractInstant } from '../../schema/columns.ts';
 import { commitment } from '../../schema/commitment.ts';
 import { decision } from '../../schema/decision.ts';
 import { legalReview } from '../../schema/legal-review.ts';
@@ -36,6 +43,7 @@ import { member } from '../../schema/member.ts';
 import { staffUser } from '../../schema/staff-user.ts';
 import { submission } from '../../schema/submission.ts';
 import { ward } from '../../schema/ward.ts';
+import { createBackingRepository } from '../backing/backing.repository.ts';
 
 /** The identifier kind `C-001` assigns to a pagination cursor. */
 const CURSOR_PREFIX = 'cur_';
@@ -289,6 +297,15 @@ export function createSubmissionRepository(executor: Executor): SubmissionReposi
         .groupBy(backing.wardIdAtBacking)
         .orderBy(desc(sql`count(*)`), asc(backing.wardIdAtBacking));
 
+      // `FEAT-005` / `C-085`: the concentration rule holds the count over the trailing day at the
+      // instant of the read. `C-023`'s query carries no clock, so the store that holds the rows
+      // supplies the instant, and the domain's own policy decides the state from the day's activity.
+      const at = await readStoreInstant(db);
+      const activity = await createBackingRepository(executor).readDayActivity({
+        submissionId: row.id,
+        ...anomalyWindow(at),
+      });
+
       const legalNote = row.status === 'withheld' ? await readLegalNote(db, row.id) : null;
 
       const comments = await readCommentPage(db, row.id, query);
@@ -326,9 +343,9 @@ export function createSubmissionRepository(executor: Executor): SubmissionReposi
           backing: {
             backingCount: Number(counts[0]?.total ?? 0),
             checkedBackingCount: Number(counts[0]?.checked ?? 0),
-            // The anomaly review that holds a count is `C-085`'s; until a case exists the count is
-            // published as recorded.
-            countState: 'published',
+            // `FEAT-005` / `C-085`: a count the concentration rule holds is under review, so the
+            // record never presents it as settled. The members are not rejected and no backing moves.
+            countState: backingCountState(activity),
             wardSpread: spread.map((entry) => ({
               wardId: entry.wardId,
               count: Number(entry.count),
@@ -454,6 +471,19 @@ export function createSubmissionRepository(executor: Executor): SubmissionReposi
           };
     },
   } satisfies SubmissionRepository;
+}
+
+/**
+ * The instant a time-dependent rule is evaluated at during a read.
+ *
+ * `C-023`'s query carries no clock, and `FEAT-005`'s concentration rule is evaluated over the trailing
+ * day at the moment of the read (`C-085`) rather than from a stored flag. The store that holds the
+ * rows supplies that instant, so the window and the rows it counts share one clock.
+ */
+async function readStoreInstant(db: ReturnType<typeof executorOf>): Promise<string> {
+  const rows = await db.execute<{ at: string }>(sql`select now() as at`);
+  const at = rows.rows[0]?.at;
+  return toContractInstant(at ?? new Date().toISOString());
 }
 
 /** The published legal note for a held submission, or `null` while no note exists. */

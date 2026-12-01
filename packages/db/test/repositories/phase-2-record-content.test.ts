@@ -66,6 +66,16 @@ import { eq } from 'drizzle-orm';
 /** The instant the rules are applied at. */
 const AT = '2026-12-01T09:00:00Z';
 
+/**
+ * An instant relative to this read, in `C-001` form.
+ *
+ * The concentration rule is evaluated over the trailing day at the instant the record is read
+ * (`FEAT-005`, `C-085`), so a fixture that must sit inside that day is placed against the read itself.
+ */
+function hoursFromNow(offset: number): string {
+  return new Date(Date.now() + offset * 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
 /** The body every submission in these suites carries; comfortably inside the 30 to 2,000 window. */
 const BODY =
   'The borehole at Agbowo market has been dry since March and the women selling there buy water from vendors.';
@@ -580,6 +590,63 @@ describe('backing a submission (FEAT-005, C-017, C-018)', () => {
         .where(eq(backing.submissionId, submissionId));
       // Withdrawal is a state change: the row stays, the count falls.
       expect(rows).toEqual([{ state: 'withdrawn' }]);
+    } finally {
+      await database.dispose();
+    }
+  });
+});
+
+describe('holding a concentrated backing count (FEAT-005, C-085)', () => {
+  it('reads the record count as under review and leaves every backing in place', async () => {
+    const database = await createTestDatabase();
+    try {
+      const wardId = await createWard(database.db, { name: 'Ward V, Mokola' });
+      const authorId = await createMember(database.db, { wardId });
+      const submissionId = await createSubmission(database.db, {
+        authorId,
+        wardId,
+        reference: 'ODP-990001',
+      });
+
+      // 51 backings today from accounts created in the last seven days: the daily volume rule holds
+      // the count, and the record must read as under review rather than publish a settled number.
+      const backedAt = hoursFromNow(-1);
+      const memberCreatedAt = hoursFromNow(-2);
+      const rows = [];
+      for (let index = 0; index < 51; index += 1) {
+        const memberId = await createMember(database.db, {
+          wardId,
+          createdAt: memberCreatedAt,
+        });
+        rows.push({
+          id: `bkg_${String(index + 1).padStart(4, '0')}`,
+          submissionId,
+          memberId,
+          identityStateAtBacking: 'registered' as const,
+          wardIdAtBacking: wardId,
+          state: 'active' as const,
+          createdAt: backedAt,
+        });
+      }
+      await database.db.insert(backing).values(rows);
+
+      const read = await readSubmissionRecord({ kind: 'public' }, recordPorts(database), {
+        reference: 'ODP-990001',
+      });
+      expect(read.ok).toBe(true);
+      if (!read.ok) return;
+      expect(read.record.submission.backing).toMatchObject({
+        backingCount: 51,
+        countState: 'under_review',
+      });
+
+      // Holding a count never rejects a member and never changes a backing's state (`C-085`).
+      const states = await database.db
+        .select({ state: backing.state })
+        .from(backing)
+        .where(eq(backing.submissionId, submissionId));
+      expect(states).toHaveLength(51);
+      expect(states.every((row) => row.state === 'active')).toBe(true);
     } finally {
       await database.dispose();
     }
