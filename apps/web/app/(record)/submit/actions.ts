@@ -28,7 +28,7 @@ import {
   findSimilarSubmissions,
   isSubmissionReference,
   publishSubmission as publishSubmissionUseCase,
-  readPublicationFields,
+  validatePublication,
   saveSubmissionDraft as saveSubmissionDraftUseCase,
   type BackingFailure,
   type CorrectMyDetailsResult,
@@ -269,11 +269,16 @@ async function publish(
   };
 
   // `C-014` names every missing requirement, so the resident fixes the form in one pass. The
-  // domain's own reader decides, so this layer cannot disagree with the publication that follows.
-  const missing = readPublicationFields(publicationInput(fields, { idempotencyKey: '' }));
-  if (Object.keys(missing).length > 0) {
+  // domain's own reader decides, so this layer cannot disagree with the publication that follows,
+  // and the same validation emits `EVT-013` when the submission is refused before publication.
+  const invalid = await validatePublication(
+    caller,
+    buildSubmissionPorts(runtime.database.db, runtime.platform, memberId, locale, correlationId),
+    publicationInput(fields, { idempotencyKey: '' }),
+  );
+  if (invalid !== null) {
     return returnWith(runtime, memberId, fields, 'invalid', {
-      fieldErrors: fieldMap(missing),
+      fieldErrors: fieldMap(invalid.fields ?? {}),
     });
   }
 

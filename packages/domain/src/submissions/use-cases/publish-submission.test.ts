@@ -4,7 +4,7 @@
  * idempotency key.
  */
 import { describe, expect, it } from 'vitest';
-import { publishSubmission } from './publish-submission.ts';
+import { publishSubmission, validatePublication } from './publish-submission.ts';
 import { createSubmissionHarness, fakeDraft } from '../fakes.ts';
 import type { SubmissionCaller } from '../entities.ts';
 
@@ -211,6 +211,35 @@ describe('publishSubmission', () => {
         correlationId: 'req_TEST1',
       },
     ]);
+  });
+
+  it('emits EVT-013 once when the transport validates an incomplete publication', async () => {
+    const fakes = harness();
+    const failure = await validatePublication(caller, fakes.ports, {
+      ...proposal,
+      costBand: null,
+    });
+
+    expect(failure).toMatchObject({
+      ok: false,
+      code: 'VALIDATION_FAILED',
+      fields: { costBand: 'REQUIRED' },
+    });
+    expect(fakes.submissions).toEqual([]);
+    expect(fakes.analytics).toEqual([
+      {
+        name: 'submission_publish_failed',
+        properties: { failure_code: 'VALIDATION_FAILED' },
+        subject: { kind: 'member', memberId: 'mbr_MEMBER1' },
+        correlationId: 'req_TEST1',
+      },
+    ]);
+  });
+
+  it('returns no refusal and emits nothing when the publication fields are complete', async () => {
+    const fakes = harness();
+    await expect(validatePublication(caller, fakes.ports, proposal)).resolves.toBeNull();
+    expect(fakes.analytics).toEqual([]);
   });
 
   it('refuses the write when the audit append fails', async () => {
