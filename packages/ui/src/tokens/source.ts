@@ -247,8 +247,8 @@ export type SpacingTokenName = keyof typeof spacing;
  *
  * The reading column is a layout width, not a design token: `max-w-prose` is restored in the
  * application stylesheet from the same layout scale as the other `max-w-*` widths. `branding.md`
- * requires a capped reading column but names no measure; the stylesheet carries that single
- * structural decision beside the other restored layout widths.
+ * sets the reading measure at 42rem (672px) for record and entry content columns; the stylesheet
+ * carries that single structural value beside the other restored layout widths.
  */
 export const structuralLayout = {
   none: 0,
