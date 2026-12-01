@@ -13,6 +13,9 @@
  * is how the typed text survives without scripting; a success writes the pending-registration
  * pointer and moves to `/join/confirm` — or stays here, with the delivery-failed state, when the
  * SMS gateway held the first dispatch (`C-002` 201 with `codeDelivery.status:"delayed"`).
+ *
+ * `NFR-026` fixes one session kind per browser: a live staff session presented here makes the
+ * caller a staff one and `C-002` refuses it, creating nothing (`screens/03` Staff session live).
  */
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -22,6 +25,7 @@ import {
   readFullName,
   readTelephone,
   registerResident,
+  type IdentityCaller,
   type IdentityFailure,
   type IdentityPorts,
   type RateLimitHeaders,
@@ -33,6 +37,7 @@ import {
   type ActionFailureEnvelope,
 } from '../../../lib/http/rate-limit';
 import { resolveLocale } from '../../../lib/i18n/locale';
+import type { LaunchLocale } from '../../../messages';
 import { getIdentityDependencies } from '../../../lib/identity/ports';
 import {
   clearJoinPending,
@@ -42,6 +47,19 @@ import {
   type JoinFormValues,
   type JoinStatus,
 } from '../../../lib/identity/join-cookies';
+import { presentedStaffCaller } from '../../../lib/staff-session/session';
+
+/**
+ * The caller the registration write runs as (`NFR-026`, `user-flow.md` Authentication Gate).
+ *
+ * A staff session live in this browser makes the caller a staff one, and `C-002` refuses it with
+ * `STAFF_SESSION_PRESENT` before a pending registration exists: one session kind per browser.
+ */
+async function doorCaller(locale: LaunchLocale, correlationId: string): Promise<IdentityCaller> {
+  return (
+    (await presentedStaffCaller(locale, correlationId)) ?? { kind: 'public', locale, correlationId }
+  );
+}
 
 /** Reads the four facts off the wire, as the visitor typed them. */
 function readForm(formData: FormData): JoinFormValues {
@@ -237,12 +255,19 @@ export async function registerResidentAction(
   }
 
   const result = await registerResident(
-    { kind: 'public', locale: await resolveLocale(), correlationId },
+    await doorCaller(await resolveLocale(), correlationId),
     ports,
     toInput(values),
   );
 
   if (!result.ok) {
+    if (result.cause === 'STAFF_SESSION_PRESENT') {
+      // `NFR-026`: one session kind per browser, so registration is refused before anything is
+      // created. The typed details stay in the fields and the screen's Staff session live state
+      // names the staff sign-out.
+      await holdAttempt(values, {});
+      redirect('/join');
+    }
     await holdAttempt(values, refusalOf(result));
     redirect('/join');
   }

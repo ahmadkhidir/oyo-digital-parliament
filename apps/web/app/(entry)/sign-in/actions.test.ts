@@ -52,6 +52,12 @@ vi.mock('../../../lib/session/deps', () => ({
   getSignInDependencies: async () => holder.ports as IdentityPorts,
 }));
 
+// The console's composition root answers from the same double: the member-door caller is resolved
+// from the staff session the browser presents (`NFR-026`).
+vi.mock('../../../lib/staff-session/deps', () => ({
+  getStaffAdminDependencies: async () => ({ identity: holder.ports as IdentityPorts }),
+}));
+
 import {
   completeSignInAction,
   resendSignInCodeAction,
@@ -59,6 +65,53 @@ import {
   useDifferentNumberAction,
 } from './actions';
 import { signOutAction } from '../../../lib/session/actions';
+
+/** The staff cookie a browser with a console session presents. */
+const STAFF_TOKEN = 'staffsession0123456789abcdef';
+
+/** The one staff account the console's store holds. */
+const STAFF_ID = 'stf_DOUBLE0000000000000000001';
+
+/** A live staff session, an hour inside both windows against the double's clock. */
+const LIVE_STAFF_SESSION = {
+  sessionId: STAFF_TOKEN,
+  staffId: STAFF_ID,
+  secondFactorSatisfied: true,
+  startedAt: FIXED_NOW,
+  expiresAt: '2026-11-18T10:00:00Z',
+  absoluteExpiresAt: '2026-11-18T17:00:00Z',
+  lastSeenAt: FIXED_NOW,
+};
+
+/** The staff account record the session names. */
+const STAFF_USER = {
+  id: STAFF_ID,
+  fullName: 'Seeded Operator',
+  role: 'response_staff' as const,
+  external: false,
+  authorisedWardIds: [],
+  secondFactorEnrolled: true,
+  active: true,
+  createdAt: FIXED_NOW,
+};
+
+/**
+ * Makes the browser present a live staff session (`NFR-026`).
+ *
+ * The session record is answered from the double, so only what a console session really supplies —
+ * the store's own answer — decides the caller the member door runs as.
+ */
+function withLiveStaff(double: PortsDouble): void {
+  holder.ports = {
+    ...double.ports,
+    staffSessions: {
+      ...double.ports.staffSessions,
+      read: async () => LIVE_STAFF_SESSION,
+    },
+    staffUsers: { ...double.ports.staffUsers, get: async () => STAFF_USER },
+  };
+  jar.set('odp_staff_session', STAFF_TOKEN);
+}
 
 /** The sign-in challenge port's double, with its rows visible to the test. */
 function challengePort() {
@@ -532,5 +585,83 @@ describe('signOutAction (C-008)', () => {
 
     expect(redirect.url).toBe('/');
     expect(jar.get('odp_session')).toBe(DOUBLE_SESSION_TOKEN);
+  });
+});
+
+describe('a live staff session in the browser (NFR-026, screens/02 Staff session live)', () => {
+  beforeEach(() => {
+    jar.clear();
+  });
+
+  it('refuses the number step before a challenge exists, keeping the typed number', async () => {
+    const double = signInDouble({
+      members: [doubleMember({ id: 'mbr_0001', displayName: 'Seun A.' })],
+    });
+    withLiveStaff(double);
+
+    const redirect = await run(requestSignInCodeAction, numberForm());
+
+    expect(redirect.url).toBe('/sign-in');
+    // No challenge, no code, no pending pointer: the refusal is the whole answer.
+    expect(double.challengeRows.size).toBe(0);
+    expect(flowCookie('odp_signin_pending')).toBeNull();
+    expect(flowCookie('odp_signin_status')).toBeNull();
+    // The typed number stays in the field; the render's Staff session live line explains the refusal.
+    const retry = flowCookie<{ values: { telephoneNumber: string } }>('odp_signin_retry');
+    expect(retry?.values.telephoneNumber).toBe('+2348031234567');
+  });
+
+  it('refuses the code step and starts no member session', async () => {
+    const double = signInDouble({
+      members: [doubleMember({ id: 'mbr_0001', displayName: 'Seun A.' })],
+    });
+    const challengeId = await startCodeStep(double);
+    // The staff session appears between the two steps: the code that is already held must not open
+    // a member session beside it.
+    withLiveStaff(double);
+
+    const redirect = await run(completeSignInAction, codeForm());
+
+    expect(redirect.url).toBe('/sign-in');
+    expect(double.sessions.size).toBe(0);
+    expect(jar.has('odp_session')).toBe(false);
+    // The challenge is untouched and the pointer survives, so the same step returns after the staff
+    // sign-out.
+    expect(double.challengeRows.get(challengeId)?.consumedAt).toBeUndefined();
+    expect(flowCookie('odp_signin_pending')).not.toBeNull();
+  });
+
+  it('refuses the resend and issues no second code', async () => {
+    const double = signInDouble({
+      members: [doubleMember({ id: 'mbr_0001', displayName: 'Seun A.' })],
+    });
+    const first = await startCodeStep(double);
+    withLiveStaff(double);
+
+    const redirect = await run(resendSignInCodeAction);
+
+    expect(redirect.url).toBe('/sign-in');
+    const pending = flowCookie<{ challengeId: string }>('odp_signin_pending');
+    expect(pending?.challengeId).toBe(first);
+    expect(double.challengeRows.size).toBe(1);
+  });
+
+  it('is not refused by a staff cookie that names no live session', async () => {
+    const double = signInDouble({
+      members: [doubleMember({ id: 'mbr_0001', displayName: 'Seun A.' })],
+    });
+    // A stale staff cookie: the console's store answers `null` (the double's own refusing proxy is
+    // replaced here so the read is a store answer, not a degraded one).
+    holder.ports = {
+      ...double.ports,
+      staffSessions: { ...double.ports.staffSessions, read: async () => null },
+    };
+    jar.set('odp_staff_session', 'stalestafftoken0123456789');
+
+    const redirect = await run(requestSignInCodeAction, numberForm());
+
+    expect(redirect.url).toBe('/sign-in');
+    expect(double.challengeRows.size).toBe(1);
+    expect(flowCookie<{ challengeId: string }>('odp_signin_pending')?.challengeId).toMatch(/^sic_/);
   });
 });

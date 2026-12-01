@@ -227,6 +227,10 @@ export async function listWardChoices(
  * answer `null`, which is the screen's No permission state: the register as everyone else reads it.
  * The page renders a boolean, never a staff name, and the action re-resolves the same fact at its own
  * boundary rather than trusting the rendered control.
+ *
+ * `NFR-026` makes the member's browser the member's: `readStaffAccess` ignores a staff credential
+ * left beside a live member session, so this answers `null` for that browser too and the register
+ * renders the member's own view with no staff control (`user-flow.md` Authentication Gate).
  */
 export async function resolveRegisterStaff(): Promise<{ readonly staffId: string } | null> {
   // The cookie read is the cheap check: a public read with no staff cookie never composes the staff

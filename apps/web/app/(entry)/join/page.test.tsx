@@ -37,6 +37,12 @@ vi.mock('../../../lib/identity/ports', () => ({
   }),
 }));
 
+/** Whether the browser presents a live staff session (`NFR-026`); the console's store is not one. */
+const staffLive = vi.hoisted(() => ({ value: false }));
+vi.mock('../../../lib/staff-session/session', () => ({
+  staffSessionIsLive: async () => staffLive.value,
+}));
+
 import JoinPage from './page';
 
 /** The double for the current test; every test seeds it in `beforeEach`. */
@@ -70,6 +76,7 @@ describe('JoinPage (screens/03-registration-form.md)', () => {
     jar.clear();
     holder.double = createPortsDouble();
     holder.ports = holder.double.ports;
+    staffLive.value = false;
   });
 
   it('renders the default state: statement, eligibility, four fields, send action', async () => {
@@ -173,5 +180,15 @@ describe('JoinPage (screens/03-registration-form.md)', () => {
     expect(
       screen.queryByRole('heading', { name: catalogues['en-NG'].join.publicationHeading }),
     ).toBeNull();
+  });
+
+  it('refuses the registration while a staff session is live, naming the staff sign-out', async () => {
+    const copy = catalogues['en-NG'].session;
+    staffLive.value = true;
+
+    render(await JoinPage());
+
+    expect(screen.getByText(copy.staffLive)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: copy.staffSignOut })).toHaveAttribute('href', '/admin');
   });
 });

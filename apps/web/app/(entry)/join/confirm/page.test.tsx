@@ -40,6 +40,12 @@ vi.mock('../../../../lib/identity/ports', () => ({
   }),
 }));
 
+/** Whether the browser presents a live staff session (`NFR-026`); the console's store is not one. */
+const staffLive = vi.hoisted(() => ({ value: false }));
+vi.mock('../../../../lib/staff-session/session', () => ({
+  staffSessionIsLive: async () => staffLive.value,
+}));
+
 import ConfirmPage from './page';
 
 const PENDING_ID = 'prg_DOUBLESEED0000000000000001';
@@ -71,6 +77,7 @@ describe('ConfirmPage (screens/04-number-confirmation.md)', () => {
     jar.clear();
     holder.double = createPortsDouble();
     holder.ports = holder.double.ports;
+    staffLive.value = false;
   });
 
   it('renders the awaiting-input state: the number in full, the code field, the resend, the note', async () => {
@@ -201,5 +208,16 @@ describe('ConfirmPage (screens/04-number-confirmation.md)', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: copy.confirm })).toBeInTheDocument();
     expect(screen.queryByText(catalogues['en-NG'].confirm.heading)).toBeNull();
+  });
+
+  it('refuses the confirmation while a staff session is live, naming the staff sign-out', async () => {
+    const copy = catalogues['en-NG'].session;
+    seedPending();
+    staffLive.value = true;
+
+    render(await ConfirmPage());
+
+    expect(screen.getByText(copy.staffLive)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: copy.staffSignOut })).toHaveAttribute('href', '/admin');
   });
 });
