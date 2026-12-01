@@ -5,7 +5,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import { publishSubmission, validatePublication } from './publish-submission.ts';
-import { createSubmissionHarness, fakeDraft } from '../fakes.ts';
+import {
+  createFakeGenerationCache,
+  createSubmissionHarness,
+  fakeDraft,
+  FAKE_NOW,
+  type FakeGenerationCache,
+  type SubmissionHarness,
+} from '../fakes.ts';
+import { ledgerOutcomeLabel } from '../../reporting/policies.ts';
 import type { SubmissionCaller } from '../entities.ts';
 
 const caller: SubmissionCaller = {
@@ -33,6 +41,27 @@ const proposal = {
 
 function harness(overrides: Parameters<typeof createSubmissionHarness>[0] = {}) {
   return createSubmissionHarness({ members: [member], ...overrides });
+}
+
+/** One cached ledger read, through the family a withheld publication clears (`C-025`, `C-075`). */
+function readCachedLedger(fakes: SubmissionHarness, cache: FakeGenerationCache) {
+  return cache.read({
+    family: 'public_ledger',
+    variant: 'ledger~w~all~n~20',
+    load: async () => ({
+      asAt: FAKE_NOW,
+      entries: fakes.submissions
+        .filter((row) => row.locationScope === 'in_state')
+        .map((row) => ({
+          reference: row.reference,
+          outcomeLabel: ledgerOutcomeLabel({
+            status: row.status,
+            hasDeclineDecision: false,
+            liveDecisionType: null,
+          }),
+        })),
+    }),
+  });
 }
 
 describe('publishSubmission', () => {
@@ -161,6 +190,61 @@ describe('publishSubmission', () => {
     expect(fakes.analytics[0]).toMatchObject({
       properties: { contains_named_entity: true },
     });
+  });
+
+  it('clears the ledger when a declared named entity withholds the submission', async () => {
+    const fakes = harness();
+    const result = await publishSubmission(caller, fakes.ports, {
+      ...proposal,
+      containsNamedEntity: true,
+    });
+    expect(result).toMatchObject({ ok: true, invalidated: ['public_ledger'] });
+    expect(fakes.invalidations).toEqual([{ family: 'public_ledger' }]);
+  });
+
+  it('leaves the ledger alone when the submission does not start withheld', async () => {
+    const awaiting = harness();
+    expect((await publishSubmission(caller, awaiting.ports, proposal)).ok).toBe(true);
+    expect(awaiting.invalidations).toEqual([]);
+
+    const outOfArea = harness();
+    const result = await publishSubmission(caller, outOfArea.ports, {
+      ...proposal,
+      locationScope: 'out_of_state',
+    });
+    expect(result).toMatchObject({ ok: true, invalidated: [] });
+    expect(outOfArea.invalidations).toEqual([]);
+  });
+
+  it('succeeds when the cache refuses and states that nothing was invalidated', async () => {
+    const fakes = harness({ cacheUnavailable: true });
+    const result = await publishSubmission(caller, fakes.ports, {
+      ...proposal,
+      containsNamedEntity: true,
+    });
+    expect(result).toMatchObject({ ok: true, invalidated: [] });
+    expect(fakes.invalidations).toEqual([]);
+    expect(fakes.submissions).toHaveLength(1);
+  });
+
+  it('adds the withheld row on the next cached ledger read', async () => {
+    const cache = createFakeGenerationCache();
+    const fakes = harness({ cache: cache.invalidator });
+    const before = await readCachedLedger(fakes, cache);
+    expect(before.entries).toEqual([]);
+
+    const result = await publishSubmission(caller, fakes.ports, {
+      ...proposal,
+      containsNamedEntity: true,
+    });
+    if (!result.ok || result.queued === true) throw new Error('expected a publication');
+
+    const after = await readCachedLedger(fakes, cache);
+    expect(after.entries).toEqual([
+      { reference: result.submission.reference, outcomeLabel: 'withheld' },
+    ]);
+    // The copy still carries the instant its figures are true at (`C-025`).
+    expect(after.asAt).toBe(FAKE_NOW);
   });
 
   it('records a location outside Oyo State as out of area and out of the ledger', async () => {

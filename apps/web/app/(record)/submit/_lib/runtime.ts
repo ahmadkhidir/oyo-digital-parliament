@@ -3,9 +3,10 @@
  *
  * Builds, once per process, what the page, its actions and the Similar Submission sheet need: the
  * identity bundle's platform and database handle, the submission and backing ports composed over the
- * repositories that already own those tables, the release-flag read, and the member session read.
- * Nothing here opens a second pool, reads an environment variable or decides a rule: the use cases in
- * `@odp/domain` own the rules and the repositories own the rows.
+ * repositories that already own those tables, the platform's cache invalidator so a withheld
+ * publication or a withdrawal clears the copies it makes stale (`C-075`), the release-flag read, and the
+ * member session read. Nothing here opens a second pool, reads an environment variable or decides a
+ * rule: the use cases in `@odp/domain` own the rules and the repositories own the rows.
  *
  * One effect has no store yet and is composed as a refusal rather than a pretend implementation: the
  * durable write queue (`C-001` `WRITE_QUEUED`) has no entity or table; the gap is #228, so a
@@ -318,6 +319,7 @@ export function buildSubmissionPorts(
     idempotency: createSubmissionIdempotencyRepository(executor),
     rateLimits: createSubmissionRateLimits(platform),
     queuedWrites: QUEUE_REFUSAL,
+    cache: platform.cacheInvalidation,
     audit: createAuditEventRepository(executor),
     analytics,
     clock: platform.clock,

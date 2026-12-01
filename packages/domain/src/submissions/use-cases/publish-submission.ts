@@ -38,6 +38,7 @@ import {
   toIsoSeconds,
 } from '../policies.ts';
 import type { NewSubmission, SubmissionPorts } from '../ports.ts';
+import type { CacheFamily } from '../../ports/cache.ts';
 import {
   appendSubmissionAudit,
   emitSubmissionAnalytics,
@@ -92,6 +93,13 @@ export interface PublishedSubmission {
     readonly ledgerEligible: boolean;
     readonly legalReviewId?: string;
   };
+  /**
+   * The cache families the publication cleared (`C-075`).
+   *
+   * A family is listed only once its invalidation answered, so a cache that refused leaves the list
+   * empty while the publication itself stands.
+   */
+  readonly invalidated: readonly CacheFamily[];
 }
 
 /** The `WRITE_QUEUED` answer (`C-001`, `C-014`). */
@@ -165,8 +173,8 @@ export async function validatePublication(
  * Publishes one submission for the caller.
  *
  * @param caller - The member publishing.
- * @param deps - The member, draft, submission, legal-hold, search, idempotency, queue, audit, analytics,
- *   clock and identifier ports.
+ * @param deps - The member, draft, submission, legal-hold, search, idempotency, queue, cache, audit,
+ *   analytics, clock and identifier ports.
  * @param input - The submission's fields, as the form submitted them.
  */
 export async function publishSubmission(
@@ -393,6 +401,8 @@ export async function publishSubmission(
   });
   if (refusedAudit !== null) return fail(refusedAudit);
 
+  const invalidated = await invalidatePublicationCaches(deps, status);
+
   if (submission.wardId !== undefined) {
     await emitSubmissionAnalytics(deps, [
       {
@@ -432,6 +442,7 @@ export async function publishSubmission(
       ledgerEligible: countsInPublicRecord(submission.status),
       ...(legalReviewId === undefined ? {} : { legalReviewId }),
     },
+    invalidated,
   };
   if (input.idempotencyKey !== undefined) {
     await recordAnswer(deps, input.idempotencyKey, fingerprint, answer, now);
@@ -511,6 +522,36 @@ function readClientSubmittedAt(value: unknown): string | null {
 function auditReasonFor(status: SubmissionStatus, choice: string | undefined): string {
   const base = status.toUpperCase();
   return choice === undefined ? base : `${base}_SIMILAR_${choice.toUpperCase()}`;
+}
+
+/**
+ * Clears the copies a publication makes stale (`C-014`, `C-075`).
+ *
+ * A submission that starts `withheld` takes a ledger row the moment it is created, because
+ * `FEAT-008` keeps a withheld entry visible with its legal note rather than hiding it. That row is
+ * the only public figure a publication changes here before the twenty-one-day clock runs out, so the
+ * ledger is the one family the withheld path clears; a cached page would otherwise keep serving the
+ * ledger as it stood before the declaration.
+ *
+ * A cache that refuses is not a reason to fail a publication that has already been recorded: the
+ * pre-warmer clears the family on its next pass, so the refusal is swallowed and the answer says
+ * nothing was invalidated (`C-075`).
+ *
+ * @param deps - The submission ports, for the optional invalidator the deployable supplies.
+ * @param status - The state the submission was created in.
+ * @returns The families this publication cleared, in the order they answered.
+ */
+async function invalidatePublicationCaches(
+  deps: SubmissionPorts,
+  status: SubmissionStatus,
+): Promise<readonly CacheFamily[]> {
+  if (status !== 'withheld' || deps.cache === undefined) return [];
+  try {
+    await deps.cache.invalidate({ family: 'public_ledger' });
+    return ['public_ledger'];
+  } catch {
+    return [];
+  }
 }
 
 /**
