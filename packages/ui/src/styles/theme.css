@@ -86,6 +86,9 @@
   --odp-space-xl: 24px;
   --odp-space-2xl: 40px;
 
+  /* Structural layout — the zero reset (source: structuralLayout). */
+  --odp-space-none: 0px;
+
   /* Interactive sizing (branding.md, Scales by device) — mobile base. */
   --odp-button-height: 48px;
   --odp-input-height: 48px;
@@ -335,6 +338,7 @@
   --spacing-lg: var(--odp-space-lg);
   --spacing-xl: var(--odp-space-xl);
   --spacing-2xl: var(--odp-space-2xl);
+  --spacing-0: var(--odp-space-none);
   --spacing-button: var(--odp-button-height);
   --spacing-input: var(--odp-input-height);
   --spacing-icon: var(--odp-icon-size);
@@ -347,4 +351,12 @@
   --shadow-sm: var(--odp-shadow-sm);
   --shadow-md: var(--odp-shadow-md);
   --shadow-lg: var(--odp-shadow-lg);
+}
+
+@layer base {
+  h1,
+  h2,
+  h3 {
+    font-family: var(--odp-font-display);
+  }
 }

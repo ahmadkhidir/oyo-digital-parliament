@@ -10,7 +10,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { ReactNode } from 'react';
-import { Button, focusRingClasses } from '@odp/ui';
+import { Button, Disclosure, focusRingClasses } from '@odp/ui';
 import { dataRequestDueAt, type MyRecord } from '@odp/domain';
 import { interpolate } from '../../../../lib/i18n/format';
 import type { LaunchLocale, Messages } from '../../../../messages';
@@ -46,14 +46,9 @@ export interface RightsActionFormsProps {
  */
 export function RightsActionForms({ copy, action }: RightsActionFormsProps): ReactNode {
   return (
-    <div className="flex flex-col gap-sm">
-      <details className="rounded-md border border-border">
-        <summary
-          className={`flex min-h-button cursor-pointer items-center px-md py-sm text-body-strong text-text-primary ${focusRingClasses}`}
-        >
-          {copy.exportAction.summary}
-        </summary>
-        <div className="flex flex-col gap-sm border-t border-border px-md py-md">
+    <div className="flex flex-col">
+      <Disclosure title={copy.exportAction.summary}>
+        <div className="flex flex-col gap-sm">
           <p className="max-w-prose text-body text-text-secondary">{copy.exportAction.body}</p>
           <form action={action}>
             <input type="hidden" name="type" value="export" />
@@ -63,15 +58,10 @@ export function RightsActionForms({ copy, action }: RightsActionFormsProps): Rea
             </Button>
           </form>
         </div>
-      </details>
+      </Disclosure>
 
-      <details className="rounded-md border border-border">
-        <summary
-          className={`flex min-h-button cursor-pointer items-center px-md py-sm text-body-strong text-text-primary ${focusRingClasses}`}
-        >
-          {copy.deleteAction.summary}
-        </summary>
-        <div className="flex flex-col gap-sm border-t border-border px-md py-md">
+      <Disclosure title={copy.deleteAction.summary}>
+        <div className="flex flex-col gap-sm">
           <p className="max-w-prose text-body text-text-secondary">{copy.deleteAction.body}</p>
           <form action={action}>
             <input type="hidden" name="type" value="deletion" />
@@ -81,7 +71,7 @@ export function RightsActionForms({ copy, action }: RightsActionFormsProps): Rea
             </Button>
           </form>
         </div>
-      </details>
+      </Disclosure>
     </div>
   );
 }
@@ -103,10 +93,11 @@ export function RequestsPanel({
   const openExport = requests.some(
     (request) => request.type === 'export' && isOpen(request.status),
   );
-  const openDeletion = requests.some(
-    (request) =>
-      request.type === 'deletion' &&
-      (isOpen(request.status) || request.status === 'deferred_for_legal_hold'),
+  const deletionOpen = requests.some(
+    (request) => request.type === 'deletion' && isOpen(request.status),
+  );
+  const deletionHeld = requests.some(
+    (request) => request.type === 'deletion' && request.status === 'deferred_for_legal_hold',
   );
 
   return (
@@ -186,13 +177,8 @@ export function RequestsPanel({
 
       {/* The export controls: a ready file, a request already open, or the request itself. */}
       {completedExport === undefined && !openExport ? (
-        <details className="rounded-md border border-border">
-          <summary
-            className={`flex min-h-button cursor-pointer items-center px-md py-sm text-body-strong text-text-primary ${focusRingClasses}`}
-          >
-            {exportCopy.summary}
-          </summary>
-          <div className="flex flex-col gap-sm border-t border-border px-md py-md">
+        <Disclosure title={exportCopy.summary}>
+          <div className="flex flex-col gap-sm">
             <p className="max-w-prose text-body text-text-secondary">{exportCopy.body}</p>
             <form action={action}>
               <input type="hidden" name="type" value="export" />
@@ -202,25 +188,22 @@ export function RequestsPanel({
               </Button>
             </form>
           </div>
-        </details>
+        </Disclosure>
       ) : openExport ? (
         <p className="text-body text-text-secondary">{exportCopy.open}</p>
       ) : null}
 
-      {/* The deletion controls, unless a deletion is already being worked or held. */}
-      {openDeletion ? (
+      {/* The deletion controls, unless a deletion is already being worked or held. A held request
+          already states its reason and review date in the list; a second "in progress" notice would
+          contradict it. */}
+      {deletionHeld ? null : deletionOpen ? (
         <div className="flex flex-col gap-xs rounded-sm border border-border px-md py-sm">
           <p className="text-body-strong text-text-primary">{deleteCopy.openHeading}</p>
           <p className="text-small text-text-secondary">{deleteCopy.openBody}</p>
         </div>
       ) : (
-        <details className="rounded-md border border-border">
-          <summary
-            className={`flex min-h-button cursor-pointer items-center px-md py-sm text-body-strong text-text-primary ${focusRingClasses}`}
-          >
-            {deleteCopy.summary}
-          </summary>
-          <div className="flex flex-col gap-sm border-t border-border px-md py-md">
+        <Disclosure title={deleteCopy.summary}>
+          <div className="flex flex-col gap-sm">
             <p className="max-w-prose text-body text-text-secondary">{deleteCopy.body}</p>
             <form action={action}>
               <input type="hidden" name="type" value="deletion" />
@@ -230,7 +213,7 @@ export function RequestsPanel({
               </Button>
             </form>
           </div>
-        </details>
+        </Disclosure>
       )}
     </section>
   );

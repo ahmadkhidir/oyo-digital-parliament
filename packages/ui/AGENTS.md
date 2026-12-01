@@ -59,6 +59,7 @@ packages/ui/
     primitives/
       focus-ring.ts             the shared focus treatment
       button/                   one folder per component: component, unions, test
+      disclosure/
       field-error/
       field-label/
       notice/
@@ -199,11 +200,11 @@ and either is exported from the barrel with its test beside it.
   disabled; a client boundary is added only for transient state, focus management or gesture, sits at
   the smallest leaf that needs it, and never wraps a page, a list or a record block. Remove listeners,
   observers and timers on unmount.
-- **Look at the rendered result.** Run the application and view every declared state of every screen
-  that composes a changed component, at each declared device class, in both locales, with
-  Yoruba-length copy and a long submitted body. Judge hierarchy, spacing, type, contrast, depth,
-  overflow and whether the declared focus owns the first view. Fix what reads weak and look again. A
-  green build and a passing suite are the floor, not the bar.
+- **Look at the rendered result.** Run the application, drive it through Browse MCP, and view every
+  declared state of every screen that composes a changed component, at each declared device class, in
+  both locales, with Yoruba-length copy and a long submitted body. Judge hierarchy, spacing, type,
+  contrast, depth, overflow and whether the declared focus owns the first view. Fix what reads weak and
+  look again. A green build and a passing suite are the floor, not the bar.
 - **Presentation only; props are already resolved.** No fetch, server action, route handler, cookie or
   session read, cache, database client, clock or identifier generation, and no import from the domain,
   data or inference packages. The caller passes resolved data, permitted values and the role decision;
@@ -239,9 +240,10 @@ Then the audits below, each of which is a gate rather than a review note:
   pixel, no arbitrary utility value, and no hand-written shadow or duration outside
   `src/tokens/source.ts`.
 - **Accessibility.** The shared check runs over every state fixture in both token families and both
-  launch locales with zero violations. A manual keyboard pass covers focus order, the ring, the dialog
-  focus trap and return, and live-region announcement. Where a chart is added, every value is text in
-  the DOM, every series carries its marker, and nothing is hover-only or colour-only.
+  launch locales with zero violations. A manual pass through Browse MCP covers the rendered component
+  in its screens: focus order, the ring, the dialog focus trap and return, live-region announcement,
+  and contrast in both token families. Where a chart is added, every value is text in the DOM, every
+  series carries its marker, and nothing is hover-only or colour-only.
 - **Server render.** Every component renders through the server path with no client JavaScript. A new
   client boundary is named and justified in the pull request and carries its cleanup.
 - **Copy and format audit.** No visible string literal in shipped source, no locale API, no

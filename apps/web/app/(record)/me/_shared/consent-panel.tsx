@@ -7,7 +7,7 @@
  * bundled, never inferred and never required to keep the account.
  */
 import type { ReactNode } from 'react';
-import { Button, focusRingClasses } from '@odp/ui';
+import { Button, Disclosure, focusRingClasses } from '@odp/ui';
 import { CONSENT_PURPOSE_VALUES, type MyRecordConsent } from '@odp/domain';
 import { interpolate } from '../../../../lib/i18n/format';
 import type { LaunchLocale, Messages } from '../../../../messages';
@@ -24,13 +24,8 @@ export interface ConsentPanelProps {
 
 export function ConsentPanel({ copy, locale, consents, action }: ConsentPanelProps): ReactNode {
   return (
-    <details className="rounded-md border border-border">
-      <summary
-        className={`flex min-h-button cursor-pointer items-center px-md py-sm text-body-strong text-text-primary ${focusRingClasses}`}
-      >
-        {copy.summary}
-      </summary>
-      <div className="flex flex-col gap-lg border-t border-border px-md py-md">
+    <Disclosure title={copy.summary}>
+      <div className="flex flex-col gap-lg">
         <p className="max-w-prose text-small text-text-secondary">{copy.hint}</p>
         {CONSENT_PURPOSE_VALUES.map((purpose) => {
           const record = consents.find((consent) => consent.purpose === purpose) ?? null;
@@ -82,6 +77,6 @@ export function ConsentPanel({ copy, locale, consents, action }: ConsentPanelPro
           );
         })}
       </div>
-    </details>
+    </Disclosure>
   );
 }

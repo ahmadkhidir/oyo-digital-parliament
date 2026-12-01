@@ -18,7 +18,7 @@ export default async function DecisionQueueLoading() {
         {[0, 1, 2].map((index) => (
           <div
             key={index}
-            className="h-32 animate-pulse rounded-md bg-surface-muted motion-reduce:animate-none"
+            className="h-2xl animate-pulse rounded-md bg-surface-secondary motion-reduce:animate-none"
             aria-hidden="true"
           />
         ))}
@@ -27,7 +27,7 @@ export default async function DecisionQueueLoading() {
         {[0, 1, 2, 3, 4].map((index) => (
           <div
             key={index}
-            className="h-24 animate-pulse rounded-sm bg-surface-muted motion-reduce:animate-none"
+            className="h-2xl animate-pulse rounded-sm bg-surface-secondary motion-reduce:animate-none"
             aria-hidden="true"
           />
         ))}

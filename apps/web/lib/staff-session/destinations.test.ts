@@ -15,10 +15,9 @@ describe('admin destinations', () => {
     ]);
   });
 
-  it('gives the operator the queues, the credential panel and the flag panel', () => {
+  it('gives the operator the decision queue, the data-request queue and the operator panels', () => {
     expect(destinationsForRole('operator').map((entry) => entry.key)).toEqual([
       'queue',
-      'ward-review',
       'data-requests',
       'staff-credentials',
       'flags',

@@ -10,6 +10,11 @@
  * and never trusts this gate, because a matcher change or a refactor can silently drop its
  * coverage.
  *
+ * It also stamps the requested path on the internal request as `x-odp-pathname`. The record shell
+ * uses it to send a signed-out reader to sign-in with the page they were on, so a shared
+ * submission link returns to that submission (`screens/01` Edge Cases). The value is the path the
+ * router already received, never a query string: no personal data rides in it.
+ *
  * The cookie it checks is the member session's own name (`C-007`, `C-008`; the domain keeps the
  * constant off its root, so the transport spells it here and the test beside `lib/session` asserts
  * the spelling).
@@ -19,11 +24,15 @@ import { MEMBER_GATE_COOKIE, memberGateDecision } from './lib/session/gate';
 
 /** Runs the gate for one request. */
 export function proxy(request: NextRequest): NextResponse {
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-odp-pathname', request.nextUrl.pathname);
+
   const decision = memberGateDecision(
     request.nextUrl.pathname,
     request.cookies.get(MEMBER_GATE_COOKIE) !== undefined,
   );
-  if (decision.action === 'next') return NextResponse.next();
+  if (decision.action === 'next')
+    return NextResponse.next({ request: { headers: requestHeaders } });
 
   const url = request.nextUrl.clone();
   url.pathname = decision.to;
@@ -32,7 +41,7 @@ export function proxy(request: NextRequest): NextResponse {
   return NextResponse.redirect(url);
 }
 
-/** Only the member-only paths; every other request is untouched. */
+/** Every page and route, except the static files the framework serves itself. */
 export const config = {
-  matcher: ['/me', '/me/:path*', '/submit', '/submit/:path*'],
+  matcher: ['/((?!_next/static|_next/image|brand|fonts|favicon.ico).*)'],
 };

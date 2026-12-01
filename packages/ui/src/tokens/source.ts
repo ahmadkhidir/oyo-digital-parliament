@@ -239,6 +239,23 @@ export const spacing = {
 
 export type SpacingTokenName = keyof typeof spacing;
 
+/**
+ * Structural layout values the scales need but `branding.md` does not name.
+ *
+ * `none` is the zero reset every flat composition uses (`p-0`, `top-0`, `m-0`); without it the
+ * spacing namespace is reset to named tokens only, and those utilities silently disappear.
+ *
+ * The reading column is a layout width, not a design token: `max-w-prose` is restored in the
+ * application stylesheet from the same layout scale as the other `max-w-*` widths. `branding.md`
+ * requires a capped reading column but names no measure; the stylesheet carries that single
+ * structural decision beside the other restored layout widths.
+ */
+export const structuralLayout = {
+  none: 0,
+} as const;
+
+export type StructuralLayoutName = keyof typeof structuralLayout;
+
 /** Interactive sizing (`branding.md`, Sizing → Scales by device). */
 export const sizing = {
   'button-height': { mobile: 48, tablet: 44, desktop: 40 },

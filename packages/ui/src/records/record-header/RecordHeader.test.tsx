@@ -61,13 +61,24 @@ describe('RecordHeader', () => {
 
   it('places the ward link, and the sign-in action in both slots it declares', () => {
     render(<Header />);
-    expect(screen.getByRole('link', { name: 'Ward 12' })).toHaveAttribute('href', '/wards/ODP-012');
+    const wardLinks = screen.getAllByRole('link', { name: 'Ward 12' });
+    // The context line from tablet and the menu item on a phone are one destination.
+    expect(wardLinks.length).toBeGreaterThanOrEqual(1);
+    for (const link of wardLinks) {
+      expect(link).toHaveAttribute('href', '/wards/ODP-012');
+    }
     const signInLinks = screen.getAllByRole('link', { name: 'Sign in' });
-    // Fixed bottom right on mobile and inside the menu from tablet.
+    // The outline action from tablet and the menu item on a phone.
     expect(signInLinks).toHaveLength(2);
     for (const link of signInLinks) {
       expect(link).toHaveAttribute('href', '/sign-in');
     }
+  });
+
+  it('renders a resolved ward without a report route as quiet context, never a dead link', () => {
+    render(<Header ward={{ label: 'Ward 12' }} />);
+    expect(screen.queryByRole('link', { name: 'Ward 12' })).toBeNull();
+    expect(screen.getAllByText('Ward 12')).toHaveLength(2);
   });
 
   it('renders no sign-in slot when the visitor is signed in', () => {

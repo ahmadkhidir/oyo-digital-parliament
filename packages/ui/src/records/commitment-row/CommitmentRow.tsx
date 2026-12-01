@@ -1,11 +1,10 @@
 /**
  * Commitment Row — `docs/OyoDigitalParliament/screens.md`, Shared / Common Components.
  *
- * One commitment line, rendered as a list item the caller places inside a `<ul>`; the whole
- * row opens the submission it came from. The row states, in order: the commitment's reference
- * and pillar (the title), who owns it with its cost band and due date (the detail), the
- * author-withdrawn flag when there is one, and the commitment's current status as a
- * `StatusLabel` — word, then shape, then colour (`branding.md`, Status labels).
+ * One commitment line, rendered as a list item the caller places inside a `<ul>`. The row is a
+ * line in the register, not a card: a rule between rows, the reference and pillar at reading
+ * weight, the owner, cost band and due date beneath, and the status word with its marker at the
+ * end. The whole line opens the submission it came from.
  *
  * The detail, the flag and the status word are the caller's already-resolved slot props; the
  * component composes no sentence and truncates nothing.
@@ -38,10 +37,10 @@ export function CommitmentRow({
   status,
 }: CommitmentRowProps) {
   return (
-    <li>
+    <li className="border-b border-border last:border-b-0">
       <a
         href={href}
-        className={`flex min-h-button flex-col gap-xs rounded-md border border-border bg-surface px-md py-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 focus-visible:ring-offset-surface hover:bg-primary-100 ${focusRingClasses}`}
+        className={`flex flex-col gap-xs py-md hover:bg-primary-100 ${focusRingClasses}`}
       >
         {/* Title and status on one line; both may wrap on Yoruba-length text. */}
         <span className="flex flex-wrap items-baseline justify-between gap-sm">
@@ -50,7 +49,7 @@ export function CommitmentRow({
           </span>
           <StatusLabel statusKey={status.statusKey} word={status.word} />
         </span>
-        <span className="text-small text-text-secondary">{detail}</span>
+        <span className="max-w-prose text-small text-text-secondary">{detail}</span>
         {flag ? <span className="text-small text-text-secondary">{flag}</span> : null}
       </a>
     </li>

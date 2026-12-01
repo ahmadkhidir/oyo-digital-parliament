@@ -40,7 +40,8 @@ catalog:
   # N-API binding, so no toolchain is needed to install it.
   '@node-rs/argon2': 2.2.2
 
-  # Tests: Vitest, Testing Library, Playwright, axe (AGENTS.md Stack).
+  # Tests: Vitest and Testing Library (AGENTS.md Stack). Browser verification is agent-driven
+  # through Browse MCP, not a checked-in runner (ADR-008).
   vitest: 5.1.0
   # jsdom 30 and 31 require Node ^24.15; the workspace floor is Node 24.0 (`engines`), so the client
   # test environment is pinned to the newest major that runs on every permitted 24.x release.
@@ -48,8 +49,6 @@ catalog:
   '@testing-library/react': 16.3.3
   '@testing-library/jest-dom': 7.0.1
   '@testing-library/user-event': 14.6.12
-  '@playwright/test': 1.65.1
-  '@axe-core/playwright': 4.14.0
 
   # Lint and format: ESLint 9 flat config at the repository root, Prettier for formatting (ADR-003).
   # Every plugin is pinned here so a rule change is a deliberate version change, not a floating range.

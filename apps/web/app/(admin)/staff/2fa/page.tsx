@@ -153,7 +153,7 @@ export default async function StaffTotpPage({ searchParams }: TotpPageProps) {
           </form>
         ) : (
           <div className="flex flex-col gap-lg">
-            <div className="flex flex-col gap-sm rounded-sm border border-border p-md">
+            <div className="flex flex-col gap-sm rounded-md border border-border p-md">
               <h2 className="font-display text-h3 text-text-primary">{copy.secretLabel}</h2>
               <EnrolmentQr uri={enrolment.otpauthUri} label={copy.qrLabel} />
               <p className="text-small text-text-secondary">{copy.qrHint}</p>

@@ -53,7 +53,8 @@
   display: none;
 }
 
-/* Tailwind v4 resolves max-w-* to the spacing scale in this preset; restore the layout widths. */
+/* Layout widths. Tailwind v4 resolves max-w-* against the spacing scale in this theme; the app
+   restores the layout widths here, and the one responsive width the forms use. */
 .max-w-xs {
   max-width: 20rem;
 }
@@ -70,6 +71,11 @@
   max-width: 36rem;
 }
 .max-w-2xl {
+  max-width: 42rem;
+}
+/* The reading column: branding.md requires a capped measure but names no value. This uses the
+   same layout scale as the other restored widths; the screen composes it with max-w-prose. */
+.max-w-prose {
   max-width: 42rem;
 }
 .max-w-3xl {

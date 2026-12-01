@@ -242,8 +242,8 @@ export default async function DecisionQueuePage({ searchParams }: QueuePageProps
         ) : null}
       </section>
 
-      <form method="get" action="/admin/queue" className="flex flex-wrap items-end gap-md">
-        <div className="flex min-w-64 flex-col gap-xs">
+      <form method="get" action="/admin/queue" className="flex w-full flex-wrap items-end gap-md">
+        <div className="flex w-full max-w-xs flex-col gap-xs">
           <label htmlFor="queue-area" className="text-small text-text-primary">
             {copy.filterLabel}
           </label>
@@ -251,7 +251,7 @@ export default async function DecisionQueuePage({ searchParams }: QueuePageProps
             id="queue-area"
             name="area"
             defaultValue={areaValue ?? ''}
-            className="min-h-button rounded-sm border border-border bg-surface px-sm text-body text-text-primary"
+            className="min-h-button w-full rounded-md border border-border bg-surface px-sm text-body text-text-primary"
           >
             <option value="">{copy.filterAll}</option>
             {[...groups.entries()].map(([localGovernmentArea, entries]) => (
@@ -270,7 +270,7 @@ export default async function DecisionQueuePage({ searchParams }: QueuePageProps
         </div>
         <button
           type="submit"
-          className={`inline-flex min-h-button items-center rounded-sm border border-border px-md text-small text-text-primary hover:bg-surface-muted ${focusRingClasses}`}
+          className={`inline-flex min-h-button items-center rounded-sm border border-border px-md text-small text-text-primary hover:bg-primary-100 ${focusRingClasses}`}
         >
           {copy.filterApply}
         </button>
@@ -282,24 +282,23 @@ export default async function DecisionQueuePage({ searchParams }: QueuePageProps
         </Notice>
       ) : null}
 
-      <nav aria-label={copy.links}>
-        <ul className="flex flex-wrap gap-md">
-          {[
-            { href: '/admin/moderation', label: copy.moderationLink },
-            { href: '/admin/legal', label: copy.legalLink },
-            { href: '/admin/wards/review', label: copy.wardReviewLink },
-          ].map((link) => (
-            <li key={link.href}>
+      {/* Only shipped destinations are linked: the moderation log and legal review screens have not
+          landed in this slice, so a link here would answer 404. The ward review queue is response
+          staff's, not the operator's (`operations.md` least privilege). */}
+      {access.staff.role === 'response_staff' ? (
+        <nav aria-label={copy.links}>
+          <ul className="flex flex-wrap gap-md">
+            <li>
               <a
-                href={link.href}
+                href="/admin/wards/review"
                 className={`inline-flex min-h-button items-center text-small text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
               >
-                {link.label}
+                {copy.wardReviewLink}
               </a>
             </li>
-          ))}
-        </ul>
-      </nav>
+          </ul>
+        </nav>
+      ) : null}
 
       {view.empty ? (
         <Notice role="status" tone="info">

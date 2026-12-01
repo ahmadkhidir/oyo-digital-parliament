@@ -241,7 +241,7 @@ export default async function WardReviewPage({ searchParams }: WardReviewPagePro
           <div className="grid gap-xl desktop:grid-cols-5">
             <section aria-labelledby="queue-heading" className="desktop:col-span-2">
               <h2 id="queue-heading" className="text-h3 font-display text-text-primary">
-                {copy.heading}
+                {copy.descriptionsListHeading}
               </h2>
               <ul className="mt-sm flex flex-col divide-y divide-border border-y border-border">
                 {queue.reviews.map((entry) => (
@@ -249,9 +249,11 @@ export default async function WardReviewPage({ searchParams }: WardReviewPagePro
                     <a
                       href={`/admin/wards/review?review=${entry.review.id}`}
                       aria-current={entry.review.id === selected?.review.id ? 'true' : undefined}
-                      className={`flex flex-col gap-xs px-sm py-sm hover:bg-surface-muted ${focusRingClasses}`}
+                      className={`flex flex-col gap-xs px-sm py-sm hover:bg-primary-100 ${focusRingClasses}`}
                     >
-                      <span className="text-body text-text-primary">{entry.review.description}</span>
+                      <span className="text-body text-text-primary">
+                        {entry.review.description}
+                      </span>
                       <span className="text-small text-text-secondary">
                         {entry.review.localGovernmentArea ?? '—'} ·{' '}
                         {formatDate(locale, entry.review.createdAt)}
@@ -300,7 +302,7 @@ export default async function WardReviewPage({ searchParams }: WardReviewPagePro
                 ) : (
                   <ul className="mt-xs flex flex-wrap gap-sm text-small text-text-primary">
                     {selected.submissionReferences.map((reference) => (
-                      <li key={reference} className="rounded-sm border border-border px-sm py-xs">
+                      <li key={reference} className="rounded-md border border-border px-sm py-xs">
                         {reference}
                       </li>
                     ))}
@@ -325,7 +327,7 @@ export default async function WardReviewPage({ searchParams }: WardReviewPagePro
                       id="candidate-ward"
                       name="resolvedWardId"
                       required
-                      className="min-h-button rounded-sm border border-border bg-surface px-sm text-body text-text-primary"
+                      className="min-h-button rounded-md border border-border bg-surface px-sm text-body text-text-primary"
                     >
                       <option value="">{copy.chooseWard}</option>
                       {queue.candidateWards.map((ward) => (
@@ -356,7 +358,7 @@ export default async function WardReviewPage({ searchParams }: WardReviewPagePro
                     required
                     maxLength={500}
                     rows={3}
-                    className="rounded-sm border border-border bg-surface px-sm py-xs text-body text-text-primary"
+                    className="rounded-md border border-border bg-surface px-sm py-xs text-body text-text-primary"
                   />
                   <GuardedSubmit
                     variant="outline"
@@ -384,7 +386,7 @@ export default async function WardReviewPage({ searchParams }: WardReviewPagePro
               <li key={residence.memberId}>
                 <details>
                   <summary
-                    className={`flex cursor-pointer flex-col gap-xs px-sm py-sm hover:bg-surface-muted ${focusRingClasses}`}
+                    className={`flex cursor-pointer flex-col gap-xs px-sm py-sm hover:bg-primary-100 ${focusRingClasses}`}
                   >
                     <span className="text-body text-text-primary">{residence.displayName}</span>
                     <span className="text-small text-text-secondary">
@@ -424,7 +426,7 @@ export default async function WardReviewPage({ searchParams }: WardReviewPagePro
                         id={`residence-method-${residence.memberId}`}
                         name="method"
                         required
-                        className="min-h-button rounded-sm border border-border bg-surface px-sm text-body text-text-primary"
+                        className="min-h-button rounded-md border border-border bg-surface px-sm text-body text-text-primary"
                       >
                         <option value="ward_confirmation">{copy.methods.ward_confirmation}</option>
                         <option value="organiser_attestation">

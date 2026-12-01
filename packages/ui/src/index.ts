@@ -15,6 +15,7 @@ export { TextInput, type TextInputProps } from './primitives/text-input/TextInpu
 export { FieldLabel, type FieldLabelProps } from './primitives/field-label/FieldLabel';
 export { FieldError, type FieldErrorProps } from './primitives/field-error/FieldError';
 export { Notice, type NoticeProps, type NoticeTone } from './primitives/notice/Notice';
+export { Disclosure, type DisclosureProps } from './primitives/disclosure/Disclosure';
 export { focusRingClasses } from './primitives/focus-ring';
 
 // Record components (`screens.md`, Shared / Common Components).

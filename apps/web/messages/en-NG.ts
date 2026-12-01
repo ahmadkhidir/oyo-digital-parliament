@@ -365,9 +365,9 @@ export const enNG = {
         out_of_area: 'Outside the ward',
       },
       decisions: {
-        commit: 'Commit',
-        decline: 'Decline',
-        refer: 'Refer',
+        commit: 'Committed',
+        decline: 'Declined',
+        refer: 'Referred',
       },
     },
     heldItems: {
@@ -778,7 +778,7 @@ export const enNG = {
         confirm: 'Reset the credential',
         cancel: 'Go back',
         applied:
-          'Reset applied. {count} session(s) ended. The staff member must enrol a second factor again before returning to work.',
+          'Reset applied. Sessions ended: {count}. The staff member must enrol a second factor again before returning to work.',
         self: 'You cannot reset your own credential here. A second operator must do it.',
         errorHeading: 'The reset could not be applied',
         errorBody:
@@ -878,9 +878,10 @@ export const enNG = {
       heading: 'Ward review queue',
       workType: 'Work type',
       descriptionsTab: 'Descriptions',
+      descriptionsListHeading: 'Descriptions awaiting review',
       residencesTab: 'Residences',
-      count: '{count} description(s) waiting',
-      residencesCount: '{count} residence(s) waiting',
+      count: 'Descriptions waiting: {count}',
+      residencesCount: 'Residences waiting: {count}',
       empty: 'Nothing is waiting for review.',
       emptyDates: 'The queue covers every description received so far.',
       residenceListHeading: 'Members awaiting a residence review',
@@ -935,7 +936,7 @@ export const enNG = {
       checked:
         'The residence is checked. The member now appears as Checked on their submissions and backings.',
       residenceRejected: 'The residence review was rejected. The member remains Registered.',
-      moved: '{moved} submission(s) moved; {unchanged} already carried a ward.',
+      moved: 'Submissions moved: {moved}; already carrying a ward: {unchanged}.',
       descriptionInvalid:
         'The description was not recorded. Choose a candidate ward to resolve it, or give a reason to reject it.',
       reviewMissing:
@@ -974,7 +975,7 @@ export const enNG = {
       overdueNotice:
         'Overdue items sit at the top of the list. Each one is an answer the campaign has not kept in time.',
       empty: 'Nothing is waiting for a decision.',
-      emptyDates: 'The queue is clear as at {time}.',
+      emptyDates: 'The queue is clear. {time}',
       filteredEmpty: 'No submission matches {filter}.',
       clearFilter: 'Clear the filter',
       filterLabel: 'Ward or local government area',
@@ -1560,6 +1561,7 @@ export const enNG = {
     results: {
       countOne: 'One commitment matches these filters.',
       countOther: '{count} commitments match these filters.',
+      countAllOne: 'One commitment is in the register.',
       countAll: '{count} commitments are in the register.',
     },
     ledgerLink: 'Read the declined and unanswered ledger',

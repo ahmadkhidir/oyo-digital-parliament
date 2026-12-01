@@ -139,111 +139,113 @@ export default async function WardPage({ searchParams }: WardPageProps) {
   const errors = errorsFor(copy, reason);
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-lg px-md py-xl">
-      <h1 className="text-h1 text-text-primary">{copy.heading}</h1>
-      <p className="text-body text-text-secondary">{copy.intro}</p>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-lg px-lg py-2xl">
+      <div className="flex max-w-2xl flex-col gap-lg">
+        <h1 className="font-display text-display text-text-primary">{copy.heading}</h1>
+        <p className="text-body text-text-secondary">{copy.intro}</p>
 
-      {errors.whole === undefined ? null : (
-        <div
-          role="alert"
-          className="border border-border bg-surface px-md py-sm text-body text-text-primary"
-        >
-          {errors.whole}
-        </div>
-      )}
-
-      {/* Confirmed: the ward already on the record (`screens/05` Confirmed). */}
-      {recordedWard === null || member.wardStatus !== 'resolved' ? null : (
-        <section
-          aria-labelledby="ward-recorded"
-          className="border border-primary-300 bg-primary-100 px-md py-md text-primary-900"
-        >
-          <h2 id="ward-recorded" className="text-h3 text-primary-900">
-            {copy.recordedHeading}
-          </h2>
-          <p className="mt-xs text-body">
-            {interpolate(copy.recordedBody, { ward: recordedWard.name })}
-          </p>
-          <a
-            href="/"
-            className="mt-sm inline-block text-small text-primary-700 underline underline-offset-2"
+        {errors.whole === undefined ? null : (
+          <div
+            role="alert"
+            className="border border-border bg-surface px-md py-sm text-body text-text-primary"
           >
-            {copy.sentContinue}
-          </a>
-        </section>
-      )}
+            {errors.whole}
+          </div>
+        )}
 
-      {/* Submitted: "None of these" queued the description (`C-011` unresolved branch). */}
-      {queued ? (
-        <section
-          aria-labelledby="ward-sent"
-          className="border border-border bg-surface px-md py-md"
-        >
-          <h2 id="ward-sent" className="text-h3 text-text-primary">
-            {copy.sentHeading}
-          </h2>
-          <p className="mt-xs text-body text-text-secondary">{copy.sentBody}</p>
-          <a
-            href="/"
-            className="mt-sm inline-block text-small text-primary-500 underline underline-offset-2"
+        {/* Confirmed: the ward already on the record (`screens/05` Confirmed). */}
+        {recordedWard === null || member.wardStatus !== 'resolved' ? null : (
+          <section
+            aria-labelledby="ward-recorded"
+            className="border border-primary-300 bg-primary-100 px-md py-md text-primary-900"
           >
-            {copy.sentContinue}
-          </a>
-        </section>
-      ) : null}
+            <h2 id="ward-recorded" className="text-h3 text-primary-900">
+              {copy.recordedHeading}
+            </h2>
+            <p className="mt-xs text-body">
+              {interpolate(copy.recordedBody, { ward: recordedWard.name })}
+            </p>
+            <a
+              href="/"
+              className="mt-sm inline-block text-small text-primary-700 underline underline-offset-2"
+            >
+              {copy.sentContinue}
+            </a>
+          </section>
+        )}
 
-      <WardForm
-        action={confirmWardAction}
-        idempotencyKey={randomUUID()}
-        localGovernmentAreas={localGovernmentAreas ?? []}
-        defaults={{
-          description: echo?.description ?? '',
-          localGovernmentArea: echo?.localGovernmentArea ?? '',
-        }}
-        copy={{
-          areaLabel: copy.areaLabel,
-          areaHint: copy.areaHint,
-          areaPlaceholder: copy.areaPlaceholder,
-          descriptionLabel: copy.descriptionLabel,
-          descriptionHint: copy.descriptionHint,
-          descriptionPlaceholder: copy.descriptionPlaceholder,
-          suggesting: copy.suggesting,
-          candidatesLegend: copy.candidatesLegend,
-          candidateOption: copy.candidateOption,
-          noCandidates: copy.noCandidates,
-          candidateError: copy.candidateError,
-          areaRequired: copy.areaRequired,
-          confirm: copy.confirm,
-          confirming: copy.confirming,
-          noneOfThese: copy.noneOfThese,
-          noneOfTheseHint: copy.noneOfTheseHint,
-          offline: copy.offline,
-          offlineSubmit: copy.offlineSubmit,
-        }}
-        {...(errors.description === undefined &&
-        errors.localGovernmentArea === undefined &&
-        errors.choice === undefined
-          ? {}
-          : {
-              errors: {
-                ...(errors.description === undefined ? {} : { description: errors.description }),
-                ...(errors.localGovernmentArea === undefined
-                  ? {}
-                  : { localGovernmentArea: errors.localGovernmentArea }),
-                ...(errors.choice === undefined ? {} : { choice: errors.choice }),
-              },
-            })}
-        referenceUnavailable={referenceUnavailable}
-      />
+        {/* Submitted: "None of these" queued the description (`C-011` unresolved branch). */}
+        {queued ? (
+          <section
+            aria-labelledby="ward-sent"
+            className="border border-border bg-surface px-md py-md"
+          >
+            <h2 id="ward-sent" className="text-h3 text-text-primary">
+              {copy.sentHeading}
+            </h2>
+            <p className="mt-xs text-body text-text-secondary">{copy.sentBody}</p>
+            <a
+              href="/"
+              className="mt-sm inline-block text-small text-primary-500 underline underline-offset-2"
+            >
+              {copy.sentContinue}
+            </a>
+          </section>
+        ) : null}
 
-      {/* The unresolved note: a static statement that the resident is not blocked (`screens/05`). */}
-      <aside
-        aria-label={copy.unresolvedHeading}
-        className="border border-border bg-surface px-md py-sm"
-      >
-        <p className="text-body-strong text-text-primary">{copy.unresolvedHeading}</p>
-        <p className="mt-xs text-body text-text-secondary">{copy.unresolvedNote}</p>
-      </aside>
+        <WardForm
+          action={confirmWardAction}
+          idempotencyKey={randomUUID()}
+          localGovernmentAreas={localGovernmentAreas ?? []}
+          defaults={{
+            description: echo?.description ?? '',
+            localGovernmentArea: echo?.localGovernmentArea ?? '',
+          }}
+          copy={{
+            areaLabel: copy.areaLabel,
+            areaHint: copy.areaHint,
+            areaPlaceholder: copy.areaPlaceholder,
+            descriptionLabel: copy.descriptionLabel,
+            descriptionHint: copy.descriptionHint,
+            descriptionPlaceholder: copy.descriptionPlaceholder,
+            suggesting: copy.suggesting,
+            candidatesLegend: copy.candidatesLegend,
+            candidateOption: copy.candidateOption,
+            noCandidates: copy.noCandidates,
+            candidateError: copy.candidateError,
+            areaRequired: copy.areaRequired,
+            confirm: copy.confirm,
+            confirming: copy.confirming,
+            noneOfThese: copy.noneOfThese,
+            noneOfTheseHint: copy.noneOfTheseHint,
+            offline: copy.offline,
+            offlineSubmit: copy.offlineSubmit,
+          }}
+          {...(errors.description === undefined &&
+          errors.localGovernmentArea === undefined &&
+          errors.choice === undefined
+            ? {}
+            : {
+                errors: {
+                  ...(errors.description === undefined ? {} : { description: errors.description }),
+                  ...(errors.localGovernmentArea === undefined
+                    ? {}
+                    : { localGovernmentArea: errors.localGovernmentArea }),
+                  ...(errors.choice === undefined ? {} : { choice: errors.choice }),
+                },
+              })}
+          referenceUnavailable={referenceUnavailable}
+        />
+
+        {/* The unresolved note: a static statement that the resident is not blocked (`screens/05`). */}
+        <aside
+          aria-label={copy.unresolvedHeading}
+          className="border border-border bg-surface px-md py-sm"
+        >
+          <p className="text-body-strong text-text-primary">{copy.unresolvedHeading}</p>
+          <p className="mt-xs text-body text-text-secondary">{copy.unresolvedNote}</p>
+        </aside>
+      </div>
     </div>
   );
 }

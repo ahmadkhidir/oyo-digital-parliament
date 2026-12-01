@@ -15,7 +15,6 @@
  * arrive already translated. It is a Server Component and renders with scripting disabled.
  */
 import type { ReactNode } from 'react';
-import { BrandMark } from './brand-mark';
 
 export interface EntryScreenProps {
   /** The screen's title, already translated; the page's only `h1`. */
@@ -45,7 +44,6 @@ export function EntryScreen({
       <div className="flex flex-col gap-xl desktop:grid desktop:grid-cols-3 desktop:gap-2xl">
         <aside className="hidden desktop:block">
           <div className="sticky top-xl flex flex-col gap-lg">
-            <BrandMark className="size-2xl" />
             <p className="font-display text-h2 text-text-primary">{tagline}</p>
             {index}
             <p className="border-t border-border pt-md text-caption text-text-secondary">

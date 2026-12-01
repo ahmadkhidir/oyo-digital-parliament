@@ -80,84 +80,88 @@ export function SubmitScreen(props: SubmitScreenProps): ReactNode {
   const copy = getMessages(props.locale).submit;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-xl px-lg py-xl">
-      <header className="flex flex-col gap-sm border-b border-border pb-md">
-        <h1 className="font-display text-display text-text-primary">{copy.heading}</h1>
-        <p className="max-w-prose text-body text-text-secondary">{copy.intro}</p>
-        <p className="max-w-prose text-small text-text-secondary">{copy.requiredNote}</p>
-        <p className="text-small text-text-secondary">
-          <span className="text-body-strong">{copy.wardLabel}: </span>
-          {props.wardResolved ? (
-            <span>{props.wardLabel}</span>
-          ) : (
-            <a href="/join/ward" className="underline underline-offset-2">
-              {props.wardLabel}
-            </a>
-          )}
-        </p>
-      </header>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-2xl px-lg py-2xl">
+      <div className="grid gap-xl desktop:grid-cols-3">
+        <header className="flex flex-col gap-sm desktop:col-span-1">
+          <h1 className="font-display text-display text-text-primary">{copy.heading}</h1>
+          <p className="max-w-prose text-body text-text-secondary">{copy.intro}</p>
+          <p className="max-w-prose text-small text-text-secondary">{copy.requiredNote}</p>
+          <p className="text-small text-text-secondary">
+            <span className="text-body-strong">{copy.wardLabel}: </span>
+            {props.wardResolved ? (
+              <span>{props.wardLabel}</span>
+            ) : (
+              <a href="/join/ward" className="underline underline-offset-2">
+                {props.wardLabel}
+              </a>
+            )}
+          </p>
+        </header>
 
-      {props.errorState ? (
-        <Notice
-          tone="error"
-          role="alert"
-          title={copy.errorHeading}
-          action={
-            <a
-              href="/submit"
-              className="inline-flex min-h-button items-center underline underline-offset-2"
+        <div className="flex flex-col gap-lg desktop:col-span-2">
+          {props.errorState ? (
+            <Notice
+              tone="error"
+              role="alert"
+              title={copy.errorHeading}
+              action={
+                <a
+                  href="/submit"
+                  className="inline-flex min-h-button items-center underline underline-offset-2"
+                >
+                  {copy.retry}
+                </a>
+              }
             >
-              {copy.retry}
-            </a>
-          }
-        >
-          {copy.errorBody}
-        </Notice>
-      ) : null}
-
-      {props.notice === null ? null : <AttemptNotice notice={props.notice} />}
-
-      {props.errorState ? null : props.panel !== null ? (
-        <SubmissionOutcome copy={copy} panel={props.panel} />
-      ) : props.sheet !== null ? (
-        <SimilarSubmissionSheet
-          copy={copy}
-          fields={props.fields}
-          candidates={props.sheet.candidates}
-          echoKey={props.sheet.echoKey}
-          backKeys={props.sheet.backKeys}
-          continueIdempotencyKey={props.sheet.continueIdempotencyKey}
-          backAction={props.backAction}
-          continueAction={props.continueAction}
-        />
-      ) : (
-        <>
-          {props.draftRestored ? (
-            <Notice tone="neutral" role="status">
-              {copy.draftRestored}
+              {copy.errorBody}
             </Notice>
           ) : null}
-          <SubmissionForm
-            action={props.action}
-            saveAction={props.saveAction}
-            copy={copy}
-            defaults={props.fields}
-            fieldErrors={props.fieldErrors}
-            idempotencyKey={props.idempotencyKey}
-            outOfAreaConfirmation={props.outOfAreaConfirmation}
-            restoreLocal={props.restoreLocal}
-          />
-          {props.draftId === null ? null : (
-            <form action={props.discardAction} className="flex flex-col gap-xs">
-              <input type="hidden" name="draftId" value={props.draftId} readOnly />
-              <Button type="submit" variant="outline">
-                {copy.discardDraft}
-              </Button>
-              <p className="text-small text-text-secondary">{copy.discardHint}</p>
-            </form>
+
+          {props.notice === null ? null : <AttemptNotice notice={props.notice} />}
+
+          {props.errorState ? null : props.panel !== null ? (
+            <SubmissionOutcome copy={copy} panel={props.panel} />
+          ) : props.sheet !== null ? (
+            <SimilarSubmissionSheet
+              copy={copy}
+              fields={props.fields}
+              candidates={props.sheet.candidates}
+              echoKey={props.sheet.echoKey}
+              backKeys={props.sheet.backKeys}
+              continueIdempotencyKey={props.sheet.continueIdempotencyKey}
+              backAction={props.backAction}
+              continueAction={props.continueAction}
+            />
+          ) : (
+            <>
+              {props.draftRestored ? (
+                <Notice tone="neutral" role="status">
+                  {copy.draftRestored}
+                </Notice>
+              ) : null}
+              <SubmissionForm
+                action={props.action}
+                saveAction={props.saveAction}
+                copy={copy}
+                defaults={props.fields}
+                fieldErrors={props.fieldErrors}
+                idempotencyKey={props.idempotencyKey}
+                outOfAreaConfirmation={props.outOfAreaConfirmation}
+                restoreLocal={props.restoreLocal}
+              />
+              {props.draftId === null ? null : (
+                <form action={props.discardAction} className="flex flex-col gap-xs">
+                  <input type="hidden" name="draftId" value={props.draftId} readOnly />
+                  <Button type="submit" variant="outline">
+                    {copy.discardDraft}
+                  </Button>
+                  <p className="text-small text-text-secondary">{copy.discardHint}</p>
+                </form>
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
+      </div>
     </div>
   );
 }

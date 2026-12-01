@@ -82,7 +82,7 @@ export function ResidenceDecisionFields({ memberId, copy }: ResidenceDecisionFie
         maxLength={1000}
         required={refusing}
         aria-describedby={hintId}
-        className="rounded-sm border border-border bg-surface px-sm py-xs text-body text-text-primary"
+        className="rounded-md border border-border bg-surface px-sm py-xs text-body text-text-primary"
       />
     </>
   );

@@ -75,7 +75,7 @@ function SignInNumberBody({
       </fieldset>
       <div className="mt-lg">
         <GuardedSubmit
-          variant="outline"
+          variant="primary"
           className="w-full"
           label={copy.sendCode}
           sendingLabel={copy.sending}

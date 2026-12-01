@@ -32,11 +32,11 @@ export function DecisionReasonBlock({
   supersededDecision,
 }: DecisionReasonBlockProps) {
   return (
-    <section className="rounded-md border border-border bg-surface p-md shadow-sm">
+    <section className="border-t border-border pt-sm">
       <h3 className="font-display text-h3 text-text-primary">{decision}</h3>
       <p className="mt-xs text-small text-text-secondary">{signatory}</p>
       {/* The reason in full: no disclosure, no line clamp, no truncation. */}
-      <div className="mt-sm text-body text-text-primary">{reason}</div>
+      <div className="mt-sm max-w-prose text-body text-text-primary">{reason}</div>
       {supersededWord && supersededDecision ? (
         <p className="mt-md border-t border-border pt-sm text-small text-text-secondary">
           <span className="text-caption">{supersededWord}</span> <span>{supersededDecision}</span>

@@ -36,21 +36,23 @@ function Totals({
   return (
     <section
       aria-labelledby="register-totals"
-      className="rounded-md border border-border bg-surface p-md shadow-sm"
+      className="flex flex-col gap-sm border-y border-border py-lg"
     >
-      <h2 id="register-totals" className="font-display text-h3 text-text-primary">
-        {heading}
-      </h2>
-      <dl className="mt-sm flex flex-wrap gap-x-xl gap-y-md">
+      <div className="flex flex-wrap items-baseline justify-between gap-sm">
+        <h2 id="register-totals" className="font-display text-h3 text-text-primary">
+          {heading}
+        </h2>
+        {asAt === null ? null : <p className="text-small text-text-secondary">{asAt}</p>}
+      </div>
+      <dl className="flex flex-wrap gap-x-xl gap-y-md">
         {totals.map((total) => (
           <div key={total.label} className="flex flex-col gap-xs">
             <dt className="text-caption text-text-secondary">{total.label}</dt>
-            <dd className="text-h3 text-text-primary">{total.value}</dd>
+            <dd className="font-display text-h2 text-text-primary">{total.value}</dd>
           </div>
         ))}
       </dl>
-      {asAt === null ? null : <p className="mt-sm text-small text-text-secondary">{asAt}</p>}
-      <p className="mt-sm max-w-prose text-small text-text-secondary">{note}</p>
+      <p className="max-w-prose text-small text-text-secondary">{note}</p>
     </section>
   );
 }
@@ -69,17 +71,21 @@ function FilterForm({
   readonly choices: WardFilterChoices | null;
   readonly wardUnavailable: boolean;
 }): ReactNode {
-  const selectClasses = `h-input rounded-md border border-border bg-surface px-sm text-body text-text-primary ${focusRingClasses}`;
+  const selectClasses = `h-input w-full rounded-md border border-border bg-surface px-sm text-body text-text-primary ${focusRingClasses}`;
 
   return (
-    <section aria-labelledby="register-filters" className="flex flex-col gap-sm">
+    <section aria-labelledby="register-filters" className="flex flex-col gap-md">
       <h2 id="register-filters" className="font-display text-h3 text-text-primary">
         {copy.filters.heading}
       </h2>
       {wardUnavailable ? (
         <p className="max-w-prose text-small text-text-secondary">{copy.filters.wardUnavailable}</p>
       ) : null}
-      <form method="get" action="/commitments" className="flex flex-wrap items-end gap-md">
+      <form
+        method="get"
+        action="/commitments"
+        className="grid items-end gap-md tablet:grid-cols-2 desktop:grid-cols-4"
+      >
         {choices === null ? null : (
           <>
             <div className="flex flex-col gap-xs">
@@ -156,9 +162,11 @@ function FilterForm({
             ))}
           </select>
         </div>
-        <Button variant="secondary" type="submit">
-          {copy.filters.apply}
-        </Button>
+        <div className="flex items-end tablet:col-span-2 desktop:col-span-4 desktop:justify-end">
+          <Button variant="secondary" type="submit" className="w-full tablet:w-fit">
+            {copy.filters.apply}
+          </Button>
+        </div>
       </form>
     </section>
   );
@@ -292,8 +300,8 @@ export function CommitmentRegisterScreen({
 
   if (state.kind === 'error') {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-lg px-lg py-xl">
-        <h1 className="font-display text-h1 text-text-primary">{copy.heading}</h1>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-2xl px-lg py-2xl">
+        <h1 className="font-display text-display text-text-primary">{copy.heading}</h1>
         <Notice
           tone="error"
           role="alert"
@@ -315,8 +323,8 @@ export function CommitmentRegisterScreen({
 
   if (state.kind === 'invalid') {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-lg px-lg py-xl">
-        <h1 className="font-display text-h1 text-text-primary">{copy.heading}</h1>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-2xl px-lg py-2xl">
+        <h1 className="font-display text-display text-text-primary">{copy.heading}</h1>
         <Notice
           tone="warning"
           role="alert"
@@ -339,9 +347,9 @@ export function CommitmentRegisterScreen({
   const { view } = state;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-xl px-lg py-xl">
-      <header className="flex flex-col gap-sm">
-        <h1 className="font-display text-h1 text-text-primary">{view.heading}</h1>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-2xl px-lg py-2xl">
+      <header className="flex flex-col gap-md">
+        <h1 className="font-display text-display text-text-primary">{view.heading}</h1>
         <p className="max-w-prose text-body text-text-secondary">{view.intro}</p>
       </header>
 
@@ -397,15 +405,18 @@ export function CommitmentRegisterScreen({
       ) : null}
 
       {state.kind === 'empty' ? (
-        <section aria-labelledby="register-empty" className="flex flex-col gap-sm">
-          <h2 id="register-empty" className="font-display text-h3 text-text-primary">
+        <section
+          aria-labelledby="register-empty"
+          className="flex flex-col gap-md rounded-md border border-primary-300 bg-primary-100 p-lg"
+        >
+          <h2 id="register-empty" className="font-display text-h3 text-primary-900">
             {copy.states.emptyHeading}
           </h2>
-          <p className="max-w-prose text-body text-text-secondary">{copy.states.emptyBody}</p>
+          <p className="max-w-prose text-body text-primary-900">{copy.states.emptyBody}</p>
           <ActiveFilters copy={copy} view={view} />
           <a
             href={view.clearHref}
-            className={`inline-flex min-h-button w-fit items-center underline underline-offset-2 ${focusRingClasses}`}
+            className={`inline-flex min-h-button w-fit items-center text-primary-900 underline underline-offset-2 ${focusRingClasses}`}
           >
             {view.clearLabel}
           </a>

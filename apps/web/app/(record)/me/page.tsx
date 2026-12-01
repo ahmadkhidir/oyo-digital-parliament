@@ -82,13 +82,13 @@ function PageFrame({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-xl px-lg py-xl">
-      <header className="flex flex-col gap-sm border-b border-border pb-md">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-2xl px-lg py-2xl">
+      <header className="flex flex-col gap-md">
         <h1 className="font-display text-display text-text-primary">{copy.heading}</h1>
         <p className="max-w-prose text-body text-text-secondary">{copy.intro}</p>
       </header>
       {children}
-      <footer className="flex flex-wrap items-center justify-between gap-md border-t border-border pt-md">
+      <footer className="flex flex-wrap items-center justify-between gap-md border-t border-border pt-lg">
         <a
           href="/privacy"
           className={`inline-flex min-h-button items-center text-small text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
@@ -243,6 +243,17 @@ export default async function MyRecordPage({ searchParams }: MyRecordPageProps) 
         </Notice>
       )}
 
+      <SubmissionsPanel
+        copy={copy}
+        submissions={record.submissions}
+        pagination={{
+          olderHref: result.nextCursor === null ? null : olderSubmissionsHref(result.nextCursor),
+          latestHref: cursor === null ? null : LATEST_SUBMISSIONS_HREF,
+        }}
+      />
+      <HeldItemsPanel copy={copy} heldItems={record.heldItems} />
+      <BackingsPanel copy={copy} backings={record.heldBackings} />
+
       <AccountPanel
         copy={copy}
         locale={locale}
@@ -259,16 +270,6 @@ export default async function MyRecordPage({ searchParams }: MyRecordPageProps) 
         heldItemCount={record.heldItems.length}
       />
 
-      <SubmissionsPanel
-        copy={copy}
-        submissions={record.submissions}
-        pagination={{
-          olderHref: result.nextCursor === null ? null : olderSubmissionsHref(result.nextCursor),
-          latestHref: cursor === null ? null : LATEST_SUBMISSIONS_HREF,
-        }}
-      />
-      <HeldItemsPanel copy={copy} heldItems={record.heldItems} />
-      <BackingsPanel copy={copy} backings={record.heldBackings} />
       <ConsentPanel
         copy={copy.consent}
         locale={locale}

@@ -187,7 +187,7 @@ export function CheckboxField(props: CheckboxFieldProps): ReactNode {
           disabled={disabled}
           aria-invalid={error === undefined ? undefined : true}
           aria-describedby={error === undefined ? hintId : errorId}
-          className={`mt-1 size-4 rounded-sm border-border ${focusRingClasses}`}
+          className={`mt-xs size-icon rounded-sm border-border ${focusRingClasses}`}
         />
         <label htmlFor={id} className="text-body text-text-primary">
           {label}
@@ -237,7 +237,7 @@ export function RadioGroup(props: RadioGroupProps): ReactNode {
               onChange={() => onChange(choice.value)}
               disabled={disabled}
               aria-describedby={error === undefined ? hintId : `${hintId} ${errorId}`}
-              className={`mt-1 size-4 border-border ${focusRingClasses}`}
+              className={`mt-xs size-icon border-border ${focusRingClasses}`}
             />
             <div className="flex flex-col">
               <label htmlFor={`${name}-${choice.value}`} className="text-body text-text-primary">
