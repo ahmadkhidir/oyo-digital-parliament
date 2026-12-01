@@ -15,12 +15,22 @@
  * `C-009` until the cursor runs out, because a filter that hid wards with no commitments would hide
  * exactly the absence the register exists to show (`screens/08-commitment-register.md`, Edge Cases).
  */
-import { createReportingRepository, type DatabaseHandle, type Executor } from '@odp/db';
+import {
+  createAnalyticsEventRepository,
+  createAuditEventRepository,
+  createCommitmentRepository,
+  createDecisionRepository,
+  createReportingRepository,
+  type DatabaseHandle,
+  type Executor,
+} from '@odp/db';
 import {
   listWards,
   readCommitmentRegister,
   readPublicLedger,
   searchSubmissions,
+  type CommitmentAnalyticsPort,
+  type CommitmentPorts,
   type ReadCommitmentRegisterInput,
   type ReadCommitmentRegisterResult,
   type ReadPublicLedgerInput,
@@ -30,7 +40,11 @@ import {
   type SearchSubmissionsResult,
 } from '@odp/domain';
 import type { Platform } from '@odp/platform';
+import type { LaunchLocale } from '../../../../messages';
 import { getMemberDependencies } from '../../../../lib/identity/ports';
+import { presentedStaffSessionToken } from '../../../../lib/staff-session/cookies';
+import { readStaffAccess } from '../../../../lib/staff-session/session';
+import { createDurableAnalyticsSink, createTelemetryDispatcher } from '../../../../lib/telemetry';
 import { buildWardReadPorts } from '../../../(entry)/join/ward/_lib/runtime';
 
 /** Everything the three record screens receive from the identity composition root. */
@@ -169,4 +183,128 @@ export async function listWardChoices(
     cursor = result.nextCursor;
   }
   return { ok: true, choices: { wards: choices, areas: [...areas] } };
+}
+
+/**
+ * The response-staff identity behind the register's Staff mode (`screens/08`, `C-045`, `C-092`).
+ *
+ * Only a satisfied staff session holding the response role reaches the status controls. A signed-out
+ * visitor, a signed-in member, a colleague in another role and an unreachable session store all
+ * answer `null`, which is the screen's No permission state: the register as everyone else reads it.
+ * The page renders a boolean, never a staff name, and the action re-resolves the same fact at its own
+ * boundary rather than trusting the rendered control.
+ */
+export async function resolveRegisterStaff(): Promise<{ readonly staffId: string } | null> {
+  // The cookie read is the cheap check: a public read with no staff cookie never composes the staff
+  // console's bundle or touches its session store.
+  if ((await presentedStaffSessionToken()) === null) return null;
+  try {
+    const access = await readStaffAccess();
+    return access.kind === 'ready' && access.staff.role === 'response_staff'
+      ? { staffId: access.staff.id }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The analytics identity prefix `C-089` requires. */
+const ANALYTICS_USER_PREFIX = 'usr';
+
+/** A staff identifier in the `C-001` form. */
+const STAFF_ID_PATTERN = /^stf_([0-9A-Z]{4,26})$/;
+
+/** The release string every `C-089` envelope carries. */
+const APP_VERSION = '2026.11.0';
+
+/**
+ * The pseudonymous analytics identity of one staff member.
+ *
+ * `C-089` types `user_id` as `usr_` while the record names a staff member `stf_`; the convention is
+ * to keep the opaque body and change the prefix, exactly as `analyticsUserIdFor` does for members.
+ *
+ * @param staffId - The `stf_` identifier the commitment module names as the subject.
+ */
+export function analyticsUserIdForStaff(staffId: string): string {
+  const match = STAFF_ID_PATTERN.exec(staffId);
+  return match === null ? staffId : `${ANALYTICS_USER_PREFIX}_${match[1]}`;
+}
+
+/** What the commitment event adapter needs from the deployable. */
+interface CommitmentAnalyticsOptions {
+  readonly executor: Executor;
+  readonly locale: LaunchLocale;
+  readonly clock: { now(): Date };
+  readonly identifiers: { next(prefix: string): string };
+  readonly correlationId?: string;
+}
+
+/**
+ * The commitment module's product-event emitter (`EVT-028`, `C-089`).
+ *
+ * The domain hands over the taxonomy-checked name and properties plus the staff subject; this adapter
+ * supplies the clock, the opaque session identifier, the release and the locale, and stores through
+ * the durable sink. A refusal or an unreachable store is reported and buffered, never thrown into the
+ * status change that produced it (`C-089`).
+ */
+function createCommitmentAnalytics(options: CommitmentAnalyticsOptions): CommitmentAnalyticsPort {
+  const sink = createDurableAnalyticsSink(createAnalyticsEventRepository(options.executor));
+  return {
+    async emit(event) {
+      const dispatcher = createTelemetryDispatcher({
+        context: {
+          // `C-089` requires a `session_id`; the staff session token is a credential and never leaves
+          // the transport, so the event carries an opaque identifier minted for it.
+          sessionId: options.identifiers.next('ses'),
+          userId: analyticsUserIdForStaff(event.subject.staffId),
+          anonymousId: null,
+          locale: options.locale,
+          ...(options.correlationId === undefined ? {} : { correlationId: options.correlationId }),
+        },
+        sink,
+        clock: options.clock,
+        identifiers: options.identifiers,
+        appVersion: APP_VERSION,
+      });
+      await dispatcher.emit('commitment_status_changed', event.properties);
+    },
+  };
+}
+
+/**
+ * The port bundle one commitment status change receives (`C-045`, `C-074`).
+ *
+ * The commitment repository is the register's own; the live decision and the case it reads come from
+ * the same repository, and the durable idempotency store is the decision surface's implementation of
+ * the same `(key, fingerprint, result)` contract `C-001` fixes. The audit append, the cache
+ * invalidator, the clock and the identifier factory are the deployable's one instance of each, so the
+ * write opens no second pool and no second Redis connection.
+ *
+ * @param runtime - The process-wide bundle.
+ * @param locale - The locale the product event is filed under.
+ * @param correlationId - The request identifier the audit row carries.
+ */
+export function commitmentPortsFor(
+  runtime: RecordRuntime,
+  locale: LaunchLocale,
+  correlationId: string,
+): CommitmentPorts {
+  const commitments = createCommitmentRepository(runtime.database.db);
+  return {
+    commitments,
+    decisions: commitments,
+    cases: commitments,
+    idempotency: createDecisionRepository(runtime.database.db),
+    cache: runtime.platform.cacheInvalidation,
+    audit: createAuditEventRepository(runtime.database.db),
+    analytics: createCommitmentAnalytics({
+      executor: runtime.database.db,
+      locale,
+      clock: runtime.platform.clock,
+      identifiers: runtime.platform.ids,
+      correlationId,
+    }),
+    clock: runtime.platform.clock,
+    identifiers: runtime.platform.ids,
+  };
 }

@@ -2,8 +2,8 @@
  * The pure rules of the commitment register (`C-045`, `C-074`, `FEAT-007`, `FEAT-009`).
  *
  * A commitment is a promise with a fixed shape. Its status moves only between the four recorded
- * values, a move to `slipped` or `dropped` must state why, and a same-status call is a conflict rather
- * than a silent second change. Nothing here deletes: a dropped commitment stays in the register.
+ * values, every move states why, and a same-status call is a conflict rather than a silent second
+ * change. Nothing here deletes: a dropped commitment stays in the register.
  */
 import type { CommitmentFailure, CommitmentFieldReason, CommitmentStatus } from './entities.ts';
 import { COMMITMENT_STATUSES, commitmentFailure } from './entities.ts';
@@ -38,30 +38,21 @@ export function readCommitmentStatus(value: unknown): Reading<CommitmentStatus> 
 /**
  * Whether a move must state its reason.
  *
- * `C-045` requires one when the commitment becomes `slipped` or `dropped`: a broken promise with no
- * explanation is the failure the register exists to prevent.
+ * `C-045` (revision 1) requires one for every destination: a delivery that moved without a stated
+ * cause is as unreadable as a slippage without one, and screen 08 says the reason is never left empty.
  */
 export function requiresStatusReason(status: CommitmentStatus): boolean {
-  return status === 'slipped' || status === 'dropped';
+  return isCommitmentStatus(status);
 }
 
-/** Reads the reason for a status change. */
-export function readStatusReason(
-  value: unknown,
-  toStatus: CommitmentStatus,
-): Reading<string | null> {
+/** Reads the reason for a status change; every change states one (`C-045`). */
+export function readStatusReason(value: unknown): Reading<string> {
   if (value === undefined || value === null || value === '') {
-    return requiresStatusReason(toStatus)
-      ? { ok: false, field: 'reason', reason: 'REQUIRED' }
-      : { ok: true, value: null };
+    return { ok: false, field: 'reason', reason: 'REQUIRED' };
   }
   if (typeof value !== 'string') return { ok: false, field: 'reason', reason: 'PATTERN_MISMATCH' };
   const trimmed = value.trim();
-  if (trimmed === '') {
-    return requiresStatusReason(toStatus)
-      ? { ok: false, field: 'reason', reason: 'REQUIRED' }
-      : { ok: true, value: null };
-  }
+  if (trimmed === '') return { ok: false, field: 'reason', reason: 'REQUIRED' };
   if (trimmed.length > COMMITMENT_STATUS_REASON_MAX_LENGTH) {
     return { ok: false, field: 'reason', reason: 'TOO_LONG' };
   }

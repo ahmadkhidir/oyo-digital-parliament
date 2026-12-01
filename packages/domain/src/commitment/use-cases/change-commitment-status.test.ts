@@ -59,20 +59,83 @@ describe('changeCommitmentStatus', () => {
     ]);
   });
 
-  it('requires a reason when the commitment slips or is dropped', async () => {
-    const fixture = harness();
+  it('requires a stated reason on every destination, not only on a slip or a drop', async () => {
+    for (const toStatus of ['delivered', 'slipped', 'dropped'] as const) {
+      const fixture = harness();
 
+      expect(
+        await changeCommitmentStatus(caller, fixture.ports, {
+          commitmentId: 'com_0001',
+          toStatus,
+        }),
+      ).toMatchObject({
+        ok: false,
+        code: 'VALIDATION_FAILED',
+        fields: { reason: 'REQUIRED' },
+      });
+      expect(fixture.commitments[0]?.status).toBe('committed');
+      expect(fixture.statusChanges).toHaveLength(0);
+      expect(fixture.audit).toHaveLength(0);
+    }
+
+    // A return to `committed` is a move like any other and states its reason too.
+    const reopened = createCommitmentHarness({
+      commitments: [
+        fakeCommitment({
+          id: 'com_0002',
+          decisionId: 'dec_0002',
+          submissionId: 'sub_0002',
+          status: 'slipped',
+        }),
+      ],
+    });
     expect(
-      await changeCommitmentStatus(caller, fixture.ports, {
-        commitmentId: 'com_0001',
-        toStatus: 'dropped',
+      await changeCommitmentStatus(caller, reopened.ports, {
+        commitmentId: 'com_0002',
+        toStatus: 'committed',
       }),
     ).toMatchObject({
       ok: false,
       code: 'VALIDATION_FAILED',
       fields: { reason: 'REQUIRED' },
     });
-    expect(fixture.commitments[0]?.status).toBe('committed');
+    expect(reopened.commitments[0]?.status).toBe('slipped');
+  });
+
+  it('refuses a reason that is only whitespace', async () => {
+    const fixture = harness();
+
+    expect(
+      await changeCommitmentStatus(caller, fixture.ports, {
+        commitmentId: 'com_0001',
+        toStatus: 'delivered',
+        reason: '   ',
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: 'VALIDATION_FAILED',
+      fields: { reason: 'REQUIRED' },
+    });
+  });
+
+  it('records the stated reason with a delivery', async () => {
+    const fixture = harness();
+
+    const result = await changeCommitmentStatus(caller, fixture.ports, {
+      commitmentId: 'com_0001',
+      toStatus: 'delivered',
+      reason: 'The ward borehole was commissioned on 3 December.',
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      commitment: {
+        status: 'delivered',
+        statusReason: 'The ward borehole was commissioned on 3 December.',
+      },
+      statusChange: { fromStatus: 'committed', toStatus: 'delivered' },
+    });
+    expect(fixture.analytics[0]?.properties.reason_present).toBe(true);
   });
 
   it('keeps a dropped commitment in the register with its reason', async () => {
@@ -98,6 +161,7 @@ describe('changeCommitmentStatus', () => {
       await changeCommitmentStatus(caller, fixture.ports, {
         commitmentId: 'com_0001',
         toStatus: 'committed',
+        reason: 'Nothing about the promise has changed.',
       }),
     ).toMatchObject({ ok: false, code: 'CONFLICT_ALREADY_DECIDED', cause: 'STATUS_UNCHANGED' });
 
@@ -105,8 +169,27 @@ describe('changeCommitmentStatus', () => {
       await changeCommitmentStatus(caller, fixture.ports, {
         commitmentId: 'com_9999',
         toStatus: 'delivered',
+        reason: 'The work finished on the promised date.',
       }),
     ).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+  });
+
+  it('answers a store that cannot record the move as a degraded service', async () => {
+    const fixture = createCommitmentHarness({
+      commitments: [
+        fakeCommitment({ id: 'com_0001', decisionId: 'dec_0001', submissionId: 'sub_0001' }),
+      ],
+      storeUnavailable: true,
+    });
+
+    expect(
+      await changeCommitmentStatus(caller, fixture.ports, {
+        commitmentId: 'com_0001',
+        toStatus: 'delivered',
+        reason: 'The work finished on the promised date.',
+      }),
+    ).toMatchObject({ ok: false, code: 'SERVICE_DEGRADED' });
+    expect(fixture.commitments[0]?.status).toBe('committed');
   });
 
   it('refuses an unknown status and a role that cannot record it', async () => {

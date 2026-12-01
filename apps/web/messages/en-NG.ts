@@ -1600,6 +1600,67 @@ export const enNG = {
       wardNotFound:
         'That ward is not in the ward reference. The register can still be read without it.',
     },
+    staff: {
+      control: {
+        label: 'New status',
+        choose: 'Choose the new status',
+        formLabel: 'Status change for commitment {reference}',
+      },
+      reason: {
+        label: 'Reason for the change',
+        hint: 'This reason publishes beside the new status. It cannot be left empty.',
+      },
+      record: 'Record status change',
+      recording: 'Recording the change',
+      offline:
+        'You are offline. The status controls are disabled until the connection returns, and the register stays readable.',
+      offlineControl: 'Offline — cannot record',
+      confirm: {
+        heading: 'Record this status change?',
+        body: 'The change publishes beside the commitment. Nothing is deleted: a dropped commitment stays in the register with its reason.',
+        commitment: 'Commitment',
+        toStatus: 'Moves to',
+        reason: 'Reason that publishes',
+        confirm: 'Record the change',
+        confirming: 'Recording the change',
+        cancel: 'Go back',
+      },
+      fields: {
+        generic: 'Check what you entered and try again.',
+        reason: {
+          REQUIRED: 'State why the status is changing.',
+          TOO_LONG: 'Keep the reason to 1000 characters or fewer.',
+          PATTERN_MISMATCH: 'State the reason as ordinary text.',
+        },
+        toStatus: {
+          REQUIRED: 'Choose the status the commitment moves to.',
+          ENUM_MISMATCH: 'Choose one of the four statuses.',
+        },
+      },
+      validation: {
+        heading: 'The change was not recorded',
+        body: 'Check the status and the reason below. The commitment is unchanged.',
+      },
+      refused: {
+        heading: 'Changing a commitment needs the response role',
+        body: 'Your account is signed in but does not hold the response role. Nothing has changed.',
+      },
+      error: {
+        heading: 'The change could not be recorded',
+        body: 'The commitment keeps the status it had. Try again in a moment.',
+        unchanged: 'The commitment is already in that status, so nothing was recorded.',
+        moved:
+          'The commitment moved before this change was recorded. Reload the register and try again.',
+        notFound:
+          'That commitment is not in the register. Reload the register to read the current list.',
+        degraded: 'The record could not be written just now. Nothing changed; try again.',
+      },
+      success: {
+        heading: 'The status was recorded',
+        body: 'The commitment is now {status}. Its reason publishes beside it, and it stays in the register.',
+        open: 'Read the submission this commitment answers',
+      },
+    },
   },
   ledger: {
     title: 'Public ledger',
