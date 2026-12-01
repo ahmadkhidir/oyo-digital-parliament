@@ -13,7 +13,8 @@
     "start": "node --env-file-if-exists=../../.env .next/standalone/apps/web/server.js",
     "lint": "eslint --max-warnings 0 .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:load": "node k6/run.mjs"
   },
   "dependencies": {
     "@odp/db": "workspace:*",
