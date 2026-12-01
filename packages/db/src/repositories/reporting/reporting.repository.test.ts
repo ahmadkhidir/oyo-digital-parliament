@@ -2,9 +2,9 @@
  * The reporting repository (`C-024`, `C-025`, `C-038`; `FEAT-007`, `FEAT-008`).
  *
  * Proves the register's totals do not move with a filter, the ledger admits only in-state
- * submissions and keeps a withdrawn or later-accepted row, and search reads the projection rather
- * than the record. The last suite composes the domain use case over the repository so the label rule
- * and the SQL totals are shown to agree.
+ * submissions and keeps a withdrawn or later-accepted row, search reads the projection rather than
+ * the record, and the snippet it answers with is readable text. The last suite composes the domain
+ * use case over the repository so the label rule and the SQL totals are shown to agree.
  */
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -627,6 +627,60 @@ describe('reporting repository — search', () => {
     } finally {
       await database.dispose();
     }
+  });
+});
+
+describe('reporting repository — search snippet', () => {
+  /** Indexes one published body and returns the snippet search answers for `borehole`. */
+  async function snippetFor(body: string): Promise<string> {
+    const { database, wardA, declined } = await fixture();
+    try {
+      const repository = createReportingRepository(database.db);
+      await index(database.db, {
+        submissionId: declined,
+        reference: 'ODP-004401',
+        wardId: wardA,
+        pillar: 'infrastructure',
+        body,
+      });
+      const { results } = await repository.search({ q: 'borehole', limit: 20 });
+      return results[0]?.snippet ?? '';
+    } finally {
+      await database.dispose();
+    }
+  }
+
+  it('renders a mid-sentence match from leading context with no delimiter', async () => {
+    const snippet = await snippetFor(
+      'Residents of Agbowo have complained for months about the water point. ' +
+        'The borehole at Agbowo market has been dry since March. ' +
+        'Families now walk to Bodija every morning before school. ' +
+        'The ward has asked the council to repair it twice and the answer has been silence.',
+    );
+
+    // The window opens before the match, so the snippet reads as text rather than starting where the
+    // query landed. The body carries no comma, so a comma could only be a `ts_headline` marker.
+    expect(snippet.indexOf('borehole')).toBeGreaterThan(0);
+    expect(snippet).not.toContain(',');
+    expect(snippet).not.toMatch(/^[.,;:!?…]/);
+    expect(snippet).toMatch(/^[A-Za-z0-9]/);
+    expect(snippet).toMatch(/[A-Za-z0-9.]$/);
+  });
+
+  it('renders a leading match from the first word', async () => {
+    const snippet = await snippetFor(
+      'Borehole at Agbowo market has been dry since March and residents now walk to Bodija for ' +
+        'water every morning before school starts. The ward has asked the council to repair it ' +
+        'twice and the answer has been silence while the queue at the next water point grows.',
+    );
+
+    expect(snippet.startsWith('Borehole at Agbowo market')).toBe(true);
+    expect(snippet).not.toContain(',');
+    expect(snippet).toMatch(/[A-Za-z0-9.]$/);
+  });
+
+  it('renders a short body whole, punctuation included', async () => {
+    expect(await snippetFor('The borehole is dry.')).toBe('The borehole is dry.');
   });
 });
 

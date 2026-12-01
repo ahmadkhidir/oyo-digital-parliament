@@ -56,6 +56,20 @@ export type ReportingRepository = CommitmentRegisterPort &
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** The most words a search snippet carries before it is cut at a word boundary (`C-038`). */
+const SNIPPET_MAX_WORDS = 30;
+
+/**
+ * `ts_headline` settings for a readable snippet (`C-038`).
+ *
+ * The markers are set to empty *quoted* values on purpose: `StartSel=` with an unquoted empty value
+ * takes the following comma as its value, so the match came back as `,borehole,` in the result list.
+ * Fragment mode starts the window at a word before the match rather than on the match, so a snippet
+ * reads as text instead of beginning where the query happened to land, and the fragment delimiter is
+ * silenced because one fragment is asked for.
+ */
+const SNIPPET_OPTIONS = `StartSel="", StopSel="", MaxWords=${SNIPPET_MAX_WORDS}, MinWords=8, ShortWord=2, MaxFragments=1, FragmentDelimiter=""`;
+
 /** The `C-001` instant form for a `Date`. */
 function toIsoSeconds(at: Date): string {
   return at.toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -407,6 +421,8 @@ export function createReportingRepository(executor: Executor): ReportingReposito
         }
       }
 
+      // A body short enough to show whole is its own snippet: it keeps the author's final punctuation,
+      // which fragment mode drops along with the closing token.
       const rows = await db.execute<SearchSqlRow>(sql`
         select
           sd.reference,
@@ -416,12 +432,15 @@ export function createReportingRepository(executor: Executor): ReportingReposito
           sd.pillar,
           sd.status,
           ts_rank(sd.document, q.tsq) as rank,
-          ts_headline(
-            'simple',
-            sd.body,
-            q.tsq,
-            'StartSel=, StopSel=, MaxWords=30, MinWords=8, ShortWord=2'
-          ) as snippet
+          case
+            when cardinality(regexp_split_to_array(btrim(sd.body), '\\s+')) <= ${SNIPPET_MAX_WORDS}
+              then btrim(sd.body)
+            else regexp_replace(
+              btrim(ts_headline('simple', sd.body, q.tsq, ${SNIPPET_OPTIONS})),
+              '^[[:space:],.;:!?]+',
+              ''
+            )
+          end as snippet
         from search_document sd
         cross join ${tsQuery} as q (tsq)
         where ${sql.join(conditions, sql` and `)}
