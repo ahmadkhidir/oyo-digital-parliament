@@ -29,7 +29,7 @@
     },
     "reason": {
       "type": "string",
-      "description": "The reason in full. Required for a decline and never truncated in publication.",
+      "description": "The reason in full, required on every decision and never truncated in publication.",
       "maxLength": 2000
     },
     "authority": {

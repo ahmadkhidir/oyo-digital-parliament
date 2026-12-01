@@ -55,7 +55,7 @@
     },
     "statusReason": {
       "type": "string",
-      "description": "Why the status changed, required when it becomes slipped or dropped.",
+      "description": "Why the status last changed, required on every change.",
       "maxLength": 1000
     },
     "budgetLineReference": {

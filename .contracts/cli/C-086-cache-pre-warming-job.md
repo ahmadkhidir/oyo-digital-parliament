@@ -1,6 +1,6 @@
 ---
 id: C-086
-status: frozen-revision-1
+status: frozen-revision-2
 surface: job
 entities: [Ward, Submission, Commitment, ReportCard]
 ---
@@ -38,4 +38,4 @@ entities: [Ward, Submission, Commitment, ReportCard]
 
 ## Failure codes
 
-`SERVICE_DEGRADED` with `cause:"PRIMARY_STORE_UNAVAILABLE"` when no target could be rendered; the run reports `pagesSkipped`, and the read path keeps serving its last good cached pages. `POLICY_VIOLATION` when a target would render a suppressed figure unsuppressed; that target is skipped and reported. `VALIDATION_FAILED` for an unknown target.
+`CONFLICT_ALREADY_DECIDED` with `cause:"RUN_KEY_ALREADY_COMPLETED"` when the run key already completed; the pass performs no second render and its prior result is not recomputed. `SERVICE_DEGRADED` with `cause:"PRIMARY_STORE_UNAVAILABLE"` when no target could be rendered; the run reports `pagesSkipped`, and the read path keeps serving its last good cached pages. `SERVICE_DEGRADED` with `cause:"AUDIT_APPEND_FAILED"` when the pass cannot be written to the audit log, and with `cause:"RUN_LEDGER_UNAVAILABLE"` when the pages rendered but the run cannot be recorded; neither claims the run completed. `POLICY_VIOLATION` when a target would render a suppressed figure unsuppressed; that target is skipped and reported. `VALIDATION_FAILED` for an unknown target.
