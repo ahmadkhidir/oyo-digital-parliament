@@ -115,7 +115,7 @@ export function FlagSwitch({
           event.preventDefault();
           dialog.current?.showModal();
         }}
-        className={`inline-flex min-h-button items-center justify-center rounded-md border border-border bg-surface px-lg text-body text-text-primary hover:bg-surface-muted disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-muted disabled:text-text-secondary ${focusRingClasses}`}
+        className={`inline-flex min-h-button items-center justify-center rounded-md border border-border bg-surface px-lg text-body text-text-primary hover:bg-primary-100 disabled:cursor-not-allowed disabled:border-border disabled:bg-surface-secondary disabled:text-text-secondary ${focusRingClasses}`}
       >
         {offline ? copy.offline : enabled ? copy.switchOff : copy.switchOn}
       </button>

@@ -8,7 +8,7 @@
  * re-renders with the echoed values and the field's own sentence under its control.
  */
 import type { ReactNode } from 'react';
-import { Button, focusRingClasses } from '@odp/ui';
+import { Button, Disclosure, focusRingClasses } from '@odp/ui';
 import type { MyRecord } from '@odp/domain';
 import type { LaunchLocale, Messages } from '../../../../messages';
 import { formatRecordDate } from '../_lib/dates';
@@ -40,9 +40,9 @@ export interface AccountPanelProps {
 /** One labelled value in the account summary. */
 function SummaryRow({ label, children }: { label: string; children: ReactNode }): ReactNode {
   return (
-    <div className="flex flex-col gap-xs border-b border-border py-sm tablet:flex-row tablet:gap-md">
-      <dt className="text-small text-text-secondary tablet:w-2xl tablet:shrink-0">{label}</dt>
-      <dd className="text-body text-text-primary">{children}</dd>
+    <div className="grid gap-xs border-b border-border py-sm last:border-b-0 tablet:grid-cols-3 tablet:gap-md">
+      <dt className="text-small text-text-secondary">{label}</dt>
+      <dd className="text-body text-text-primary tablet:col-span-2">{children}</dd>
     </div>
   );
 }
@@ -112,13 +112,8 @@ export function AccountPanel({
       </dl>
 
       {/* Every field held, in plain language (`screens/13` — What is held about me). */}
-      <details className="rounded-md border border-border">
-        <summary
-          className={`flex min-h-button cursor-pointer items-center px-md py-sm text-body-strong text-text-primary ${focusRingClasses}`}
-        >
-          {copy.heldSummary}
-        </summary>
-        <div className="flex flex-col gap-sm border-t border-border px-md py-md">
+      <Disclosure title={copy.heldSummary}>
+        <div className="flex flex-col gap-sm">
           <p className="max-w-prose text-small text-text-secondary">{copy.heldHint}</p>
           <dl className="flex flex-col">
             <SummaryRow label={copy.fields.fullName}>{member.fullName}</SummaryRow>
@@ -135,16 +130,11 @@ export function AccountPanel({
             <SummaryRow label={copy.fields.heldItems}>{String(heldItemCount)}</SummaryRow>
           </dl>
         </div>
-      </details>
+      </Disclosure>
 
       {/* Corrections (`C-033`). */}
-      <details className="rounded-md border border-border">
-        <summary
-          className={`flex min-h-button cursor-pointer items-center px-md py-sm text-body-strong text-text-primary ${focusRingClasses}`}
-        >
-          {copy.correction.summary}
-        </summary>
-        <div className="flex flex-col gap-md border-t border-border px-md py-md">
+      <Disclosure title={copy.correction.summary}>
+        <div className="flex flex-col gap-md">
           <p className="max-w-prose text-small text-text-secondary">{copy.correction.hint}</p>
           <form action={action} className="flex flex-col gap-md">
             <input type="hidden" name="echoKey" value={echoKey} />
@@ -204,10 +194,13 @@ export function AccountPanel({
             </div>
           </form>
         </div>
-      </details>
+      </Disclosure>
 
       {/* The account's language preference, writable on its own (`C-033`). */}
-      <form action={action} className="flex flex-wrap items-end gap-sm">
+      <form
+        action={action}
+        className="flex flex-wrap items-end gap-sm border-b border-border py-md"
+      >
         <input type="hidden" name="intent" value="language" />
         <input type="hidden" name="echoKey" value={echoKey} />
         <div className="flex flex-col gap-xs">

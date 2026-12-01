@@ -493,7 +493,9 @@ describe('MyRecordPage (screens/13-my-record.md)', () => {
         catalogues['en-NG'].myRecord.requests.legalHoldReview.replace('{date}', review),
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText(copy.deleteAction.openHeading)).toBeInTheDocument();
+    // A held deletion already states its reason and review date; a second "in progress" notice
+    // would contradict it.
+    expect(screen.queryByText(copy.deleteAction.openHeading)).toBeNull();
   });
 
   it('shows each consent purpose with its state', async () => {

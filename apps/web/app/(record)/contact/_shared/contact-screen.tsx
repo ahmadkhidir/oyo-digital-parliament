@@ -30,12 +30,12 @@ function PageFrame({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-xl px-lg py-xl">
-      <header className="flex flex-col gap-sm border-b border-border pb-md">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-xl px-lg py-2xl">
+      <header className="flex flex-col gap-md">
         <h1 className="font-display text-display text-text-primary">{copy.heading}</h1>
         <p className="max-w-prose text-body text-text-secondary">{copy.intro}</p>
       </header>
-      {children}
+      <div className="flex max-w-3xl flex-col gap-xl">{children}</div>
       <p className="max-w-prose border-t border-border pt-md text-small text-text-secondary">
         {copy.disclosure}
       </p>

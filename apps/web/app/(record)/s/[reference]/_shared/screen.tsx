@@ -310,220 +310,222 @@ export function SubmissionDetailScreen({
   const copy = messages.submissionDetail;
 
   return (
-    <article className="mx-auto flex w-full max-w-4xl flex-col gap-2xl px-lg py-xl">
-      <header className="flex flex-col gap-sm border-b border-border pb-md">
-        <div className="flex flex-wrap items-center gap-sm">
-          <img
-            src={PILLAR_ICONS[view.pillar]}
-            alt=""
-            aria-hidden="true"
-            className="size-icon shrink-0"
-          />
-          <span className="text-small text-text-secondary">{view.pillarLabel}</span>
-          <StatusBadge status={view.status} />
-        </div>
-        <h1 className="max-w-prose whitespace-pre-line font-display text-h2 text-text-primary">
-          {view.heading}
-        </h1>
-        <p className="text-small text-text-secondary">
-          <span className="text-body-strong">{copy.referenceLabel}</span>{' '}
-          <span className="whitespace-nowrap">{view.reference}</span>
-        </p>
-        <p className="text-body text-text-secondary">{view.byline}</p>
-        <dl className="grid gap-md tablet:grid-cols-2">
-          <MetaRow label={copy.wardLabel}>
-            {view.wardName === null ? (
-              <span>{copy.wardUnresolved}</span>
-            ) : (
-              <span className="flex flex-col">
-                <span>{view.wardName}</span>
-                {view.wardLocalGovernmentArea === null ? null : (
-                  <span className="text-small text-text-secondary">
-                    {view.wardLocalGovernmentArea}
-                  </span>
-                )}
-              </span>
-            )}
-          </MetaRow>
-          {view.costBand === null ? null : (
-            <MetaRow label={copy.costBandLabel}>{view.costBand}</MetaRow>
-          )}
-          {view.responsibleAuthority === null ? null : (
-            <MetaRow label={copy.authorityLabel}>{view.responsibleAuthority}</MetaRow>
-          )}
-        </dl>
-      </header>
-
-      {notice === null ? null : <OutcomeNotice notice={notice} />}
-
-      {view.withheld ? (
-        <Notice tone="warning" role="status">
-          <p>{copy.withheld.body}</p>
-          {view.legalNote === null ? null : (
-            <div className="mt-sm flex flex-col gap-xs">
-              <p className="text-body-strong">{copy.withheld.noteLabel}</p>
-              <p>{view.legalNote}</p>
-            </div>
-          )}
-          <p className="mt-sm text-small">{copy.withheld.backable}</p>
-        </Notice>
-      ) : null}
-
-      {view.outOfArea ? (
-        <Notice tone="info" role="status" title={copy.outOfArea.heading}>
-          {copy.outOfArea.body}
-        </Notice>
-      ) : null}
-
-      {view.withdrawn ? (
-        <Notice tone="neutral" role="status" title={copy.withdrawn.heading}>
-          <p>{copy.withdrawn.body}</p>
-          {view.withdrawnDate === null ? null : (
-            <p className="mt-xs text-small">
-              {interpolate(copy.withdrawn.on, { date: view.withdrawnDate })}
-            </p>
-          )}
-        </Notice>
-      ) : null}
-
-      {view.overdue ? (
-        <Notice
-          tone="warning"
-          role="status"
-          title={copy.awaiting.overdueLabel}
-          action={
-            <a
-              href="/declined"
-              className={`inline-flex min-h-button items-center underline underline-offset-2 ${focusRingClasses}`}
-            >
-              {copy.awaiting.ledger}
-            </a>
-          }
-        >
-          {copy.awaiting.overdueBody}
-        </Notice>
-      ) : view.dueDate !== null && view.decision === null ? (
-        <section aria-labelledby="awaiting-heading" className="flex flex-col gap-xs">
-          <h2 id="awaiting-heading" className="font-display text-h2 text-text-primary">
-            {copy.status.awaiting}
-          </h2>
-          <p className="max-w-prose text-body text-text-secondary">{copy.awaiting.body}</p>
-          <p className="max-w-prose text-body text-text-primary">
-            {interpolate(copy.awaiting.due, { date: view.dueDate })}
+    <article className="mx-auto flex w-full max-w-6xl flex-col gap-2xl px-lg py-2xl">
+      <div className="flex max-w-3xl flex-col gap-2xl">
+        <header className="flex flex-col gap-sm">
+          <div className="flex flex-wrap items-center gap-sm">
+            <img
+              src={PILLAR_ICONS[view.pillar]}
+              alt=""
+              aria-hidden="true"
+              className="size-icon shrink-0"
+            />
+            <span className="text-small text-text-secondary">{view.pillarLabel}</span>
+            <StatusBadge status={view.status} />
+          </div>
+          <h1 className="max-w-prose whitespace-pre-line font-display text-h2 text-text-primary">
+            {view.heading}
+          </h1>
+          <p className="text-small text-text-secondary">
+            <span className="text-body-strong">{copy.referenceLabel}</span>{' '}
+            <span className="whitespace-nowrap">{view.reference}</span>
           </p>
-        </section>
-      ) : null}
+          <p className="text-body text-text-secondary">{view.byline}</p>
+          <dl className="grid gap-md tablet:grid-cols-2">
+            <MetaRow label={copy.wardLabel}>
+              {view.wardName === null ? (
+                <span>{copy.wardUnresolved}</span>
+              ) : (
+                <span className="flex flex-col">
+                  <span>{view.wardName}</span>
+                  {view.wardLocalGovernmentArea === null ? null : (
+                    <span className="text-small text-text-secondary">
+                      {view.wardLocalGovernmentArea}
+                    </span>
+                  )}
+                </span>
+              )}
+            </MetaRow>
+            {view.costBand === null ? null : (
+              <MetaRow label={copy.costBandLabel}>{view.costBand}</MetaRow>
+            )}
+            {view.responsibleAuthority === null ? null : (
+              <MetaRow label={copy.authorityLabel}>{view.responsibleAuthority}</MetaRow>
+            )}
+          </dl>
+        </header>
 
-      {view.decision === null ? null : (
-        <section aria-labelledby="decision-heading" className="flex flex-col gap-md">
-          <h2 id="decision-heading" className="font-display text-h2 text-text-primary">
-            {copy.decision.heading}
-          </h2>
-          <DecisionReasonBlock
-            decision={view.decision.title}
-            signatory={view.decision.signatory}
-            reason={
-              <>
-                <p className="whitespace-pre-line">{view.decision.reason}</p>
-                {view.decision.note === null ? null : (
-                  <p className="mt-sm text-body text-text-secondary">{view.decision.note}</p>
-                )}
-              </>
+        {notice === null ? null : <OutcomeNotice notice={notice} />}
+
+        {view.withheld ? (
+          <Notice tone="warning" role="status">
+            <p>{copy.withheld.body}</p>
+            {view.legalNote === null ? null : (
+              <div className="mt-sm flex flex-col gap-xs">
+                <p className="text-body-strong">{copy.withheld.noteLabel}</p>
+                <p>{view.legalNote}</p>
+              </div>
+            )}
+            <p className="mt-sm text-small">{copy.withheld.backable}</p>
+          </Notice>
+        ) : null}
+
+        {view.outOfArea ? (
+          <Notice tone="info" role="status" title={copy.outOfArea.heading}>
+            {copy.outOfArea.body}
+          </Notice>
+        ) : null}
+
+        {view.withdrawn ? (
+          <Notice tone="neutral" role="status" title={copy.withdrawn.heading}>
+            <p>{copy.withdrawn.body}</p>
+            {view.withdrawnDate === null ? null : (
+              <p className="mt-xs text-small">
+                {interpolate(copy.withdrawn.on, { date: view.withdrawnDate })}
+              </p>
+            )}
+          </Notice>
+        ) : null}
+
+        {view.overdue ? (
+          <Notice
+            tone="warning"
+            role="status"
+            title={copy.awaiting.overdueLabel}
+            action={
+              <a
+                href="/declined"
+                className={`inline-flex min-h-button items-center underline underline-offset-2 ${focusRingClasses}`}
+              >
+                {copy.awaiting.ledger}
+              </a>
             }
-          />
-        </section>
-      )}
+          >
+            {copy.awaiting.overdueBody}
+          </Notice>
+        ) : view.dueDate !== null && view.decision === null ? (
+          <section aria-labelledby="awaiting-heading" className="flex flex-col gap-xs">
+            <h2 id="awaiting-heading" className="font-display text-h2 text-text-primary">
+              {copy.status.awaiting}
+            </h2>
+            <p className="max-w-prose text-body text-text-secondary">{copy.awaiting.body}</p>
+            <p className="max-w-prose text-body text-text-primary">
+              {interpolate(copy.awaiting.due, { date: view.dueDate })}
+            </p>
+          </section>
+        ) : null}
 
-      {view.superseded.length === 0 ? null : (
-        <section aria-labelledby="superseded-heading" className="flex flex-col gap-md">
-          <h2 id="superseded-heading" className="font-display text-h2 text-text-secondary">
-            {copy.decision.superseded}
-          </h2>
-          <ul className="flex flex-col gap-sm">
-            {view.superseded.map((decision, index) => (
-              <li key={`${decision.signatory}-${index}`}>
-                <DecisionReasonBlock
-                  decision={decision.title}
-                  signatory={decision.signatory}
-                  reason={
-                    <>
-                      <p className="whitespace-pre-line">{decision.reason}</p>
-                      {decision.note === null ? null : (
-                        <p className="mt-sm text-body text-text-secondary">{decision.note}</p>
-                      )}
-                    </>
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {view.commitment === null ? null : (
-        <section aria-labelledby="commitment-heading" className="flex flex-col gap-md">
-          <h2 id="commitment-heading" className="font-display text-h2 text-text-primary">
-            {copy.commitment.heading}
-          </h2>
-          <ul className="flex flex-col gap-sm">
-            <CommitmentRow
-              href={view.commitment.href}
-              reference={view.commitment.reference}
-              pillarLabel={view.commitment.pillarLabel}
-              detail={
+        {view.decision === null ? null : (
+          <section aria-labelledby="decision-heading" className="flex flex-col gap-md">
+            <h2 id="decision-heading" className="font-display text-h2 text-text-primary">
+              {copy.decision.heading}
+            </h2>
+            <DecisionReasonBlock
+              decision={view.decision.title}
+              signatory={view.decision.signatory}
+              reason={
                 <>
-                  <span className="block">{view.commitment.owner}</span>
-                  <span className="block">{view.commitment.costBand}</span>
-                  <span className="block">{view.commitment.target}</span>
+                  <p className="whitespace-pre-line">{view.decision.reason}</p>
+                  {view.decision.note === null ? null : (
+                    <p className="mt-sm text-body text-text-secondary">{view.decision.note}</p>
+                  )}
                 </>
               }
-              flag={view.commitment.flag}
-              status={{
-                statusKey: view.commitment.statusKey,
-                word: view.commitment.statusWord,
-              }}
             />
-          </ul>
-          <a
-            href="/commitments"
-            className={`inline-flex min-h-button w-fit items-center underline underline-offset-2 text-primary-500 ${focusRingClasses}`}
-          >
-            {copy.commitment.register}
-          </a>
-        </section>
-      )}
+          </section>
+        )}
 
-      <BackingSection
-        copy={copy}
-        view={view}
-        backing={view.backing}
-        signedIn={signedIn}
-        wardResolved={wardResolved}
-        viewer={viewer}
-        actions={actions}
-        idempotency={idempotency}
-      />
+        {view.superseded.length === 0 ? null : (
+          <section aria-labelledby="superseded-heading" className="flex flex-col gap-md">
+            <h2 id="superseded-heading" className="font-display text-h2 text-text-secondary">
+              {copy.decision.superseded}
+            </h2>
+            <ul className="flex flex-col gap-sm">
+              {view.superseded.map((decision, index) => (
+                <li key={`${decision.signatory}-${index}`}>
+                  <DecisionReasonBlock
+                    decision={decision.title}
+                    signatory={decision.signatory}
+                    reason={
+                      <>
+                        <p className="whitespace-pre-line">{decision.reason}</p>
+                        {decision.note === null ? null : (
+                          <p className="mt-sm text-body text-text-secondary">{decision.note}</p>
+                        )}
+                      </>
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-      {signedIn && viewer?.isAuthor === true && !view.withdrawn ? (
-        <section aria-labelledby="withdraw-heading" className="flex flex-col gap-sm">
-          <h2 id="withdraw-heading" className="font-display text-h2 text-text-primary">
-            {copy.withdrawSubmission.heading}
-          </h2>
-          <p className="max-w-prose text-body text-text-secondary">
-            {copy.withdrawSubmission.body}
-          </p>
-          <form action={actions.withdrawSubmission} className="flex flex-col gap-xs">
-            <input type="hidden" name="reference" value={view.reference} readOnly />
-            <input type="hidden" name="idempotencyKey" value={idempotency.withdraw} readOnly />
-            <Button type="submit" variant="destructive" className="w-fit">
-              {copy.withdrawSubmission.submit}
-            </Button>
-            <p className="text-small text-text-secondary">{copy.withdrawSubmission.hint}</p>
-          </form>
-        </section>
-      ) : null}
+        {view.commitment === null ? null : (
+          <section aria-labelledby="commitment-heading" className="flex flex-col gap-md">
+            <h2 id="commitment-heading" className="font-display text-h2 text-text-primary">
+              {copy.commitment.heading}
+            </h2>
+            <ul className="flex flex-col gap-sm">
+              <CommitmentRow
+                href={view.commitment.href}
+                reference={view.commitment.reference}
+                pillarLabel={view.commitment.pillarLabel}
+                detail={
+                  <>
+                    <span className="block">{view.commitment.owner}</span>
+                    <span className="block">{view.commitment.costBand}</span>
+                    <span className="block">{view.commitment.target}</span>
+                  </>
+                }
+                flag={view.commitment.flag}
+                status={{
+                  statusKey: view.commitment.statusKey,
+                  word: view.commitment.statusWord,
+                }}
+              />
+            </ul>
+            <a
+              href="/commitments"
+              className={`inline-flex min-h-button w-fit items-center underline underline-offset-2 text-primary-500 ${focusRingClasses}`}
+            >
+              {copy.commitment.register}
+            </a>
+          </section>
+        )}
 
-      <Discussion copy={copy} view={view} />
+        <BackingSection
+          copy={copy}
+          view={view}
+          backing={view.backing}
+          signedIn={signedIn}
+          wardResolved={wardResolved}
+          viewer={viewer}
+          actions={actions}
+          idempotency={idempotency}
+        />
+
+        {signedIn && viewer?.isAuthor === true && !view.withdrawn ? (
+          <section aria-labelledby="withdraw-heading" className="flex flex-col gap-sm">
+            <h2 id="withdraw-heading" className="font-display text-h2 text-text-primary">
+              {copy.withdrawSubmission.heading}
+            </h2>
+            <p className="max-w-prose text-body text-text-secondary">
+              {copy.withdrawSubmission.body}
+            </p>
+            <form action={actions.withdrawSubmission} className="flex flex-col gap-xs">
+              <input type="hidden" name="reference" value={view.reference} readOnly />
+              <input type="hidden" name="idempotencyKey" value={idempotency.withdraw} readOnly />
+              <Button type="submit" variant="destructive" className="w-fit">
+                {copy.withdrawSubmission.submit}
+              </Button>
+              <p className="text-small text-text-secondary">{copy.withdrawSubmission.hint}</p>
+            </form>
+          </section>
+        ) : null}
+
+        <Discussion copy={copy} view={view} />
+      </div>
     </article>
   );
 }

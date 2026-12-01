@@ -117,6 +117,7 @@ const theme = {
         "lg": "var(--odp-space-lg)",
         "xl": "var(--odp-space-xl)",
         "2xl": "var(--odp-space-2xl)",
+        0: "var(--odp-space-none)",
         button: "var(--odp-button-height)",
         input: "var(--odp-input-height)",
         icon: "var(--odp-icon-size)",

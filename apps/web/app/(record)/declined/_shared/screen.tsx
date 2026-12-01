@@ -24,7 +24,7 @@ type LedgerCopy = Messages['ledger'];
 /** One ledger row. */
 function Entry({ entry }: { readonly entry: LedgerEntryView }): ReactNode {
   return (
-    <li className="flex flex-col gap-sm rounded-md border border-border bg-surface p-md">
+    <li className="flex flex-col gap-sm border-b border-border py-lg last:border-b-0">
       <div className="flex flex-wrap items-center gap-sm">
         <a
           href={entry.href}
@@ -34,11 +34,13 @@ function Entry({ entry }: { readonly entry: LedgerEntryView }): ReactNode {
         </a>
         <StatusLabel statusKey={entry.outcomeKey} word={entry.outcomeWord} />
       </div>
-      <p className="text-small text-text-secondary">{entry.wardLine}</p>
-      <p className="text-small text-text-secondary">{entry.submittedLine}</p>
-      {entry.overdueLine === null ? null : (
-        <p className="text-small text-text-primary">{entry.overdueLine}</p>
-      )}
+      <div className="flex flex-col gap-xs">
+        <p className="text-small text-text-secondary">{entry.wardLine}</p>
+        <p className="text-small text-text-secondary">{entry.submittedLine}</p>
+        {entry.overdueLine === null ? null : (
+          <p className="text-small text-text-primary">{entry.overdueLine}</p>
+        )}
+      </div>
       {entry.decision === null ? null : (
         <DecisionReasonBlock
           decision={entry.decision.title}
@@ -47,9 +49,9 @@ function Entry({ entry }: { readonly entry: LedgerEntryView }): ReactNode {
         />
       )}
       {entry.legalNote === null ? null : (
-        <div className="flex flex-col gap-xs rounded-md border border-border bg-surface-secondary p-sm">
-          <p className="text-caption text-text-secondary">{entry.legalNoteLabel}</p>
-          <p className="text-body text-text-primary">{entry.legalNote}</p>
+        <div className="flex flex-col gap-xs rounded-sm border border-warning-300 bg-warning-100 p-sm">
+          <p className="text-caption text-warning-900">{entry.legalNoteLabel}</p>
+          <p className="text-body text-warning-900">{entry.legalNote}</p>
         </div>
       )}
     </li>
@@ -73,22 +75,24 @@ function Totals({
   return (
     <section
       aria-labelledby="ledger-totals"
-      className="rounded-md border border-border bg-surface p-md shadow-sm"
+      className="flex flex-col gap-sm border-y border-border py-lg"
     >
-      <h2 id="ledger-totals" className="font-display text-h3 text-text-primary">
-        {heading}
-      </h2>
-      <dl className="mt-sm flex flex-wrap gap-x-xl gap-y-md">
+      <div className="flex flex-wrap items-baseline justify-between gap-sm">
+        <h2 id="ledger-totals" className="font-display text-h3 text-text-primary">
+          {heading}
+        </h2>
+        <p className="text-small text-text-secondary">{asAt}</p>
+      </div>
+      <dl className="flex flex-wrap gap-x-xl gap-y-md">
         {totals.map((total) => (
           <div key={total.label} className="flex flex-col gap-xs">
             <dt className="text-caption text-text-secondary">{total.label}</dt>
-            <dd className="text-h3 text-text-primary">{total.value}</dd>
+            <dd className="font-display text-display text-text-primary">{total.value}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-sm text-small text-text-primary">{periodLine}</p>
-      <p className="text-small text-text-secondary">{asAt}</p>
-      <p className="mt-sm max-w-prose text-small text-text-secondary">{note}</p>
+      <p className="text-small text-text-primary">{periodLine}</p>
+      <p className="max-w-prose text-small text-text-secondary">{note}</p>
     </section>
   );
 }
@@ -115,7 +119,7 @@ function FilterForm({
       ) : null}
       <form method="get" action="/declined" className="flex flex-wrap items-end gap-md">
         {choices === null ? null : (
-          <div className="flex flex-col gap-xs">
+          <div className="flex w-full max-w-xs flex-col gap-xs">
             <label htmlFor="ledger-ward" className="text-small text-text-primary">
               {copy.filters.ward}
             </label>
@@ -123,7 +127,7 @@ function FilterForm({
               id="ledger-ward"
               name="ward"
               defaultValue={filters.wardId ?? ''}
-              className={`h-input rounded-md border border-border bg-surface px-sm text-body text-text-primary ${focusRingClasses}`}
+              className={`h-input w-full rounded-md border border-border bg-surface px-sm text-body text-text-primary ${focusRingClasses}`}
             >
               <option value="">{copy.filters.allWards}</option>
               {choices.wards.map((ward) => (
@@ -134,7 +138,7 @@ function FilterForm({
             </select>
           </div>
         )}
-        <Button variant="secondary" type="submit">
+        <Button variant="secondary" type="submit" className="w-full tablet:w-fit">
           {copy.filters.apply}
         </Button>
       </form>
@@ -209,8 +213,8 @@ export function PublicLedgerScreen({
 
   if (state.kind === 'error') {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-lg px-lg py-xl">
-        <h1 className="font-display text-h1 text-text-primary">{copy.heading}</h1>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-2xl px-lg py-2xl">
+        <h1 className="font-display text-display text-text-primary">{copy.heading}</h1>
         <Notice
           tone="error"
           role="alert"
@@ -233,9 +237,9 @@ export function PublicLedgerScreen({
   const { view } = state;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-xl px-lg py-xl">
-      <header className="flex flex-col gap-sm">
-        <h1 className="font-display text-h1 text-text-primary">{view.heading}</h1>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-2xl px-lg py-2xl">
+      <header className="flex flex-col gap-md">
+        <h1 className="font-display text-display text-text-primary">{view.heading}</h1>
         <p className="max-w-prose text-body text-text-secondary">{view.intro}</p>
       </header>
 

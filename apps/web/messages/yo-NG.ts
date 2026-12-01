@@ -872,6 +872,7 @@ export const yoNG: Messages = {
       heading: 'Ìlà ìṣàyẹ̀wò àpèjúwe agbègbè',
       workType: 'Irú iṣẹ́',
       descriptionsTab: 'Àwọn àpèjúwe',
+      descriptionsListHeading: 'Àwọn àpèjúwe tó ń dúró fún ìṣàyẹ̀wò',
       residencesTab: 'Àwọn ibùgbé',
       count: 'Àpèjúwe {count} ń dúró',
       residencesCount: 'Ibùgbé {count} ń dúró',
@@ -964,7 +965,7 @@ export const yoNG: Messages = {
       overdueNotice:
         'Àwọn tó ti pẹ́ wà ní orí ìlà náà. Ọ̀kọ̀ọ̀kan wọn jẹ́ ìdáhùn tí ìpolongo kò tíì ṣe ní àkókò.',
       empty: 'Kò sí ohun tó ń dúró fún ìpinnu.',
-      emptyDates: 'Ìlà náà ṣófo ní {time}.',
+      emptyDates: 'Ìlà náà ṣófo. {time}',
       filteredEmpty: 'Kò sí ìfilọ́lẹ̀ tó bá {filter} mu.',
       clearFilter: 'Yọ ààyò náà kúrò',
       filterLabel: 'Agbègbè tàbí ìjọba ìbílẹ̀',
@@ -1548,6 +1549,7 @@ export const yoNG: Messages = {
     results: {
       countOne: 'Ìlérí kan bá àwọn àyàn yìí mu.',
       countOther: 'Ìlérí {count} bá àwọn àyàn yìí mu.',
+      countAllOne: 'Ìlérí kan wà nínú àkójọ.',
       countAll: 'Ìlérí {count} wà nínú àkójọ.',
     },
     ledgerLink: 'Wo ìwé ìṣirò àwọn tí a kọ̀ àti tí kò ní ìdáhùn',

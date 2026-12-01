@@ -86,7 +86,7 @@ export function ResetForm({ action, copy, targets, offlineLabel }: ResetFormProp
           {targets.map((target) => (
             <li
               key={target.id}
-              className="flex min-h-button items-start gap-sm px-sm py-sm hover:bg-surface-muted"
+              className="flex min-h-button items-start gap-sm px-sm py-sm hover:bg-primary-100"
             >
               <input
                 id={`reset-target-${target.id}`}
@@ -96,7 +96,7 @@ export function ResetForm({ action, copy, targets, offlineLabel }: ResetFormProp
                 required
                 checked={selectedId === target.id}
                 onChange={() => setSelectedId(target.id)}
-                className="mt-xs size-4 shrink-0"
+                className="mt-xs size-icon shrink-0"
               />
               <label
                 htmlFor={`reset-target-${target.id}`}
@@ -125,7 +125,7 @@ export function ResetForm({ action, copy, targets, offlineLabel }: ResetFormProp
           maxLength={128}
           autoComplete="new-password"
           aria-describedby="new-password-hint"
-          className="min-h-button rounded-sm border border-border bg-surface px-sm text-body text-text-primary"
+          className="min-h-button rounded-md border border-border bg-surface px-sm text-body text-text-primary"
         />
         <p id="new-password-hint" className="text-caption text-text-secondary">
           {copy.newPasswordHint}
@@ -143,7 +143,7 @@ export function ResetForm({ action, copy, targets, offlineLabel }: ResetFormProp
           required
           maxLength={500}
           aria-describedby="reset-reason-hint"
-          className="rounded-sm border border-border bg-surface px-sm py-xs text-body text-text-primary"
+          className="rounded-md border border-border bg-surface px-sm py-xs text-body text-text-primary"
         />
         <p id="reset-reason-hint" className="text-caption text-text-secondary">
           {copy.reasonHint}

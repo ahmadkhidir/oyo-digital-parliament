@@ -130,8 +130,7 @@ export default async function DataRequestsPage({ searchParams }: DataRequestsPag
   const selected =
     queue.requests.find((request) => request.id === selectedId) ?? queue.requests[0] ?? null;
   const closed =
-    selected !== null &&
-    (selected.status === 'completed' || selected.status === 'refused');
+    selected !== null && (selected.status === 'completed' || selected.status === 'refused');
   const date = (value: string): string =>
     new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(value));
 
@@ -177,10 +176,12 @@ export default async function DataRequestsPage({ searchParams }: DataRequestsPag
                   <a
                     href={`/admin/data-requests?request=${request.id}`}
                     aria-current={request.id === selected?.id ? 'true' : undefined}
-                    className={`flex flex-col gap-xs px-sm py-sm hover:bg-surface-muted ${focusRingClasses}`}
+                    className={`flex flex-col gap-xs px-sm py-sm hover:bg-primary-100 ${focusRingClasses}`}
                   >
                     <span className="flex flex-wrap items-baseline gap-sm">
-                      <span className="text-body text-text-primary">{copy.types[request.type]}</span>
+                      <span className="text-body text-text-primary">
+                        {copy.types[request.type]}
+                      </span>
                       <span className="text-small text-text-secondary">
                         {copy.statuses[request.status]}
                       </span>
@@ -292,7 +293,7 @@ export default async function DataRequestsPage({ searchParams }: DataRequestsPag
                       rows={2}
                       maxLength={1000}
                       required
-                      className="rounded-sm border border-border bg-surface px-sm py-xs text-body text-text-primary"
+                      className="rounded-md border border-border bg-surface px-sm py-xs text-body text-text-primary"
                     />
                     <label htmlFor="hold-note" className="text-small text-text-primary">
                       {copy.holdNoteField}
@@ -303,7 +304,7 @@ export default async function DataRequestsPage({ searchParams }: DataRequestsPag
                       type="text"
                       maxLength={500}
                       required
-                      className="min-h-button rounded-sm border border-border bg-surface px-sm text-body text-text-primary"
+                      className="min-h-button rounded-md border border-border bg-surface px-sm text-body text-text-primary"
                     />
                     <label htmlFor="hold-review-at" className="text-small text-text-primary">
                       {copy.reviewDateField}
@@ -313,7 +314,7 @@ export default async function DataRequestsPage({ searchParams }: DataRequestsPag
                       name="legalHoldReviewAt"
                       type="datetime-local"
                       required
-                      className="min-h-button rounded-sm border border-border bg-surface px-sm text-body text-text-primary"
+                      className="min-h-button rounded-md border border-border bg-surface px-sm text-body text-text-primary"
                     />
                     <GuardedSubmit
                       variant="outline"
@@ -339,7 +340,7 @@ export default async function DataRequestsPage({ searchParams }: DataRequestsPag
                       rows={2}
                       maxLength={1000}
                       required
-                      className="rounded-sm border border-border bg-surface px-sm py-xs text-body text-text-primary"
+                      className="rounded-md border border-border bg-surface px-sm py-xs text-body text-text-primary"
                     />
                     <GuardedSubmit
                       variant="outline"

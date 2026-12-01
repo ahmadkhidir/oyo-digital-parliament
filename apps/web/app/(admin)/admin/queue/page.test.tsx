@@ -200,7 +200,7 @@ describe('DecisionQueuePage', () => {
     };
     await renderPage();
 
-    expect(screen.getByText(/The queue is clear as at/)).toBeInTheDocument();
+    expect(screen.getByText(/The queue is clear\./)).toBeInTheDocument();
   });
 
   it('names the filter that matched nothing and offers the clear action', async () => {

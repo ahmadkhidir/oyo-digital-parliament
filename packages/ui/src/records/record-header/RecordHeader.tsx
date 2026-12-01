@@ -1,19 +1,21 @@
 /**
- * Record Header — `docs/OyoDigitalParliament/screens.md`, Shared / Common Components.
+ * Record Header — `docs/OyoDigitalParliament/screens.md`, Component Library: Record Header.
  *
- * Four fixed pieces, one per row of the screen table:
- * - Lockup (mark + name link) fixed top left. The mark is an image and holds nothing; it sits
- *   beside the name, never around it. The name is set in the body family at `body-strong`
- *   (the lockup setting in `.assets/ASSETS.md`, Family: Brand mark) and is never shortened; on
- *   a narrow screen the mark yields first, because the caller can simply omit it.
- * - Menu fixed top right, a `<details>` disclosure so the record destinations open with no
- *   scripting at all — the server-render path of `packages/ui/AGENTS.md`.
- * - Ward fixed bottom left on mobile, top centre from tablet.
- * - Sign-in fixed bottom right on mobile and inside the menu from tablet.
+ * The cover of the register, not a navigation bar. One row holds the lockup, the member's ward
+ * and the record menu; the menu is a native `<details>` disclosure so every destination opens
+ * with scripting disabled (`packages/ui/AGENTS.md`, server render). The header sits in the same
+ * frame as the page and the footer, so the record reads as one document rather than three
+ * separate strips.
  *
- * The mark, the product name and every word arrive as props; the component binds no asset and
- * authors no copy. Positioning, surface and the focus treatment use the generated token layer
- * only.
+ * Order and behaviour come from the screen table:
+ * - Lockup (mark + product name) leads and never shortens the name; the mark yields first on a
+ *   narrow screen.
+ * - Menu opens the record destinations, and on a phone it also carries the ward and sign-in.
+ * - Ward opens the member's ward report and is a quiet context line from tablet.
+ * - Sign-in opens the member door; it is an outline action from tablet.
+ *
+ * The mark, the name and every word arrive as props; the component binds no asset and authors no
+ * copy. Positioning, surface and the focus treatment use the generated token layer only.
  */
 import { focusRingClasses } from '../../primitives/focus-ring';
 
@@ -23,11 +25,21 @@ export interface HeaderDestination {
   label: string;
 }
 
+/**
+ * The ward is context first and a destination only when a report route exists. A resolved ward
+ * renders as a quiet label until `/wards/:ward` ships; an unresolved ward keeps its confirmation
+ * link, which is a real destination.
+ */
+export interface HeaderWard {
+  label: string;
+  href?: string;
+}
+
 export interface RecordHeaderProps {
   /** The product name, translated; the lockup's link back to the record home. */
   productName: string;
   homeHref: string;
-  /** The brand mark (slot A-001), bound by the caller; omit it and the mark yields first on a narrow screen. */
+  /** The brand mark (slot A-001), bound by the caller; the mark yields on the narrowest screens. */
   markSrc?: string;
   markAlt?: string;
   /** The Menu control's word. */
@@ -35,13 +47,12 @@ export interface RecordHeaderProps {
   /** The record destinations the Menu opens. */
   destinations: readonly HeaderDestination[];
   /** The member's ward (slot.ward), present only when a member is signed in. */
-  ward?: HeaderDestination | null;
+  ward?: HeaderWard | null;
   /** The sign-in action (slot.sign-in), present only when the visitor is signed out. */
   signIn?: HeaderDestination | null;
 }
 
-/** Classes for one floating piece of header chrome. */
-const chromeClasses = `fixed z-40 flex items-center bg-surface shadow-sm ${focusRingClasses}`;
+const menuItemClasses = `flex min-h-button items-center rounded-md px-md text-body text-text-primary hover:bg-primary-100 ${focusRingClasses}`;
 
 export function RecordHeader({
   productName,
@@ -54,78 +65,94 @@ export function RecordHeader({
   signIn,
 }: RecordHeaderProps) {
   return (
-    <header>
-      {/* Lockup: the mark beside the name, one unit. The name never shortens or wraps. */}
-      <div className={`${chromeClasses} left-0 top-0 h-button gap-sm px-md`}>
-        {markSrc ? (
-          // Plain <img>, not next/image: this package never imports the framework
-          // (packages/ui/AGENTS.md, Boundary audit); the caller owns the asset binding.
-          <img src={markSrc} alt={markAlt} className="size-icon shrink-0" />
-        ) : null}
-        <a
-          href={homeHref}
-          className={`whitespace-nowrap text-body-strong text-text-primary ${focusRingClasses}`}
-        >
-          {productName}
-        </a>
+    <header className="sticky top-0 z-40 border-b border-border bg-surface">
+      <div className="mx-auto flex w-full max-w-6xl items-center gap-md px-lg py-sm">
+        {/* Lockup: the mark beside the name, one unit. The name never shortens. */}
+        <div className="flex min-h-button shrink-0 items-center gap-sm">
+          {markSrc ? (
+            // Plain <img>, not next/image: this package never imports the framework
+            // (packages/ui/AGENTS.md, Boundary audit); the caller owns the asset binding.
+            <img src={markSrc} alt={markAlt ?? ''} className="size-icon shrink-0" />
+          ) : null}
+          <a
+            href={homeHref}
+            className={`whitespace-nowrap text-body-strong text-text-primary ${focusRingClasses}`}
+          >
+            {productName}
+          </a>
+        </div>
+
+        <div className="ms-auto flex min-w-0 items-center gap-sm">
+          {/* The ward is context, not an action competing with the menu; it yields on a phone. */}
+          {ward ? (
+            ward.href === undefined ? (
+              <span className="hidden max-w-xs items-center text-end text-small text-text-secondary tablet:inline-flex">
+                {ward.label}
+              </span>
+            ) : (
+              <a
+                href={ward.href}
+                className={`hidden min-h-button max-w-xs items-center text-end text-small text-text-secondary underline decoration-border underline-offset-4 hover:text-text-primary tablet:inline-flex ${focusRingClasses}`}
+              >
+                {ward.label}
+              </a>
+            )
+          ) : null}
+
+          {signIn ? (
+            <a
+              href={signIn.href}
+              className={`hidden min-h-button items-center rounded-md border border-primary-500 px-md text-small text-primary-500 hover:bg-primary-100 tablet:inline-flex ${focusRingClasses}`}
+            >
+              {signIn.label}
+            </a>
+          ) : null}
+
+          {/* Menu: a <details> disclosure, so the destinations are reachable with scripting disabled. */}
+          <details className="group relative">
+            <summary
+              className={`flex min-h-button cursor-pointer list-none items-center gap-xs rounded-md border border-border px-md text-small text-text-primary hover:bg-primary-100 ${focusRingClasses}`}
+            >
+              {menuLabel}
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <nav
+              aria-label={menuLabel}
+              className="absolute top-full right-0 z-40 mt-xs w-max max-w-xs rounded-md border border-border bg-surface p-sm shadow-md"
+            >
+              <ul className="flex flex-col">
+                {destinations.map((destination) => (
+                  <li key={destination.href}>
+                    <a href={destination.href} className={menuItemClasses}>
+                      {destination.label}
+                    </a>
+                  </li>
+                ))}
+                {ward ? (
+                  <li className="tablet:hidden">
+                    {ward.href === undefined ? (
+                      <span className="flex min-h-button items-center px-md text-body text-text-secondary">
+                        {ward.label}
+                      </span>
+                    ) : (
+                      <a href={ward.href} className={menuItemClasses}>
+                        {ward.label}
+                      </a>
+                    )}
+                  </li>
+                ) : null}
+                {signIn ? (
+                  <li className="tablet:hidden">
+                    <a href={signIn.href} className={`${menuItemClasses} text-primary-500`}>
+                      {signIn.label}
+                    </a>
+                  </li>
+                ) : null}
+              </ul>
+            </nav>
+          </details>
+        </div>
       </div>
-
-      {/* Menu: a <details> disclosure, so the destinations are reachable with scripting disabled. */}
-      <details className="fixed top-0 right-0 z-40">
-        <summary
-          className={`relative flex h-button cursor-pointer list-none items-center bg-surface px-md text-body text-text-primary shadow-sm ${focusRingClasses}`}
-        >
-          {menuLabel}
-        </summary>
-        <nav
-          aria-label={menuLabel}
-          className="absolute top-full right-0 mt-xs w-max max-w-full rounded-md bg-surface p-sm shadow-md"
-        >
-          <ul className="flex flex-col">
-            {destinations.map((destination) => (
-              <li key={destination.href}>
-                <a
-                  href={destination.href}
-                  className={`flex min-h-button items-center rounded-md px-md py-sm text-body text-text-primary hover:bg-primary-100 ${focusRingClasses}`}
-                >
-                  {destination.label}
-                </a>
-              </li>
-            ))}
-            {signIn ? (
-              // The sign-in action joins the menu from tablet, where the table moves it out of the fixed bottom row.
-              <li className="hidden tablet:block">
-                <a
-                  href={signIn.href}
-                  className={`flex min-h-button items-center rounded-md px-md py-sm text-body text-primary-500 ${focusRingClasses}`}
-                >
-                  {signIn.label}
-                </a>
-              </li>
-            ) : null}
-          </ul>
-        </nav>
-      </details>
-
-      {/* Ward: the member's ward, reachable on every device class. */}
-      {ward ? (
-        <a
-          href={ward.href}
-          className={`${chromeClasses} bottom-0 left-0 h-button px-md text-small text-primary-500 tablet:bottom-auto tablet:left-1/2 tablet:top-0 tablet:-translate-x-1/2`}
-        >
-          {ward.label}
-        </a>
-      ) : null}
-
-      {/* Sign-in: fixed bottom right on mobile; inside the menu from tablet. */}
-      {signIn ? (
-        <a
-          href={signIn.href}
-          className={`${chromeClasses} bottom-0 right-0 h-button px-md text-body text-primary-500 tablet:hidden`}
-        >
-          {signIn.label}
-        </a>
-      ) : null}
     </header>
   );
 }

@@ -1,44 +1,52 @@
 /**
- * The Contact screen's shell (`apps/web/AGENTS.md` Structure: the `(record)` group;
- * `screens/27-contact.md`).
+ * The record group's shell (`apps/web/AGENTS.md` Structure: Route group; `screens.md` Component
+ * Library: Record Header and Footer).
  *
- * The screen declares the record's masthead and the shared Footer. The group layout that will carry
- * both for every record route arrives with the public record task; until then this segment carries
- * them itself, as `/me` does, so the page closes in the same voice as the rest of the record.
+ * Every public record screen and the member's own surface runs inside this one frame: one
+ * masthead, one content column, one footer. A segment no longer composes its own header or
+ * footer, so the record cannot end up with two different mastheads or two language switches.
  *
- * The page is public: a resident without a session reaches it, the rights route and the channel. The
- * shell resolves the session only to place the masthead — the recorded ward and the account's own
- * language when one is signed in, the sign-in door when none is — and treats an unreadable session
- * store as a signed-out visit rather than failing a page whose content is static.
+ * The layout resolves the member session only to place the ward and the sign-in door. It never
+ * authorises: a page that needs a member still resolves the session itself (`/me`, `/submit`),
+ * and a session store failure renders as a signed-out visit on pages whose content is public.
  *
- * The footer's language switch is the screen's one write. It reaches `./actions`, which holds the
- * anonymous choice and writes a member's account locale, and returns to this page in the language
- * chosen.
+ * The locale follows the account when one is signed in, so the footer switch and the entry
+ * screens cannot disagree about the language in force (`C-039`).
  */
 import type { ReactNode } from 'react';
+import { headers } from 'next/headers';
 import { RecordFooter, RecordHeader } from '@odp/ui';
-import { getMessages, type LaunchLocale } from '../../../messages';
-import { resolveLocale } from '../../../lib/i18n/locale';
-import { presentedMemberSessionToken } from '../../../lib/session/session-cookies';
-import { readWardName, resolveMyRecordSession } from '../me/_lib/runtime';
-import { changeLocaleAction } from './actions';
+import { getMessages, type LaunchLocale } from '../../messages';
+import { resolveLocale } from '../../lib/i18n/locale';
+import { presentedMemberSessionToken } from '../../lib/session/session-cookies';
+import { readWardName, resolveMyRecordSession } from './me/_lib/runtime';
+import { changeLocaleAction } from './_shell/actions';
 
-export default async function ContactLayout({ children }: { readonly children: ReactNode }) {
+export default async function RecordGroupLayout({ children }: { readonly children: ReactNode }) {
   const token = await presentedMemberSessionToken();
   const session = await resolveMyRecordSession(token);
   const locale: LaunchLocale =
     session.kind === 'member' ? session.member.locale : await resolveLocale();
   const copy = getMessages(locale);
 
+  // The proxy stamps the requested path; a shared submission link then returns to itself after
+  // sign-in (`screens/01` Edge Cases). Only the path travels, never a query string.
+  const pathname = (await headers()).get('x-odp-pathname')?.trim() || '/';
+  const signIn = {
+    href: `/sign-in?returnTo=${encodeURIComponent(pathname)}`,
+    label: copy.myRecord.signedOutAction,
+  };
+
   const wardName = session.kind === 'member' ? await readWardName(session.member.wardId) : null;
   const ward =
     session.kind === 'member'
       ? {
-          href: '/join/ward',
           label:
             session.member.wardStatus === 'resolved' && wardName !== null
               ? wardName
               : copy.myRecord.wardUnresolved,
+          // The ward report route has not shipped; only the unresolved ward has a real destination.
+          ...(session.member.wardStatus === 'resolved' ? {} : { href: '/join/ward' }),
         }
       : null;
 
@@ -57,13 +65,11 @@ export default async function ContactLayout({ children }: { readonly children: R
           { href: '/me', label: copy.footer.links.myRecord },
         ]}
         ward={ward}
-        signIn={
-          session.kind === 'member'
-            ? null
-            : { href: '/sign-in?returnTo=%2Fcontact', label: copy.myRecord.signedOutAction }
-        }
+        signIn={session.kind === 'member' ? null : signIn}
       />
-      <div className="flex-1 pt-button pb-button tablet:pb-0">{children}</div>
+
+      <div className="flex-1">{children}</div>
+
       <RecordFooter
         disclosure={copy.footer.disclosure}
         navLabel={copy.footer.navLabel}

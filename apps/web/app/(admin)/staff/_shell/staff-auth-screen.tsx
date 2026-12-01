@@ -33,7 +33,7 @@ export function StaffAuthScreen({
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex w-full max-w-4xl items-center px-lg py-md">
           <a href="/" className={`inline-flex items-center rounded-sm ${focusRingClasses}`}>
-            <span className="font-display text-h3 text-text-primary">{productName}</span>
+            <span className="text-body-strong text-text-primary">{productName}</span>
           </a>
         </div>
       </header>

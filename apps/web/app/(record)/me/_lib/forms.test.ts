@@ -128,9 +128,9 @@ describe('My Record status words', () => {
   });
 
   it('maps each decision to its word and its marker', () => {
-    expect(decisionWord(copy, 'commit')).toBe('Commit');
-    expect(decisionWord(copy, 'decline')).toBe('Decline');
-    expect(decisionWord(copy, 'refer')).toBe('Refer');
+    expect(decisionWord(copy, 'commit')).toBe('Committed');
+    expect(decisionWord(copy, 'decline')).toBe('Declined');
+    expect(decisionWord(copy, 'refer')).toBe('Referred');
     expect(decisionWord(copy, null)).toBeNull();
     expect(decisionStatusKey('commit')).toBe('committed');
     expect(decisionStatusKey('decline')).toBe('declined');

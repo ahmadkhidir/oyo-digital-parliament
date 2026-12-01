@@ -13,7 +13,7 @@
  * one page reaches all of them without scripting (`C-032`).
  */
 import type { ReactNode } from 'react';
-import { StatusLabel, focusRingClasses } from '@odp/ui';
+import { StatusLabel, buttonClasses, focusRingClasses } from '@odp/ui';
 import type { MyRecord } from '@odp/domain';
 import { interpolate } from '../../../../lib/i18n/format';
 import type { Messages } from '../../../../messages';
@@ -70,13 +70,10 @@ export function SubmissionsPanel({
       </h2>
 
       {submissions.length === 0 ? (
-        <div className="flex flex-col gap-sm rounded-md border border-border p-md">
-          <h3 className="text-h3 text-text-primary">{copy.submissions.emptyHeading}</h3>
-          <p className="max-w-prose text-body text-text-secondary">{copy.submissions.emptyBody}</p>
-          <a
-            href="/submit"
-            className={`inline-flex min-h-button w-fit items-center text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
-          >
+        <div className="flex flex-col gap-md rounded-md border border-primary-300 bg-primary-100 p-lg">
+          <h3 className="text-h3 text-primary-900">{copy.submissions.emptyHeading}</h3>
+          <p className="max-w-prose text-body text-primary-900">{copy.submissions.emptyBody}</p>
+          <a href="/submit" className={buttonClasses('primary', 'w-fit')}>
             {copy.submissions.emptyAction}
           </a>
         </div>
@@ -110,6 +107,7 @@ export function SubmissionsPanel({
                     <StatusLabel
                       statusKey={decisionStatusKey(submission.decision.type)}
                       word={decision}
+                      className="self-start"
                     />
                     {submission.decision.authority === null ||
                     submission.decision.authority.trim() === '' ? null : (

@@ -49,9 +49,7 @@ export default async function AdminLayout({ children }: { readonly children: Rea
       <header className="border-b border-border bg-surface">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-md px-lg py-md">
           <a href="/admin" className={`inline-flex items-center rounded-sm ${focusRingClasses}`}>
-            <span className="font-display text-h3 text-text-primary">
-              {messages.brand.name}
-            </span>
+            <span className="text-body-strong text-text-primary">{messages.brand.name}</span>
           </a>
           <div className="flex flex-wrap items-center gap-md">
             <p className="text-small text-text-secondary">
@@ -60,7 +58,7 @@ export default async function AdminLayout({ children }: { readonly children: Rea
             <form action={signOutStaffAction}>
               <button
                 type="submit"
-                className={`inline-flex min-h-button items-center rounded-sm border border-border px-md text-small text-text-primary hover:bg-surface-muted ${focusRingClasses}`}
+                className={`inline-flex min-h-button items-center rounded-sm border border-border px-md text-small text-text-primary hover:bg-primary-100 ${focusRingClasses}`}
               >
                 {messages.staff.admin.signOut}
               </button>
@@ -68,9 +66,7 @@ export default async function AdminLayout({ children }: { readonly children: Rea
           </div>
         </div>
       </header>
-      <div className="mx-auto w-full max-w-6xl flex-1 px-lg py-xl">
-        {children}
-      </div>
+      <div className="mx-auto w-full max-w-6xl flex-1 px-lg py-xl">{children}</div>
       <footer className="border-t border-border">
         <p className="mx-auto w-full max-w-6xl px-lg py-md text-caption text-text-secondary">
           {messages.staff.admin.note}

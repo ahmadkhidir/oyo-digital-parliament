@@ -118,7 +118,7 @@ export default async function AdminHomePage({
               <li key={destination.key}>
                 <a
                   href={destination.href}
-                  className={`flex min-h-button flex-col justify-between gap-sm rounded-sm border border-border bg-surface p-md text-text-primary hover:bg-surface-muted ${focusRingClasses}`}
+                  className={`flex min-h-button flex-col justify-between gap-sm rounded-md border border-border bg-surface p-md text-text-primary hover:bg-primary-100 ${focusRingClasses}`}
                 >
                   <span className="font-display text-h3">
                     {labelFor(destination.key, messages)}
@@ -145,7 +145,10 @@ export default async function AdminHomePage({
               </h2>
               <p className="max-w-prose text-body text-text-secondary">{copy.credentialsBody}</p>
               <p className="text-small text-text-secondary">{copy.credentialsLoading}</p>
-              <div className="h-24 animate-pulse rounded-sm bg-surface-muted" aria-hidden="true" />
+              <div
+                className="h-2xl animate-pulse rounded-sm bg-surface-secondary"
+                aria-hidden="true"
+              />
             </section>
           }
         >
@@ -170,7 +173,10 @@ export default async function AdminHomePage({
               </h2>
               <p className="max-w-prose text-body text-text-secondary">{copy.flagsBody}</p>
               <p className="text-small text-text-secondary">{copy.flagsLoading}</p>
-              <div className="h-24 animate-pulse rounded-sm bg-surface-muted" aria-hidden="true" />
+              <div
+                className="h-2xl animate-pulse rounded-sm bg-surface-secondary"
+                aria-hidden="true"
+              />
             </section>
           }
         >

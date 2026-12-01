@@ -318,7 +318,7 @@ export function ComposerForm({
                 required
                 aria-invalid={ownerError === null ? undefined : true}
                 aria-describedby={ownerError === null ? 'owner-hint' : 'owner-hint owner-error'}
-                className="min-h-button rounded-sm border border-border bg-surface px-sm text-body text-text-primary"
+                className="min-h-button rounded-md border border-border bg-surface px-sm text-body text-text-primary"
               />
               {ownerError === null ? null : <FieldError id="owner-error">{ownerError}</FieldError>}
             </div>
@@ -340,7 +340,7 @@ export function ComposerForm({
                 aria-describedby={
                   costBandError === null ? 'costBand-hint' : 'costBand-hint costBand-error'
                 }
-                className="min-h-button rounded-sm border border-border bg-surface px-sm text-body text-text-primary"
+                className="min-h-button rounded-md border border-border bg-surface px-sm text-body text-text-primary"
               >
                 <option value="">{copy.costBand.choose}</option>
                 {COMPOSER_COST_BANDS.map((band) => (
@@ -372,7 +372,7 @@ export function ComposerForm({
                 aria-describedby={
                   targetDateError === null ? 'targetDate-hint' : 'targetDate-hint targetDate-error'
                 }
-                className="min-h-button rounded-sm border border-border bg-surface px-sm text-body text-text-primary"
+                className="min-h-button rounded-md border border-border bg-surface px-sm text-body text-text-primary"
               />
               {targetDateError === null ? null : (
                 <FieldError id="targetDate-error">{targetDateError}</FieldError>
@@ -394,7 +394,7 @@ export function ComposerForm({
                 required
                 aria-invalid={pillarError === null ? undefined : true}
                 aria-describedby={pillarError === null ? 'pillar-hint' : 'pillar-hint pillar-error'}
-                className="min-h-button rounded-sm border border-border bg-surface px-sm text-body text-text-primary"
+                className="min-h-button rounded-md border border-border bg-surface px-sm text-body text-text-primary"
               >
                 <option value="">{copy.pillar.choose}</option>
                 {COMPOSER_PILLARS.map((pillar) => (
@@ -429,7 +429,7 @@ export function ComposerForm({
               aria-describedby={
                 authorityError === null ? 'authority-hint' : 'authority-hint authority-error'
               }
-              className="min-h-button rounded-sm border border-border bg-surface px-sm text-body text-text-primary"
+              className="min-h-button rounded-md border border-border bg-surface px-sm text-body text-text-primary"
             />
             {authorityError === null ? null : (
               <FieldError id="authority-error">{authorityError}</FieldError>
@@ -454,7 +454,7 @@ export function ComposerForm({
             required
             aria-invalid={reasonError === null ? undefined : true}
             aria-describedby={reasonError === null ? 'reason-hint' : 'reason-hint reason-error'}
-            className="rounded-sm border border-border bg-surface px-sm py-xs text-body text-text-primary"
+            className="rounded-md border border-border bg-surface px-sm py-xs text-body text-text-primary"
           />
           {reasonError === null ? null : <FieldError id="reason-error">{reasonError}</FieldError>}
         </div>

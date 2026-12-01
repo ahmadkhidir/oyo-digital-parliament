@@ -190,7 +190,7 @@ function WardFormBody({
             errors?.localGovernmentArea === undefined ? `${areaId}-hint` : `${areaId}-error`
           }
           onChange={(event) => setArea(event.currentTarget.value)}
-          className={`min-h-11 border border-border bg-surface px-sm text-body text-text-primary ${focusRingClasses}`}
+          className={`min-min-h-button border border-border bg-surface px-sm text-body text-text-primary ${focusRingClasses}`}
         >
           <option value="">{copy.areaPlaceholder}</option>
           {localGovernmentAreas.map((name) => (
@@ -252,7 +252,7 @@ function WardFormBody({
             {candidates.map((candidate) => (
               <label
                 key={candidate.wardId}
-                className="flex min-h-11 items-center gap-sm text-body text-text-primary"
+                className="flex min-min-h-button items-center gap-sm text-body text-text-primary"
               >
                 <input
                   type="radio"

@@ -58,7 +58,7 @@ export function EnrolmentQr({ uri, label }: EnrolmentQrProps) {
       role="img"
       aria-label={label}
       shapeRendering="crispEdges"
-      className="h-auto w-full max-w-64 rounded-sm"
+      className="h-auto w-full max-w-xs rounded-sm"
     >
       <rect width={side} height={side} fill="#ffffff" />
       <path d={modulesToPath(modules.data, modules.size)} fill="#000000" />

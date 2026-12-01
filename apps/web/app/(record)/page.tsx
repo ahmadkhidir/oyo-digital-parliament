@@ -19,9 +19,8 @@
  *   record as a whole, and the note states that signing in shows their ward's own record.
  * - **Offline** - the banner states it; the last state the server sent stays readable.
  *
- * The screen declares the record's masthead and the shared Footer. The group layout that will carry
- * both for every record route arrives with the public record task; until then this page carries them
- * itself, as `/me`, `/contact` and `/submit` do.
+ * The screen declares the record's masthead and the shared Footer; the `(record)` group layout owns
+ * both for every record route, so this page composes only the reading column.
  *
  * The screen's Open session card is not rendered: the platform has no session read in this slice
  * (`C-028` arrives with the Sessions phase), so a card here would be a stub rather than the next
@@ -46,17 +45,14 @@ import {
   Button,
   CommitmentRow,
   Notice,
-  RecordFooter,
-  RecordHeader,
   StatusLabel,
   buttonClasses,
   focusRingClasses,
 } from '@odp/ui';
 import { OfflineNote } from '../../components/offline-note';
-import { getMessages, type LaunchLocale } from '../../messages';
+import { getMessages, type LaunchLocale, type Messages } from '../../messages';
 import { resolveLocale } from '../../lib/i18n/locale';
 import { presentedMemberSessionToken } from '../../lib/session/session-cookies';
-import { changeLocaleAction } from './commitments/actions';
 import { buildHomeView, type HomeView } from './commitments/_lib/home-view';
 import {
   getRecordRuntime,
@@ -65,7 +61,7 @@ import {
   readSearch,
   type RecordRuntime,
 } from './commitments/_lib/runtime';
-import { readWardName, resolveMyRecordSession } from './me/_lib/runtime';
+import { resolveMyRecordSession } from './me/_lib/runtime';
 
 /** How many recent commitments the screen shows. */
 const RECENT_LIMIT = 5;
@@ -158,6 +154,71 @@ async function readHome(
   return { register, ledger };
 }
 
+/** The record's one search (`C-038`, `NFR-009`): a plain GET form, so it works without scripting. */
+function SearchForm({
+  messages,
+  query,
+}: {
+  readonly messages: Messages;
+  readonly query: string | null;
+}) {
+  const copy = messages.recordHome.search;
+  return (
+    <form method="get" action="/" className="flex flex-col gap-sm">
+      <div className="flex flex-wrap items-end gap-sm">
+        <div className="flex min-w-0 flex-1 flex-col gap-xs">
+          <label htmlFor="record-search" className="text-small text-text-primary">
+            {copy.label}
+          </label>
+          <input
+            id="record-search"
+            name="q"
+            type="search"
+            defaultValue={query ?? ''}
+            aria-describedby="record-search-hint"
+            className={`h-input w-full rounded-md border border-border bg-surface px-sm text-body text-text-primary ${focusRingClasses}`}
+          />
+        </div>
+        <Button variant="secondary" type="submit" className="w-fit">
+          {copy.submit}
+        </Button>
+      </div>
+      <p id="record-search-hint" className="max-w-prose text-small text-text-secondary">
+        {copy.hint}
+      </p>
+    </form>
+  );
+}
+
+/** The quiet search panel: one form, one refusal, no competing heading. */
+function SearchPanel({
+  messages,
+  query,
+  refusal,
+}: {
+  readonly messages: Messages;
+  readonly query: string | null;
+  readonly refusal: string | null;
+}) {
+  const copy = messages.recordHome.search;
+  return (
+    <section
+      aria-labelledby="record-search-heading"
+      className="flex flex-col gap-sm rounded-md border border-border bg-surface p-lg"
+    >
+      <h2 id="record-search-heading" className="font-display text-h3 text-text-primary">
+        {copy.headingShort}
+      </h2>
+      <SearchForm messages={messages} query={query} />
+      {refusal === null ? null : (
+        <Notice tone="warning" role="alert">
+          {refusal}
+        </Notice>
+      )}
+    </section>
+  );
+}
+
 export default async function RecordHomePage({
   searchParams,
 }: {
@@ -172,9 +233,6 @@ export default async function RecordHomePage({
     session.kind === 'member' ? session.member.locale : await resolveLocale();
   const messages = getMessages(locale);
   const copy = messages.recordHome;
-  const brand = messages.brand;
-  const footerCopy = messages.footer;
-
   const signedIn = session.kind === 'member';
   const wardResolved =
     session.kind === 'member' &&
@@ -183,7 +241,6 @@ export default async function RecordHomePage({
   // A member without a confirmed ward has no ward summary to read, so the page asks for nothing and
   // states the one thing it can: the way to complete the ward (`screens/01` Unresolved ward).
   const unresolved = signedIn && !wardResolved;
-  const wardName = wardResolved ? await readWardName(session.member.wardId) : null;
 
   // A search is its own reading of the record: it replaces the ward summary rather than sitting
   // beside it, so the reader is not asked to compare two different lists (`C-038`).
@@ -226,334 +283,283 @@ export default async function RecordHomePage({
           })();
 
   return (
-    <div className="flex min-h-dvh flex-col bg-surface">
-      <RecordHeader
-        productName={brand.name}
-        homeHref="/"
-        markSrc="/brand/mark.svg"
-        markAlt=""
-        menuLabel={footerCopy.navLabel}
-        destinations={[
-          { href: '/', label: footerCopy.links.commitments },
-          { href: '/declined', label: footerCopy.links.ledger },
-          { href: '/report-card', label: footerCopy.links.reportCard },
-          { href: '/me', label: footerCopy.links.myRecord },
-        ]}
-        ward={
-          signedIn
-            ? {
-                href: '/join/ward',
-                label: wardResolved
-                  ? (wardName ?? messages.myRecord.wardUnresolved)
-                  : messages.myRecord.wardUnresolved,
-              }
-            : null
-        }
-        signIn={
-          signedIn
-            ? null
-            : { href: '/sign-in?returnTo=%2F', label: messages.myRecord.signedOutAction }
-        }
-      />
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-2xl px-lg py-2xl">
+      <header className="flex flex-col gap-md">
+        <h1 className="font-display text-display text-text-primary">{view.heading}</h1>
+        <p className="max-w-prose text-body text-text-secondary">{view.intro}</p>
+      </header>
 
-      <div className="flex-1 pt-button pb-button tablet:pb-0">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-xl px-lg py-xl">
-          <header className="flex flex-col gap-sm">
-            <h1 className="font-display text-h1 text-text-primary">{view.heading}</h1>
-            <p className="max-w-prose text-body text-text-secondary">{view.intro}</p>
-          </header>
+      <OfflineNote message={view.offlineNote} />
 
-          <OfflineNote message={view.offlineNote} />
+      {bothFailed ? (
+        <ReadFailure
+          title={copy.states.errorHeading}
+          body={copy.states.errorBody}
+          retry={copy.states.retry}
+        />
+      ) : null}
 
-          {/* The record's one search (`C-038`, `NFR-009`): a plain GET form, so it works without scripting. */}
-          <section aria-labelledby="record-search-heading" className="flex flex-col gap-sm">
-            <h2 id="record-search-heading" className="font-display text-h2 text-text-primary">
-              {copy.search.headingShort}
-            </h2>
-            <form method="get" action="/" className="flex flex-wrap items-end gap-md">
-              <div className="flex flex-col gap-xs">
-                <label htmlFor="record-search" className="text-small text-text-primary">
-                  {copy.search.label}
-                </label>
-                <input
-                  id="record-search"
-                  name="q"
-                  type="search"
-                  defaultValue={query ?? ''}
-                  aria-describedby="record-search-hint"
-                  className={`h-input rounded-md border border-border bg-surface px-sm text-body text-text-primary ${focusRingClasses}`}
-                />
-                <p id="record-search-hint" className="max-w-prose text-small text-text-secondary">
-                  {copy.search.hint}
-                </p>
-              </div>
-              <Button variant="secondary" type="submit">
-                {copy.search.submit}
-              </Button>
-            </form>
-            {searchRefusal === null ? null : (
-              <Notice tone="warning" role="alert">
-                {searchRefusal}
-              </Notice>
-            )}
-          </section>
+      {signedIn && !wardResolved ? (
+        <section
+          aria-labelledby="ward-unresolved"
+          className="flex max-w-prose flex-col gap-md rounded-md border border-warning-300 bg-warning-100 p-lg"
+        >
+          <h2 id="ward-unresolved" className="font-display text-h2 text-warning-900">
+            {copy.unresolved.heading}
+          </h2>
+          <p className="text-body text-warning-900">{copy.unresolved.body}</p>
+          <a href="/join/ward" className={buttonClasses('primary', 'w-fit')}>
+            {copy.unresolved.action}
+          </a>
+        </section>
+      ) : null}
 
-          {view.search === null ? null : (
-            <section aria-labelledby="search-results" className="flex flex-col gap-sm">
-              <h2 id="search-results" className="font-display text-h2 text-text-primary">
-                {view.search.heading}
-              </h2>
-              <p className="text-body text-text-primary">{view.search.resultLine}</p>
+      {view.search === null && !showRecord ? (
+        <SearchPanel messages={messages} query={query} refusal={searchRefusal} />
+      ) : null}
 
-              {view.search.degraded === null ? null : (
-                <Notice
-                  tone="warning"
-                  role="status"
-                  title={copy.search.degradedHeading}
-                  action={
-                    <span className="flex flex-wrap gap-md">
-                      <a
-                        href={view.search.degraded.fallbackHref}
-                        className={`inline-flex min-h-button items-center underline underline-offset-2 ${focusRingClasses}`}
-                      >
-                        {copy.search.degradedFallback}
-                      </a>
-                      <a
-                        href="/commitments"
-                        className={`inline-flex min-h-button items-center underline underline-offset-2 ${focusRingClasses}`}
-                      >
-                        {copy.search.degradedRegister}
-                      </a>
-                    </span>
-                  }
-                >
-                  {view.search.degraded.body}
-                </Notice>
-              )}
-
-              {view.search.emptyLine === null ? null : (
-                <p className="max-w-prose text-body text-text-secondary">{view.search.emptyLine}</p>
-              )}
-
-              {view.search.results.length === 0 ? null : (
-                <ul className="flex list-none flex-col gap-md p-0">
-                  {view.search.results.map((result) => (
-                    <li
-                      key={result.reference}
-                      className="flex flex-col gap-xs rounded-md border border-border bg-surface p-md"
-                    >
-                      <div className="flex flex-wrap items-center gap-sm">
-                        <a
-                          href={result.href}
-                          className={`inline-flex min-h-button items-center text-body-strong text-text-primary underline underline-offset-2 ${focusRingClasses}`}
-                        >
-                          {result.reference}
-                        </a>
-                        <span className="text-small text-text-secondary">{result.pillarLabel}</span>
-                        {result.statusKey === null ? (
-                          <span className="inline-flex items-center rounded-sm bg-neutral-100 px-sm py-xs text-caption text-neutral-900">
-                            {result.statusWord}
-                          </span>
-                        ) : (
-                          <StatusLabel statusKey={result.statusKey} word={result.statusWord} />
-                        )}
-                      </div>
-                      <p className="text-body-strong text-text-primary">{result.title}</p>
-                      <p className="max-w-prose text-body text-text-secondary">{result.snippet}</p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              <div className="flex flex-wrap gap-md">
-                <a
-                  href={view.search.clearHref}
-                  className={`inline-flex min-h-button items-center underline underline-offset-2 ${focusRingClasses}`}
-                >
-                  {copy.search.clear}
-                </a>
-                {view.search.nextHref === null ? null : (
-                  <a
-                    href={view.search.nextHref}
-                    className={`inline-flex min-h-button items-center underline underline-offset-2 ${focusRingClasses}`}
-                  >
-                    {copy.search.more}
-                  </a>
-                )}
-              </div>
-            </section>
-          )}
-
-          {bothFailed ? (
-            <ReadFailure
-              title={copy.states.errorHeading}
-              body={copy.states.errorBody}
-              retry={copy.states.retry}
-            />
-          ) : null}
-
-          {signedIn && !wardResolved ? (
-            <section
-              aria-labelledby="ward-unresolved"
-              className="flex flex-col gap-sm rounded-md border border-border bg-surface p-md shadow-sm"
-            >
-              <h2 id="ward-unresolved" className="font-display text-h2 text-text-primary">
-                {copy.unresolved.heading}
-              </h2>
-              <p className="max-w-prose text-body text-text-secondary">{copy.unresolved.body}</p>
-              <a href="/join/ward" className={buttonClasses('primary', 'w-fit')}>
-                {copy.unresolved.action}
-              </a>
-            </section>
-          ) : null}
-
-          {showRecord ? (
-            <>
+      {view.search === null ? (
+        showRecord ? (
+          <>
+            <div className="grid gap-xl desktop:grid-cols-3">
               <section
                 aria-labelledby="ward-summary"
-                className="flex flex-col gap-sm rounded-md border border-border bg-surface p-md shadow-sm"
+                className="flex flex-col gap-lg rounded-md border border-primary-300 bg-primary-100 p-lg shadow-sm desktop:col-span-2"
               >
-                <h2 id="ward-summary" className="font-display text-h2 text-text-primary">
+                <h2 id="ward-summary" className="font-display text-h2 text-primary-900">
                   {view.summary.heading}
                 </h2>
 
                 {view.summary.emptyBody === null ? (
-                  <dl className="flex flex-wrap gap-x-xl gap-y-md">
-                    {view.summary.figures.map((figure) => (
-                      <div key={figure.label} className="flex flex-col gap-xs">
-                        <dt className="text-caption text-text-secondary">{figure.label}</dt>
-                        <dd className="text-h2 text-text-primary">
-                          {figure.value ?? copy.summary.suppressedMark}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
+                  <div className="flex flex-col gap-lg">
+                    <dl className="flex flex-wrap items-end gap-x-xl gap-y-lg">
+                      {view.summary.figures.map((figure) => {
+                        const leads = figure.label === copy.summary.unanswered;
+                        const suppressed = figure.value === null;
+                        return (
+                          <div key={figure.label} className="flex flex-col gap-xs">
+                            <dt className="text-caption text-primary-700">{figure.label}</dt>
+                            <dd
+                              className={
+                                suppressed
+                                  ? 'text-body-strong text-primary-900'
+                                  : leads
+                                    ? 'font-display text-display text-primary-900'
+                                    : 'font-display text-h2 text-text-primary'
+                              }
+                            >
+                              {figure.value ?? copy.summary.suppressedMark}
+                            </dd>
+                          </div>
+                        );
+                      })}
+                    </dl>
+
+                    <div className="flex flex-col gap-xs">
+                      {view.summary.asAt === null ? null : (
+                        <p className="text-small text-text-secondary">{view.summary.asAt}</p>
+                      )}
+                      <p className="max-w-prose text-small text-text-secondary">
+                        {view.summary.scopeNote}
+                      </p>
+                      {view.summary.suppressionApplied ? (
+                        <p className="max-w-prose text-small text-text-secondary">
+                          {view.summary.suppressedNote}
+                        </p>
+                      ) : null}
+                      {view.summary.signedOutNote === null ? null : (
+                        <p className="max-w-prose text-small text-text-secondary">
+                          {view.summary.signedOutNote}
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 ) : (
-                  <p className="max-w-prose text-body text-text-primary">
-                    {view.summary.emptyBody}
-                  </p>
+                  <p className="max-w-prose text-body text-primary-900">{view.summary.emptyBody}</p>
                 )}
 
-                {view.summary.asAt === null || view.summary.emptyBody !== null ? null : (
-                  <p className="text-small text-text-secondary">{view.summary.asAt}</p>
-                )}
-                <p className="max-w-prose text-small text-text-secondary">
-                  {view.summary.scopeNote}
-                </p>
-                {view.summary.suppressionApplied ? (
-                  <p className="max-w-prose text-small text-text-secondary">
-                    {view.summary.suppressedNote}
-                  </p>
-                ) : null}
-                {view.summary.signedOutNote === null ? null : (
-                  <p className="max-w-prose text-small text-text-secondary">
-                    {view.summary.signedOutNote}
-                  </p>
-                )}
                 {figuresIncomplete ? (
-                  <p className="max-w-prose text-small text-text-secondary">
+                  <Notice tone="warning" role="status">
                     {copy.states.figuresError}
-                  </p>
+                  </Notice>
                 ) : null}
-                <div className="mt-xs flex flex-wrap gap-md">
+
+                <div className="flex flex-wrap items-center gap-md">
+                  <a href={view.raiseHref} className={buttonClasses('primary')}>
+                    {view.raiseLabel}
+                  </a>
                   <a
                     href={view.registerHref}
-                    className={`inline-flex min-h-button items-center text-small text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
+                    className={`inline-flex min-h-button items-center text-small text-primary-700 underline underline-offset-2 ${focusRingClasses}`}
                   >
                     {view.registerLabel}
                   </a>
                   <a
                     href={view.ledgerHref}
-                    className={`inline-flex min-h-button items-center text-small text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
+                    className={`inline-flex min-h-button items-center text-small text-primary-700 underline underline-offset-2 ${focusRingClasses}`}
                   >
                     {view.ledgerLabel}
                   </a>
                 </div>
               </section>
 
-              <section aria-labelledby="recent-commitments" className="flex flex-col gap-sm">
+              <aside className="flex flex-col gap-lg">
+                <SearchPanel messages={messages} query={query} refusal={searchRefusal} />
+              </aside>
+            </div>
+
+            <section aria-labelledby="recent-commitments" className="flex flex-col gap-md">
+              <div className="flex flex-wrap items-baseline justify-between gap-sm">
                 <h2 id="recent-commitments" className="font-display text-h2 text-text-primary">
                   {view.recent.heading}
                 </h2>
-                {view.listError === null ? (
-                  view.recent.rows.length === 0 ? (
-                    <p className="max-w-prose text-body text-text-secondary">{view.recent.empty}</p>
-                  ) : (
-                    <ul className="flex list-none flex-col gap-sm p-0">
-                      {view.recent.rows.map((row, index) => (
-                        <CommitmentRowItem key={`${row.reference}-${String(index)}`} row={row} />
-                      ))}
-                    </ul>
-                  )
-                ) : (
-                  <ReadFailure
-                    title={view.listError.heading}
-                    body={view.listError.body}
-                    retry={copy.states.retry}
-                  />
-                )}
                 <a
                   href={view.recent.allHref}
-                  className={`inline-flex min-h-button w-fit items-center underline underline-offset-2 ${focusRingClasses}`}
+                  className={`inline-flex min-h-button items-center text-small text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
                 >
                   {view.recent.allLabel}
                 </a>
-              </section>
+              </div>
+              {view.listError === null ? (
+                view.recent.rows.length === 0 ? (
+                  <div className="rounded-md border border-border bg-surface p-lg">
+                    <p className="max-w-prose text-body text-text-secondary">{view.recent.empty}</p>
+                  </div>
+                ) : (
+                  <ul className="flex list-none flex-col gap-sm p-0">
+                    {view.recent.rows.map((row, index) => (
+                      <CommitmentRowItem key={`${row.reference}-${String(index)}`} row={row} />
+                    ))}
+                  </ul>
+                )
+              ) : (
+                <ReadFailure
+                  title={view.listError.heading}
+                  body={view.listError.body}
+                  retry={copy.states.retry}
+                />
+              )}
+            </section>
 
-              <section aria-labelledby="how-record-works" className="flex flex-col gap-sm">
-                <h2 id="how-record-works" className="font-display text-h2 text-text-primary">
-                  {view.howHeading}
-                </h2>
+            <section aria-labelledby="how-record-works" className="flex flex-col gap-md">
+              <h2 id="how-record-works" className="font-display text-h2 text-text-primary">
+                {view.howHeading}
+              </h2>
+              <div className="border-t border-border">
                 {view.howItems.map((item) => (
-                  <details
-                    key={item.label}
-                    className="rounded-md border border-border bg-surface p-md"
-                  >
+                  <details key={item.label} className="group border-b border-border py-md">
                     <summary
-                      className={`cursor-pointer text-body-strong text-text-primary ${focusRingClasses}`}
+                      className={`flex cursor-pointer items-center justify-between gap-md text-body-strong text-text-primary ${focusRingClasses}`}
                     >
-                      {item.label}
+                      <span>{item.label}</span>
+                      <span
+                        aria-hidden="true"
+                        className="text-h3 text-text-secondary group-open:hidden"
+                      >
+                        +
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="hidden text-h3 text-text-secondary group-open:inline"
+                      >
+                        −
+                      </span>
                     </summary>
-                    <p className="mt-xs max-w-prose text-body text-text-secondary">{item.body}</p>
+                    <p className="mt-sm max-w-prose text-body text-text-secondary">{item.body}</p>
                   </details>
                 ))}
-              </section>
-
-              <div className="flex flex-wrap gap-md">
-                <a href={view.raiseHref} className={buttonClasses('primary')}>
-                  {view.raiseLabel}
-                </a>
               </div>
-            </>
-          ) : null}
-        </div>
-      </div>
+            </section>
+          </>
+        ) : null
+      ) : (
+        <section aria-labelledby="search-results" className="flex flex-col gap-lg">
+          <div className="flex max-w-prose flex-col gap-sm">
+            <h2 id="search-results" className="font-display text-h2 text-text-primary">
+              {view.search.heading}
+            </h2>
+            <SearchForm messages={messages} query={view.search.query} />
+            <p className="text-body text-text-primary">{view.search.resultLine}</p>
+          </div>
 
-      <RecordFooter
-        disclosure={footerCopy.disclosure}
-        navLabel={footerCopy.navLabel}
-        recordLinks={[
-          { href: '/commitments', label: footerCopy.links.commitments },
-          { href: '/declined', label: footerCopy.links.ledger },
-          { href: '/report-card', label: footerCopy.links.reportCard },
-          { href: '/me', label: footerCopy.links.myRecord },
-        ]}
-        privacy={{ href: '/privacy', label: footerCopy.links.privacy }}
-        contact={{ href: '/contact', label: footerCopy.links.contact }}
-        dataRights={{ href: '/me', label: footerCopy.links.myRecord }}
-        languageSwitch={{
-          id: 'footer-locale',
-          name: 'locale',
-          legend: footerCopy.languageLegend,
-          action: changeLocaleAction,
-          currentValue: locale,
-          options: [
-            { value: 'en-NG', label: footerCopy.languages['en-NG'] },
-            { value: 'yo-NG', label: footerCopy.languages['yo-NG'] },
-          ],
-          submitLabel: footerCopy.languageApply,
-        }}
-      />
+          {view.search.degraded === null ? null : (
+            <Notice
+              tone="warning"
+              role="status"
+              title={copy.search.degradedHeading}
+              action={
+                <span className="flex flex-wrap gap-md">
+                  <a
+                    href={view.search.degraded.fallbackHref}
+                    className={`inline-flex min-h-button items-center underline underline-offset-2 ${focusRingClasses}`}
+                  >
+                    {copy.search.degradedFallback}
+                  </a>
+                  <a
+                    href="/commitments"
+                    className={`inline-flex min-h-button items-center underline underline-offset-2 ${focusRingClasses}`}
+                  >
+                    {copy.search.degradedRegister}
+                  </a>
+                </span>
+              }
+            >
+              {view.search.degraded.body}
+            </Notice>
+          )}
+
+          {view.search.emptyLine === null ? null : (
+            <p className="max-w-prose text-body text-text-secondary">{view.search.emptyLine}</p>
+          )}
+
+          {view.search.results.length === 0 ? null : (
+            <ul className="flex list-none flex-col gap-md p-0">
+              {view.search.results.map((result) => (
+                <li
+                  key={result.reference}
+                  className="flex flex-col gap-xs rounded-md border border-border bg-surface p-md"
+                >
+                  <div className="flex flex-wrap items-center gap-sm">
+                    <a
+                      href={result.href}
+                      className={`inline-flex min-h-button items-center text-body-strong text-text-primary underline underline-offset-2 ${focusRingClasses}`}
+                    >
+                      {result.reference}
+                    </a>
+                    <span className="text-small text-text-secondary">{result.pillarLabel}</span>
+                    {result.statusKey === null ? (
+                      <span className="inline-flex items-center rounded-sm bg-neutral-100 px-sm py-xs text-caption text-neutral-900">
+                        {result.statusWord}
+                      </span>
+                    ) : (
+                      <StatusLabel statusKey={result.statusKey} word={result.statusWord} />
+                    )}
+                  </div>
+                  <p className="text-body-strong text-text-primary">{result.title}</p>
+                  <p className="max-w-prose text-body text-text-secondary">{result.snippet}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="flex flex-wrap gap-md">
+            <a
+              href={view.search.clearHref}
+              className={`inline-flex min-h-button items-center underline underline-offset-2 ${focusRingClasses}`}
+            >
+              {copy.search.clear}
+            </a>
+            {view.search.nextHref === null ? null : (
+              <a
+                href={view.search.nextHref}
+                className={`inline-flex min-h-button items-center underline underline-offset-2 ${focusRingClasses}`}
+              >
+                {copy.search.more}
+              </a>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

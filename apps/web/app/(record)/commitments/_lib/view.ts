@@ -235,7 +235,9 @@ export function buildRegisterView(input: RegisterViewInput): RegisterView {
       ? page.resultCount === 1
         ? copy.results.countOne
         : interpolate(copy.results.countOther, { count })
-      : interpolate(copy.results.countAll, { count }),
+      : page.resultCount === 1
+        ? copy.results.countAllOne
+        : interpolate(copy.results.countAll, { count }),
     rows: page.commitments.map((row) => rowView(copy, messages, locale, row)),
     activeFilters,
     ledgerHref: page.ledgerPath,

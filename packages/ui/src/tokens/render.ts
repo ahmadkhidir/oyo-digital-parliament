@@ -77,6 +77,8 @@ export function renderThemeCss(source: TokenSource): string {
   for (const token of Object.keys(SPACING_CSS) as (keyof typeof SPACING_CSS)[]) {
     out.push(`  --odp-${SPACING_CSS[token]}: ${source.spacing[token].mobile}px;\n`);
   }
+  out.push('\n  /* Structural layout — the zero reset (source: structuralLayout). */\n');
+  out.push(`  --odp-space-none: ${source.structuralLayout.none}px;\n`);
 
   out.push('\n  /* Interactive sizing (branding.md, Scales by device) — mobile base. */\n');
   for (const token of Object.keys(SIZING_CSS) as (keyof typeof SIZING_CSS)[]) {
@@ -157,6 +159,13 @@ export function renderThemeCss(source: TokenSource): string {
   }
 
   out.push(renderTailwindTheme(source));
+
+  // Headings share the display (Noto Serif) family (`branding.md`, Typography → Font Family).
+  // The type-scale utilities set size, weight and line height; the family is structural, so it is
+  // applied here once rather than repeated on every heading.
+  out.push(
+    '\n@layer base {\n  h1,\n  h2,\n  h3 {\n    font-family: var(--odp-font-display);\n  }\n}\n',
+  );
   return out.join('');
 }
 
@@ -228,6 +237,7 @@ function renderTailwindTheme(source: TokenSource): string {
   for (const token of Object.keys(SPACING_CSS) as (keyof typeof SPACING_CSS)[]) {
     out.push(`  --spacing-${token}: var(--odp-${SPACING_CSS[token]});\n`);
   }
+  out.push('  --spacing-0: var(--odp-space-none);\n');
   out.push('  --spacing-button: var(--odp-button-height);\n');
   out.push('  --spacing-input: var(--odp-input-height);\n');
   out.push('  --spacing-icon: var(--odp-icon-size);\n');
@@ -344,6 +354,7 @@ export function renderPresetTs(source: TokenSource): string {
   for (const token of Object.keys(SPACING_CSS) as (keyof typeof SPACING_CSS)[]) {
     out.push(`        ${JSON.stringify(token)}: "var(--odp-${SPACING_CSS[token]})",\n`);
   }
+  out.push('        0: "var(--odp-space-none)",\n');
   out.push('        button: "var(--odp-button-height)",\n');
   out.push('        input: "var(--odp-input-height)",\n');
   out.push('        icon: "var(--odp-icon-size)",\n');

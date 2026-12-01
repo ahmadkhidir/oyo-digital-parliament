@@ -11,7 +11,7 @@
  * against a fixture without changing the launch notice.
  */
 import type { ReactNode } from 'react';
-import { focusRingClasses } from '@odp/ui';
+import { Disclosure, focusRingClasses } from '@odp/ui';
 import { interpolate } from '../../../../lib/i18n/format';
 import type { LaunchLocale, Messages } from '../../../../messages';
 import { formatNoticeDate, selectNotice, type NoticeHistory } from '../_lib/notice';
@@ -35,16 +35,9 @@ function NoticeSection({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <details id={id} className="rounded-md border border-border">
-      <summary
-        className={`flex min-h-button cursor-pointer items-center px-md py-sm text-h3 text-text-primary ${focusRingClasses}`}
-      >
-        {heading}
-      </summary>
-      <div className="border-t border-border px-md py-md text-body text-text-primary">
-        {children}
-      </div>
-    </details>
+    <Disclosure title={heading} id={id}>
+      <div className="max-w-prose text-body text-text-primary">{children}</div>
+    </Disclosure>
   );
 }
 
@@ -76,23 +69,25 @@ export function PrivacyNoticeScreen({
 
   if (selection === null) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-xl px-lg py-xl">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-xl px-lg py-2xl">
         <h1 className="font-display text-display text-text-primary">{copy.heading}</h1>
-        <div
-          role="alert"
-          className="flex flex-col gap-sm rounded-md border border-error-300 bg-error-100 p-md"
-        >
-          <p className="text-body-strong text-error-900">{copy.errorHeading}</p>
-          <p className="text-body text-error-900">{copy.errorBody}</p>
-          <p className="text-small text-error-900">{copy.unknownVersion}</p>
+        <div className="flex max-w-3xl flex-col gap-xl">
+          <div
+            role="alert"
+            className="flex flex-col gap-sm rounded-md border border-error-300 bg-error-100 p-md"
+          >
+            <p className="text-body-strong text-error-900">{copy.errorHeading}</p>
+            <p className="text-body text-error-900">{copy.errorBody}</p>
+            <p className="text-small text-error-900">{copy.unknownVersion}</p>
+          </div>
+          <ContactBlock copy={copy} />
+          <a
+            href="/"
+            className={`inline-flex min-h-button w-fit items-center text-small text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
+          >
+            {copy.backToRecord}
+          </a>
         </div>
-        <ContactBlock copy={copy} />
-        <a
-          href="/"
-          className={`inline-flex min-h-button w-fit items-center text-small text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
-        >
-          {copy.backToRecord}
-        </a>
       </div>
     );
   }
@@ -102,8 +97,8 @@ export function PrivacyNoticeScreen({
   const changeDate = formatNoticeDate(locale, notice.effectiveAt);
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-xl px-lg py-xl">
-      <header className="flex flex-col gap-sm border-b border-border pb-md">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-xl px-lg py-2xl">
+      <header className="flex flex-col gap-sm">
         <h1 className="font-display text-display text-text-primary">{copy.heading}</h1>
         <p className="text-small text-text-secondary">
           {interpolate(copy.effective, { date: changeDate })}
@@ -129,77 +124,82 @@ export function PrivacyNoticeScreen({
         )}
       </header>
 
-      <section aria-labelledby="summary-heading" className="flex flex-col gap-sm">
-        <h2 id="summary-heading" className="text-h2 text-text-primary">
-          {copy.summaryHeading}
-        </h2>
-        <p className="max-w-prose text-body text-text-primary">{notice.summary}</p>
-      </section>
+      <div className="flex max-w-3xl flex-col gap-xl">
+        <section
+          aria-labelledby="summary-heading"
+          className="flex flex-col gap-sm rounded-md border border-primary-300 bg-primary-100 p-lg"
+        >
+          <h2 id="summary-heading" className="text-h2 text-primary-900">
+            {copy.summaryHeading}
+          </h2>
+          <p className="max-w-prose text-body text-primary-900">{notice.summary}</p>
+        </section>
 
-      <NoticeSection heading={copy.lawfulHeading} id="lawful-basis">
-        <ul className="flex list-disc flex-col gap-xs ps-lg">
-          {notice.lawfulBasis.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      </NoticeSection>
+        <NoticeSection heading={copy.lawfulHeading} id="lawful-basis">
+          <ul className="flex list-disc flex-col gap-xs ps-lg">
+            {notice.lawfulBasis.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </NoticeSection>
 
-      <NoticeSection heading={copy.rightsHeading} id="rights">
-        <ul className="flex list-disc flex-col gap-xs ps-lg">
-          {notice.rights.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      </NoticeSection>
+        <NoticeSection heading={copy.rightsHeading} id="rights">
+          <ul className="flex list-disc flex-col gap-xs ps-lg">
+            {notice.rights.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </NoticeSection>
 
-      <NoticeSection heading={copy.retentionHeading} id="retention">
-        <ul className="flex list-disc flex-col gap-xs ps-lg">
-          {notice.retention.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      </NoticeSection>
+        <NoticeSection heading={copy.retentionHeading} id="retention">
+          <ul className="flex list-disc flex-col gap-xs ps-lg">
+            {notice.retention.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </NoticeSection>
 
-      <NoticeSection heading={copy.processorsHeading} id="processors">
-        <ul className="flex flex-col gap-md">
-          {notice.processors.map((processor) => (
-            <li key={processor.name} className="flex flex-col gap-xs">
-              <p className="text-body-strong text-text-primary">{processor.name}</p>
-              <p className="text-body text-text-primary">{processor.purpose}</p>
-              <p className="text-small text-text-secondary">{processor.region}</p>
-            </li>
-          ))}
-        </ul>
-      </NoticeSection>
-
-      {history.previous.length === 0 ? null : (
-        <nav aria-label={copy.previousHeading} className="flex flex-col gap-xs">
-          <p className="text-body-strong text-text-primary">{copy.previousHeading}</p>
-          <ul className="flex flex-wrap gap-x-lg">
-            {history.previous.map((previous) => (
-              <li key={previous.version}>
-                <a
-                  href={`/privacy?version=${encodeURIComponent(previous.version)}`}
-                  className={`inline-flex min-h-button items-center text-small text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
-                >
-                  {interpolate(copy.previousLink, {
-                    date: formatNoticeDate(locale, previous.effectiveAt),
-                  })}
-                </a>
+        <NoticeSection heading={copy.processorsHeading} id="processors">
+          <ul className="flex flex-col gap-md">
+            {notice.processors.map((processor) => (
+              <li key={processor.name} className="flex flex-col gap-xs">
+                <p className="text-body-strong text-text-primary">{processor.name}</p>
+                <p className="text-body text-text-primary">{processor.purpose}</p>
+                <p className="text-small text-text-secondary">{processor.region}</p>
               </li>
             ))}
           </ul>
-        </nav>
-      )}
+        </NoticeSection>
 
-      <ContactBlock copy={copy} />
+        {history.previous.length === 0 ? null : (
+          <nav aria-label={copy.previousHeading} className="flex flex-col gap-xs">
+            <p className="text-body-strong text-text-primary">{copy.previousHeading}</p>
+            <ul className="flex flex-wrap gap-x-lg">
+              {history.previous.map((previous) => (
+                <li key={previous.version}>
+                  <a
+                    href={`/privacy?version=${encodeURIComponent(previous.version)}`}
+                    className={`inline-flex min-h-button items-center text-small text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
+                  >
+                    {interpolate(copy.previousLink, {
+                      date: formatNoticeDate(locale, previous.effectiveAt),
+                    })}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
 
-      <a
-        href="/"
-        className={`inline-flex min-h-button w-fit items-center text-small text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
-      >
-        {copy.backToRecord}
-      </a>
+        <ContactBlock copy={copy} />
+
+        <a
+          href="/"
+          className={`inline-flex min-h-button w-fit items-center text-small text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
+        >
+          {copy.backToRecord}
+        </a>
+      </div>
     </div>
   );
 }
