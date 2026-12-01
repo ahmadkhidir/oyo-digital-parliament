@@ -1,6 +1,6 @@
 ---
 id: C-089
-status: frozen
+status: frozen-revision-1
 surface: rpc
 entities: []
 ---
@@ -36,6 +36,8 @@ entities: []
 ```
 
 Common properties on every event are exactly `event_id`, `occurred_at`, `user_id`, `anonymous_id`, `session_id`, `platform`, `app_version`, `locale`, with `correlation_id` required on the four model events and on any failure event. Each `event_name` is one of the EVT-### names and carries only the key properties tabulated for it in `analytics.md`. Field names here are the `analytics.md` spelling in lower snake case throughout: `event_name`, `correlation_id`, `user_id`. `C-077`, the boundary that carries this envelope, accepts no other spelling and keeps no camel-case alias, so the tabulated name is the only name an emitter can send.
+
+A scheduled run has no member or staff identity. Its envelope carries `user_id: null` and sets `anonymous_id` to the run's opaque `sys_` subject, which names no person, joins no member and is never a member or staff identifier. `C-001` records the `sys_` prefix.
 
 ## Response 201
 
