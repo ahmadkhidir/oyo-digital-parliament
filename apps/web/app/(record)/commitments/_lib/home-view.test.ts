@@ -160,8 +160,34 @@ describe('the record home view (screens/01-record-home.md)', () => {
     expect(view.summary.heading).toBe(copy.summary.headingState);
     expect(view.summary.scopeNote).toBe(copy.summary.scopeNoteState);
     expect(view.summary.signedOutNote).toBe(copy.summary.signedOutNote);
+    expect(view.summary.figures).toEqual([
+      { label: copy.summary.commitmentsState, value: '6' },
+      { label: copy.summary.declined, value: '3' },
+      { label: copy.summary.unanswered, value: '2' },
+      { label: copy.summary.withheld, value: '0' },
+    ]);
+    expect(view.summary.suppressionApplied).toBe(false);
     expect(view.recent.heading).toBe(copy.recent.headingAll);
     expect(view.raiseHref).toBe('/join');
+  });
+
+  it('publishes the whole-record summary below the ward threshold', () => {
+    const view = build(
+      register({ resultCount: 1 }),
+      ledger({
+        totals: {
+          declined: 1,
+          unanswered: 1,
+          withheld: 1,
+          asAt: '2026-11-25T12:00:00Z',
+          period: 'all',
+        },
+      }),
+      { signedIn: false, wardScoped: false },
+    );
+
+    expect(view.summary.figures.map((figure) => figure.value)).toEqual(['1', '1', '1', '1']);
+    expect(view.summary.suppressionApplied).toBe(false);
   });
 
   it('sends a signed-in member to the submission form from the primary action', () => {

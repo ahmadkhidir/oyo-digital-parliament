@@ -21,6 +21,8 @@ import { summariseRecord } from '@odp/domain';
 import type {
   CommitmentRegisterPage,
   PublicLedgerPage,
+  RecordSummary,
+  RecordSummaryFigure,
   RecordSummaryMetric,
   SearchPage,
   SearchResultRow,
@@ -195,9 +197,24 @@ export function buildHomeView(input: HomeViewInput): HomeView {
   const unanswered = ledger === null ? null : ledger.totals.unanswered;
   const withheld = ledger === null ? null : ledger.totals.withheld;
 
-  // The suppression rule is the domain's: every figure above the threshold publishes as it is, a
-  // figure the reader could connect to one author is withheld, and a read that refused is absent.
-  const summary = summariseRecord({ commitments, declined, unanswered, withheld });
+  // A ward figure is suppressed below the threshold; the whole-record summary is published whatever
+  // its totals, because a state-wide count cannot identify an author (`screens/01`, `FEAT-009`, #319).
+  const facts = { commitments, declined, unanswered, withheld };
+  const wholeRecordFigures: RecordSummaryFigure[] = (
+    [
+      ['commitments', commitments],
+      ['declined', declined],
+      ['unanswered', unanswered],
+      ['withheld', withheld],
+    ] as const
+  ).flatMap(([metric, count]) => (count === null ? [] : [{ metric, count }]));
+  const summary: RecordSummary = wardScoped
+    ? summariseRecord(facts)
+    : {
+        figures: wholeRecordFigures,
+        suppressionApplied: false,
+        empty: [commitments, declined, unanswered, withheld].every((count) => count === 0),
+      };
   const summaryLabels: Readonly<Record<RecordSummaryMetric, string>> = {
     commitments: wardScoped ? copy.summary.commitments : copy.summary.commitmentsState,
     declined: copy.summary.declined,
