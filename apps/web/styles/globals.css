@@ -73,8 +73,9 @@
 .max-w-2xl {
   max-width: 42rem;
 }
-/* The reading column: branding.md requires a capped measure but names no value. This uses the
-   same layout scale as the other restored widths; the screen composes it with max-w-prose. */
+/* The reading column: branding.md sets the reading measure at 42rem (672px) for record and entry
+   content columns. This uses the same layout scale as the other restored widths; the screen
+   composes it with max-w-prose. */
 .max-w-prose {
   max-width: 42rem;
 }
