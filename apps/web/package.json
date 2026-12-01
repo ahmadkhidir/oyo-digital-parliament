@@ -13,9 +13,7 @@
     "start": "node --env-file-if-exists=../../.env .next/standalone/apps/web/server.js",
     "lint": "eslint --max-warnings 0 .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
-    "test:e2e": "playwright test",
-    "test:a11y": "playwright test --grep @a11y"
+    "test": "vitest run"
   },
   "dependencies": {
     "@odp/db": "workspace:*",
@@ -29,8 +27,6 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@axe-core/playwright": "catalog:",
-    "@playwright/test": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@testing-library/user-event": "catalog:",

@@ -98,9 +98,10 @@ repository. Never copy live state into a file.
 | Model access | One Inference Gateway, provider-agnostic and pinned per capability | De-identification, timeouts, ceilings, flags in one place |
 | Styling | Tailwind CSS driven by generated design tokens | Tokens come from `branding.md`; no hardcoded palette or type scale |
 | Localisation | Externalised message catalogue, en-NG and yo-NG | Yoruba is a launch locale |
-| Tests | Vitest, Testing Library, Playwright, axe, k6 | Unit, component, browser, accessibility, load |
+| Tests | Vitest, Testing Library, k6 | Unit, component and load |
+| Browser verification | Browse MCP, driven by the agent | Flows, rendered screens, console/network, accessibility passes against the built, booted application (ADR-008) |
 | Lint & format | ESLint 9 flat config, Prettier | Import boundaries, copy discipline, accessibility rules |
-| CI/CD | GitHub Actions | Build, lint, typecheck, unit, browser, accessibility, migration checks |
+| CI/CD | GitHub Actions | Build, lint, typecheck, unit, migration checks |
 | Hosting | Docker containers, one Nigerian region, rolling replacement | Member data stays in Nigeria |
 | Observability | Structured logs, audit log, uptime monitor, product events | No personal data in operational logs |
 
@@ -361,16 +362,18 @@ touched, and the commands in this file.
 
 1. Build the deliverable the way it ships and boot it. A green suite is not proof it runs.
 2. Run the full suite, not the slice.
-3. Write the integration, end-to-end and acceptance tests the criteria require. Unit tests belong to
-   the implementers; do not duplicate them.
+3. Write the integration and acceptance tests the criteria require. Unit tests belong to the
+   implementers; do not duplicate them. Browser flows are walked in the built, booted application
+   through Browse MCP, not a checked-in runner (ADR-008).
 4. Verify behaviour against the criteria and contracts.
 5. Verify screen completeness: every declared screen state — empty, loading, error, submitting,
    success, withheld, overdue, suppressed — is implemented and functional rather than stubbed, and the
    public record renders its primary content with scripting disabled.
 6. **Verify appearance.** Render every declared screen and state at every declared device class, in
-   both locales, and judge each against the screen's declared visual focus, the UI area's composition
-   and craft rules, and the design direction `branding.md` states. Report what reads wrong — hierarchy,
-   spacing, type, colour, depth, overflow, or a missing state treatment — naming the screen and state.
+   both locales, through Browse MCP, and judge each against the screen's declared visual focus, the UI
+   area's composition and craft rules, and the design direction `branding.md` states. Report what reads
+   wrong — hierarchy, spacing, type, colour, depth, overflow, or a missing state treatment — naming the
+   screen and state.
 7. Verify telemetry: every declared `EVT-###` fires with a schema-valid payload, and no event carries a
    name, telephone number, ward description, or free text.
 8. Verify quantitative NFRs: password and one-time-code standards, session TTLs, rate limits, latency
@@ -382,7 +385,8 @@ touched, and the commands in this file.
 11. Report each failure with file and line, expected versus actual. Never fix it in the verifier.
 
 Write only test files and test configuration; feature code is read-only. Behaviour is verified by
-tests; appearance is verified by the rendered screen, judged against the stated criteria, not taste.
+tests; appearance and browser flows are verified in the live application through Browse MCP, judged
+against the stated criteria, not taste.
 
 ## Git and GitHub
 
@@ -417,8 +421,7 @@ reason and the consequences. Supersede a decision with a new file; never rewrite
 | Root | `pnpm lint` | Lint every area |
 | Root | `pnpm typecheck` | Type-check every area |
 | Root | `pnpm test` | Unit and integration tests |
-| Root | `pnpm test:e2e` | Playwright browser flows |
-| Root | `pnpm test:a11y` | axe accessibility checks across declared screens |
+| Any | Browse MCP (`tools.browse.*`) | Drive the built application: navigate, snapshot, screenshot, click, fill, inspect console and network |
 | Root | `pnpm test:load` | k6 load profiles against the NFR budgets |
 | Root | `pnpm test:integration` | Adapter, repository and migration suites |
 | Root | `pnpm db:generate` | Generate a migration from the schema |
@@ -434,6 +437,21 @@ reason and the consequences. Supersede a decision with a new file; never rewrite
 | `packages/platform` | `pnpm --filter @odp/platform test` | Test the platform area |
 | `services/worker` | `pnpm --filter @odp/worker test` | Test the worker area; `start` follows the same form |
 | Scaffold | `node "C:\Users\khidi\.agents\skills\vanguard-scaffold\scripts\scaffold.mjs" check --strict` | Verify the repository scaffolding |
+
+## Browser verification (Browse MCP)
+
+Browser and accessibility verification is agent work, not a CI job (ADR-008).
+
+1. `pnpm build`, then `pnpm start` against the disposable stack; wait for `/readyz`.
+2. Open a tab with `tools.browse.navigate` and an `allowedOrigins` entry for the local origin.
+3. For each flow in `user-flow.md`: `snapshot` to read the accessibility tree, `click`/`fill` to act,
+   `screenshot` to look, and `console` / `network` to catch a failed request or a runtime error.
+4. Render every declared screen state at mobile, tablet and desktop, in en-NG and yo-NG, and inspect
+   the first server response with scripting disabled for the public record.
+5. Fix what reads wrong and look again. Record the flows, screens, states, device classes, locales
+   and screenshots in the pull request, then close the tabs.
+
+Never treat a green build or a passing unit suite as proof that a screen reads right.
 
 ## Boundaries
 

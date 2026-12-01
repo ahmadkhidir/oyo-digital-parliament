@@ -35,7 +35,6 @@ apps/web/
   messages/             en-NG and yo-NG catalogues, typed to one shape
   styles/               stylesheet entry and the token bridge to packages/ui
   test/                 shared test setup and doubles
-  e2e/                  browser flows, axe scans and their fixtures
   scripts/              asset sync and standalone assembly, run by the manifest hooks
   public/               generated at dev and build time from .assets/, never edited
 ```
@@ -69,9 +68,11 @@ authorisation — every page and action on a guarded path resolves the session i
 - **Screen asset.** Every mark, glyph, status marker and font is a slot in `.assets/ASSETS.md`, served
   from the generated `public/` copy. Bind the slot the ledger records, once, in the shared component
   that renders it; never add a second copy or a file the ledger does not name.
-- **Test.** Unit and component tests sit beside the module as `*.test.ts` or `*.test.tsx`. Browser flows
-  and axe scans sit in `e2e/`, one spec per flow in `docs/OyoDigitalParliament/user-flow.md`, with
-  helpers in `e2e/support/`. A test name cites the screen file and the contract entry it exercises.
+- **Test.** Unit and component tests sit beside the module as `*.test.ts` or `*.test.tsx`. Browser
+  flows, rendered-screen reviews and accessibility passes are walked in the built, booted application
+  through Browse MCP (`tools.browse.*`), one walk per flow in
+  `docs/OyoDigitalParliament/user-flow.md`. There is no checked-in browser runner (ADR-008); a test
+  name cites the screen file and the contract entry it exercises.
 
 ## Task rules
 
@@ -124,18 +125,20 @@ authorisation — every page and action on a guarded path resolves the session i
   label; every asynchronous outcome announces in a live region; focus is visible and returns to the
   control that opened a dialog or sheet; touch targets meet the minimum the branding document sets;
   status carries its word first, its marker second and its colour third; the page holds at 200 percent
-  zoom and with Yoruba-length copy. Automated axe is the floor; the keyboard and screen-reader pass is
-  the proof.
+  zoom and with Yoruba-length copy. The accessibility-tree snapshot and the keyboard pass through
+  Browse MCP are the floor; the screen-reader pass is the proof.
 - **Navigation and lifecycle.** Follow the Navigation Map in `docs/OyoDigitalParliament/screens.md` and
   the flows in `docs/OyoDigitalParliament/user-flow.md`: a drill-down pushes, a switch between record
   destinations replaces the current entry, a return to the record home resets, and a modal or sheet is
   dismissed by the scope that opened it with focus returned. A client boundary is the smallest leaf
   that carries the interaction, never a page, a list or a record block, and it clears its listeners,
   timers and in-flight requests on unmount.
-- **Look at the rendered result.** Run the built application and view every declared state at every
-  declared device class, in both launch locales. Fix what reads weak — hierarchy, spacing, contrast,
-  overflow, a broken layout, a state that looks like an error — and look again. A green build and
-  passing tests are the floor, not the bar.
+- **Look at the rendered result.** Run the built application and walk it through Browse MCP: open each
+  declared state at every declared device class, in both launch locales, and take a screenshot. Read
+  the accessibility tree with a snapshot, inspect the console and the network, and check the first
+  server response for the record's primary content with scripting disabled. Fix what reads weak —
+  hierarchy, spacing, contrast, overflow, a broken layout, a state that looks like an error — and look
+  again. A green build and passing tests are the floor, not the bar.
 - **Server first; scripting earns its place.** Render with Server Components until an interaction
   cannot be expressed as a form post or a navigation. A form posts as a plain request, enhances only
   once the base submission works, and a failed enhancement re-renders with the submitted values still
@@ -184,16 +187,22 @@ Run from the repository root; the scripts are declared in `apps/web/package.json
   state mapping, the message-catalogue shape and the rendering of every declared component state.
 - `pnpm --filter @odp/web build` — the production build proves the route tree is legal and the
   standalone output assembles: every segment, layout, metadata export and client boundary compiles.
-- `pnpm --filter @odp/web test:e2e` — browser flows with scripting disabled on public reads and enabled
-  on writes, covering each flow in `user-flow.md` through the built and booted application.
-- `pnpm --filter @odp/web test:a11y` — axe scans over every route in both launch locales, failing on any
-  serious or critical violation.
+- **Browser verification (Browse MCP).** `pnpm build`, `pnpm start`, then walk every flow in
+  `user-flow.md` through `tools.browse.*` with scripting disabled on public reads and enabled on
+  writes: navigate, snapshot, click, fill, and read the console and network. This is the check that
+  replaces a browser runner (ADR-008). Record the flows, device classes, locales and screenshots
+  reviewed in the pull request.
+- **Accessibility pass (Browse MCP).** Snapshot the accessibility tree of every route in both launch
+  locales, walk focus order and the ring with the keyboard, confirm live-region announcement, and
+  inspect contrast in both token families. Automated axe is no longer a CI job; the keyboard,
+  screen-reader and contrast pass is the proof (`NFR-044`).
 
 ## Definition of Done
 
 - All unit and component tests in this directory pass.
 - Checks run cleanly with no unresolved stubs or TODOs.
 - Every declared state was rendered and viewed at each declared device class; the screen's declared focus owns the first view; the result reads the design direction the map names.
+- Every flow in `docs/OyoDigitalParliament/user-flow.md` was walked in the built application through Browse MCP, in both launch locales, with its screenshots and console result recorded.
 - Every state its screen file declares renders and is reachable, in both launch locales, and the public
   record's primary content is complete with scripting disabled.
 - Every form round-trips through its server action and preserves submitted values on validation

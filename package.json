@@ -18,8 +18,6 @@
     "format:check": "prettier --check .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "test:e2e": "turbo run test:e2e",
-    "test:a11y": "turbo run test:a11y",
     "test:integration": "pnpm --filter @odp/platform run test:integration && pnpm --filter @odp/db run test:integration",
     "test:load": "turbo run test:load",
     "db:generate": "pnpm --filter @odp/db run db:generate",

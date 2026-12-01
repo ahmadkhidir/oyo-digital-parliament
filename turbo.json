@@ -23,14 +23,6 @@
       "dependsOn": ["^build"],
       "outputs": []
     },
-    "test:e2e": {
-      "dependsOn": ["build"],
-      "cache": false
-    },
-    "test:a11y": {
-      "dependsOn": ["build"],
-      "cache": false
-    },
     "test:load": {
       "dependsOn": ["build"],
       "cache": false

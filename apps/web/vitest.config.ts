@@ -1,4 +1,4 @@
-import { configDefaults, defineConfig } from 'vitest/config';
+import { defineConfig } from 'vitest/config';
 
 /**
  * The web area's test configuration. jsdom for the whole suite: the routes' unit and component
@@ -9,6 +9,9 @@ import { configDefaults, defineConfig } from 'vitest/config';
  * The JSX transform is declared here rather than in tsconfig, because Next's tsconfig keeps
  * `jsx: "preserve"` for its own compiler; the Vite bundler (rolldown) transforms through oxc, so
  * the `oxc` block is the one it honours.
+ *
+ * Browser flows are not unit tests. They are walked in the built application through Browse MCP
+ * (ADR-008), so this suite collects only the files beside the modules it covers.
  */
 export default defineConfig({
   oxc: { jsx: { runtime: 'automatic' } },
@@ -17,8 +20,5 @@ export default defineConfig({
     pool: 'vmThreads',
     setupFiles: ['./test/setup.ts'],
     testTimeout: 30_000,
-    // The browser flows in `e2e/` are Playwright specs, not Vitest tests: they share the `.spec.ts`
-    // suffix the browser runner uses, so the unit runner must not collect them.
-    exclude: [...configDefaults.exclude, 'e2e/**'],
   },
 });
