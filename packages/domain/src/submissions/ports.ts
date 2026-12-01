@@ -3,9 +3,10 @@
  *
  * One interface per aggregate the use cases read or write: the member's ward and display name, the
  * draft, the submission and its public read, the search projection, the similar-submission corpus, the
- * legal hold and the commitment marker a withdrawal leaves. The audit append, analytics emitter, clock,
- * identifier generator and idempotency store arrive in the same bundle so a use case never reaches for
- * an ambient dependency (`C-012` to `C-015`, `C-023`, `C-072`, `packages/domain/AGENTS.md` Discipline).
+ * legal hold and the commitment marker a withdrawal leaves. The cache invalidator, audit append, analytics
+ * emitter, clock, identifier generator and idempotency store arrive in the same bundle so a use case never
+ * reaches for an ambient dependency (`C-012` to `C-015`, `C-023`, `C-072`, `C-075`,
+ * `packages/domain/AGENTS.md` Discipline).
  *
  * These are declared beside the rules for the same reason the ward module declares its own: the module
  * must compile on its own, and a `packages/db` adapter satisfies them structurally without importing
@@ -13,6 +14,7 @@
  */
 import type { AnalyticsPayloads } from '../analytics/events.ts';
 import type { AuditAppendPort } from '../audit/index.ts';
+import type { CacheInvalidationPort } from '../ports/cache.ts';
 import type { ClockPort } from '../ports/clock.ts';
 import type { IdentifierPort } from '../ports/identifiers.ts';
 import type {
@@ -272,6 +274,14 @@ export interface SubmissionPorts {
   readonly idempotency: SubmissionIdempotencyPort;
   readonly rateLimits: SubmissionRateLimitPort;
   readonly queuedWrites: SubmissionQueuedWritePort;
+  /**
+   * The read cache a publication or a withdrawal clears (`C-075`).
+   *
+   * Optional because the public record's read bundle composes every write port as a refusal and needs
+   * no invalidator; the deployable's write paths supply the one instance the platform builds. Absent,
+   * a write behaves as a cache that cannot answer: it proceeds and clears nothing.
+   */
+  readonly cache?: CacheInvalidationPort;
   readonly audit: AuditAppendPort;
   readonly analytics: SubmissionAnalyticsPort;
   readonly clock: ClockPort;

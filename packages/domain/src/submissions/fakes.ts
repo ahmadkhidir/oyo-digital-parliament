@@ -6,6 +6,7 @@
  * without a database. `packages/db` proves the SQL side separately.
  */
 import type { AuditEventRecord } from '../audit/entities.ts';
+import type { CacheFamily, CacheInvalidation, CacheInvalidationPort } from '../ports/cache.ts';
 import type {
   Submission,
   SubmissionDraft,
@@ -52,6 +53,13 @@ export interface SubmissionHarnessOptions {
   readonly rateLimited?: 'member' | 'ward';
   /** Makes the limiter throw, for the `RATE_LIMIT_UNAVAILABLE` path. */
   readonly rateLimitUnavailable?: boolean;
+  /** Makes the read cache throw, for the `C-075` rule that a refusal never fails the write. */
+  readonly cacheUnavailable?: boolean;
+  /**
+   * The invalidator a next-read test shares with its cache, so a read that follows the write can
+   * prove the superseded copy is unreachable (`C-075`). Absent, the harness keeps its own counter.
+   */
+  readonly cache?: CacheInvalidationPort;
 }
 
 /** The live state a test may inspect after a use case runs. */
@@ -64,6 +72,8 @@ export interface SubmissionHarness {
   readonly indexed: string[];
   readonly removedFromIndex: string[];
   readonly legalReviews: { submissionId: string; reviewId: string; publicNote: string }[];
+  readonly commitments: Map<string, WithdrawnCommitmentMarker>;
+  readonly invalidations: CacheInvalidation[];
   readonly queued: { kind: string; idempotencyKey: string }[];
   readonly idempotency: Map<string, { fingerprint: string; result: unknown }>;
 }
@@ -115,6 +125,7 @@ export function createSubmissionHarness(options: SubmissionHarnessOptions = {}):
   const indexed: string[] = [];
   const removedFromIndex: string[] = [];
   const legalReviews: { submissionId: string; reviewId: string; publicNote: string }[] = [];
+  const invalidations: CacheInvalidation[] = [];
   const queued: { kind: string; idempotencyKey: string }[] = [];
   const idempotency = new Map<string, { fingerprint: string; result: unknown }>();
   let identifierCounter = 0;
@@ -305,6 +316,19 @@ export function createSubmissionHarness(options: SubmissionHarnessOptions = {}):
       },
     },
 
+    cache: {
+      async invalidate(invalidation) {
+        if (options.cacheUnavailable === true) throw new Error('the read cache is unavailable');
+        const outcome =
+          options.cache === undefined
+            ? { generation: invalidations.length + 1 }
+            : await options.cache.invalidate(invalidation);
+        // Recorded only once the invalidation answered: a refusal cleared nothing (`C-075`).
+        invalidations.push(invalidation);
+        return outcome;
+      },
+    },
+
     audit: {
       async append(event, correlation) {
         void correlation;
@@ -343,8 +367,66 @@ export function createSubmissionHarness(options: SubmissionHarnessOptions = {}):
     indexed,
     removedFromIndex,
     legalReviews,
+    commitments,
+    invalidations,
     queued,
     idempotency,
+  };
+}
+
+/** A cache a next-read test holds, keyed by the generation its family is at (`C-075`). */
+export interface FakeGenerationCache {
+  /** The invalidator the submission harness shares, so its writes advance the same generations. */
+  readonly invalidator: CacheInvalidationPort;
+  /** Reads one copy through its family's current generation; a miss runs `load` and stores it. */
+  read<T>(input: {
+    readonly family: CacheFamily;
+    /** The family's scope; `global`, a ward id or a public reference. */
+    readonly scope?: string;
+    /** The fixed-vocabulary variant within the scope, as the real key scheme spells one. */
+    readonly variant: string;
+    readonly load: () => Promise<T>;
+  }): Promise<T>;
+}
+
+/**
+ * A cache that mirrors the deployable's one relevant property: the key embeds the family's
+ * generation, so an invalidation makes every older copy unreachable and the next read rebuilds it
+ * (`C-075`). It is not a Redis double - the adapter's own suite proves that - only enough of the
+ * scheme to prove a write's invalidation reaches the read that follows it.
+ *
+ * @param seed - Generations a test starts from, keyed `<family>:<scope>`.
+ */
+export function createFakeGenerationCache(
+  seed: Readonly<Record<string, number>> = {},
+): FakeGenerationCache {
+  const generations = new Map(Object.entries(seed));
+  const copies = new Map<string, unknown>();
+  const scopeKey = (family: CacheFamily, scope: string): string => `${family}:${scope}`;
+
+  return {
+    invalidator: {
+      async invalidate(invalidation) {
+        const key = scopeKey(invalidation.family, invalidation.scopeId ?? 'global');
+        const generation = (generations.get(key) ?? 0) + 1;
+        generations.set(key, generation);
+        return { generation };
+      },
+    },
+    async read<T>(input: {
+      readonly family: CacheFamily;
+      readonly scope?: string;
+      readonly variant: string;
+      readonly load: () => Promise<T>;
+    }): Promise<T> {
+      const scope = input.scope ?? 'global';
+      const generation = generations.get(scopeKey(input.family, scope)) ?? 0;
+      const key = `${scopeKey(input.family, scope)}:v${generation}:${input.variant}`;
+      if (copies.has(key)) return copies.get(key) as T;
+      const value = await input.load();
+      copies.set(key, value);
+      return value;
+    },
   };
 }
 

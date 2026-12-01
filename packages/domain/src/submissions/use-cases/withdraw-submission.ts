@@ -14,6 +14,7 @@ import {
   type WithdrawnCommitmentMarker,
 } from '../entities.ts';
 import { isSubmissionReference, toIsoSeconds } from '../policies.ts';
+import type { CacheFamily, CacheInvalidation } from '../../ports/cache.ts';
 import type { SubmissionPorts } from '../ports.ts';
 import {
   appendSubmissionAudit,
@@ -44,6 +45,13 @@ export interface WithdrawalResultOk {
   /** Backings the submission keeps: withdrawing a submission does not withdraw support for it. */
   readonly backingsRetained: number;
   readonly commitment: WithdrawnCommitmentMarker | null;
+  /**
+   * The cache families the withdrawal cleared (`C-075`).
+   *
+   * A family is listed only once its invalidation answered, so a cache that refused leaves the list
+   * empty while the withdrawal itself stands.
+   */
+  readonly invalidated: readonly CacheFamily[];
 }
 
 /** The `C-015` result, or the refusal that stopped it. */
@@ -65,7 +73,7 @@ function isWithdrawalResult(value: unknown): value is WithdrawalResultOk {
  * Withdraws one submission for its author.
  *
  * @param caller - The member withdrawing.
- * @param deps - The submission, legal-hold, commitment, search, idempotency, audit, clock and
+ * @param deps - The submission, legal-hold, commitment, search, idempotency, cache, audit, clock and
  *   identifier ports.
  * @param input - The reference and the author's optional reason.
  */
@@ -202,16 +210,68 @@ export async function withdrawSubmission(
   });
   if (refusedAudit !== null) return refusedAudit;
 
+  const invalidated = await invalidateWithdrawalCaches(deps, submission, commitment);
+
   const answer: WithdrawalResultOk = {
     ok: true,
     submission: { reference: submission.reference, status: 'withdrawn', withdrawnAt: now },
     backingsRetained,
     commitment,
+    invalidated,
   };
   if (input.idempotencyKey !== undefined) {
     await recordAnswer(deps, input.idempotencyKey, fingerprint, answer, now);
   }
   return answer;
+}
+
+/**
+ * Clears the copies a withdrawal makes stale (`C-015`, `C-018`, `C-038`, `C-075`).
+ *
+ * Removal here is a state change, and every public place that renders the submission's state is
+ * affected:
+ *
+ * - the ledger keeps the row and relabels it `withdrawn`, so a cached copy would otherwise publish
+ *   the label it held before the author acted;
+ * - the register keeps the commitment, marked `withdrawnByAuthor`, but only when this submission
+ *   created one - a submission with no commitment changes nothing there;
+ * - search loses the submission's projection row (`C-038`), so the family that serves search copies
+ *   is cleared in full: a query is not scoped to one reference;
+ * - the ward's report counts the record, so the family is cleared at that ward's scope.
+ *
+ * A cache that refuses is not a reason to fail a withdrawal that has already been recorded: the
+ * pre-warmer clears it on its next pass, so each refusal is swallowed and the answer states only the
+ * families that actually answered (`C-075`).
+ *
+ * @param deps - The submission ports, for the optional invalidator the deployable supplies.
+ * @param submission - The submission as it read before the write, for its ward.
+ * @param commitment - The marker the write returned, or `null` when no commitment existed.
+ * @returns The families this withdrawal cleared, in the order they answered.
+ */
+async function invalidateWithdrawalCaches(
+  deps: SubmissionPorts,
+  submission: Submission,
+  commitment: WithdrawnCommitmentMarker | null,
+): Promise<readonly CacheFamily[]> {
+  if (deps.cache === undefined) return [];
+  const scopes: CacheInvalidation[] = [
+    { family: 'public_ledger' },
+    ...(commitment === null ? [] : [{ family: 'commitment_register' as const }]),
+    { family: 'search_results' },
+    ...(submission.wardId === undefined
+      ? []
+      : [{ family: 'ward_report' as const, scopeId: submission.wardId }]),
+  ];
+  const invalidated: CacheFamily[] = [];
+  for (const scope of scopes) {
+    try {
+      await deps.cache.invalidate(scope);
+      invalidated.push(scope.family);
+    } catch {
+      // A stale copy for one more minute is better than a failed withdrawal (`C-075`).
+    }
+  }
+  return invalidated;
 }
 
 /** Defensive branch for the impossible caller state; never reached after the guard. */
