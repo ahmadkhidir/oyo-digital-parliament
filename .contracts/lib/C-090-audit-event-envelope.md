@@ -1,6 +1,6 @@
 ---
 id: C-090
-status: frozen
+status: frozen-revision-1
 surface: rpc
 entities: [AuditEvent]
 ---
@@ -33,9 +33,9 @@ entities: [AuditEvent]
 }
 ```
 
-`actorId` references a Member or StaffUser; `actorRole` is one of `member`, `ward_organiser`, `response_staff`, `moderator`, `external_reviewer`, `legal_reviewer`, `operator`, `system`. `action` is a stable verb such as `member.registered`, `identity_state.changed`, `decision.published`, `decision.revised`, `staff.sign_in_started`, `staff.signed_in`, `staff.sign_in_refused`, `staff.second_factor_enrolled`, `staff.recovery_code_used`, `staff.signed_out`, `staff.credential_reset`, `staff.credential_reset_refused`, `comment.removed`, `comment.restored`, `legal.takedown`, `member_data.read`, `member_data.read_refused`, `member_data.export`, `member_data.deleted`, `ward.resolved`, `residence.reviewed`, `data_request.completed`, `flag.changed`, `role.changed`, `handover.completed`.
+`actorId` references a Member or StaffUser, or the `sys_` system actor a scheduled job acts as; `actorRole` is `system` when it does. `actorRole` is one of `member`, `ward_organiser`, `response_staff`, `moderator`, `external_reviewer`, `legal_reviewer`, `operator`, `system`. `action` is a stable verb such as `member.registered`, `identity_state.changed`, `decision.published`, `decision.revised`, `staff.sign_in_started`, `staff.signed_in`, `staff.sign_in_refused`, `staff.second_factor_enrolled`, `staff.recovery_code_used`, `staff.signed_out`, `staff.credential_reset`, `staff.credential_reset_refused`, `comment.removed`, `comment.restored`, `legal.takedown`, `member_data.read`, `member_data.read_refused`, `member_data.export`, `member_data.deleted`, `ward.resolved`, `residence.reviewed`, `data_request.completed`, `flag.changed`, `role.changed`, `handover.completed`.
 
-`correlationId` is the request identifier from `C-001` in its `req_` form, not a property of the record: `schema.md` declares no such field on `AuditEvent`, and adding one here would be a schema change rather than a contract change. The append therefore carries it beside the entity, the log stores it with the row, and no read returns it as part of the event. `actorId` and `entityId` take the `C-001` identifier form, each with the prefix of the entity it names (`mbr_`, `stf_`, `dec_`, `sub_`, `cmt_` and so on).
+`correlationId` is the request identifier from `C-001` in its `req_` form, not a property of the record: `schema.md` declares no such field on `AuditEvent`, and adding one here would be a schema change rather than a contract change. The append therefore carries it beside the entity, the log stores it with the row, and no read returns it as part of the event. `actorId` and `entityId` take the `C-001` identifier form, each with the prefix of the entity it names (`mbr_`, `stf_`, `sys_`, `dec_`, `sub_`, `cmt_` and so on).
 
 ## Response 201
 
