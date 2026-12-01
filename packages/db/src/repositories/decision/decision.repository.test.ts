@@ -9,6 +9,7 @@ import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createDecisionRepository } from './decision.repository.ts';
 import { decisionDraft } from '../../schema/decision-draft.ts';
+import { searchDocument } from '../../schema/search-document.ts';
 import { submission } from '../../schema/submission.ts';
 import {
   createDecision,
@@ -134,6 +135,14 @@ describe('decision repository', () => {
       expect(stored[0]?.status).toBe('decided');
       expect(await database.db.select().from(decisionDraft)).toHaveLength(0);
 
+      // `C-038`: the projection follows the publication inside the same unit of work, so a search
+      // run straight after it returns the answered status rather than `awaiting_decision`.
+      const projected = await database.db
+        .select({ status: searchDocument.status, refreshedAt: searchDocument.refreshedAt })
+        .from(searchDocument)
+        .where(eq(searchDocument.submissionId, submissionId));
+      expect(projected).toEqual([{ status: 'decided', refreshedAt: NOW }]);
+
       expect(
         await repository.publish({
           decision: {
@@ -222,6 +231,14 @@ describe('decision repository', () => {
       });
       expect(await repository.findLive(submissionId)).toMatchObject({ id: 'dec_0002' });
       expect(await repository.listVersions(submissionId)).toHaveLength(2);
+
+      // `C-044`: a revision keeps the answer decided and refreshes the projection row rather than
+      // adding a second document for the same submission.
+      const projected = await database.db
+        .select({ status: searchDocument.status, refreshedAt: searchDocument.refreshedAt })
+        .from(searchDocument)
+        .where(eq(searchDocument.submissionId, submissionId));
+      expect(projected).toEqual([{ status: 'decided', refreshedAt: at(7) }]);
 
       expect(
         await repository.revise({

@@ -8,13 +8,16 @@
  *
  * A publication also indexes its own row and a withdrawal removes it, in the same transaction as the
  * change (`indexPublishedSubmission`, `removeSubmissionFromSearchProjection`); those two writes are
- * what keep a live record searchable without waiting for a rebuild.
+ * what keep a live record searchable without waiting for a rebuild. A later status change that is not
+ * a publication or a withdrawal - a decision publishing, a revision - refreshes the same row through
+ * `refreshSubmissionSearchProjection`, which reads the authoritative record rather than trusting a
+ * caller's copy of it.
  *
  * Only published submissions enter the projection: `awaiting_decision` and `decided`. A withdrawn,
  * withheld or out-of-area submission is absent, so its text cannot be surfaced by a search that
  * `C-038` promises returns no held or withdrawn body.
  */
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { isTransactionScope, withTransaction, type Executor, executorOf } from '../client.ts';
 import { searchDocument } from '../schema/search-document.ts';
 import { submission } from '../schema/submission.ts';
@@ -113,6 +116,62 @@ export async function indexPublishedSubmission(
       location_text = excluded.location_text,
       refreshed_at = excluded.refreshed_at
   `);
+}
+
+/**
+ * Re-reads one submission and refreshes its projection row (`C-038`, `C-043`, `C-044`).
+ *
+ * A decision publishing changes the submission's status without going through the publication or
+ * withdrawal path, so the projection would keep serving the superseded status until the next rebuild.
+ * This read-then-write closes that gap inside the caller's transaction: the status, the pillar and the
+ * copied text come from `submission` itself, never from a caller that might hand over a stale copy.
+ *
+ * The write is `indexPublishedSubmission`'s own upsert, so replaying it cannot duplicate the document,
+ * and a submission that is no longer searchable is removed rather than relabelled. A missing
+ * submission leaves the projection without a row for it.
+ *
+ * @param executor - The client or the transaction the status change runs in.
+ * @param submissionId - The submission whose row is refreshed.
+ * @param refreshedAt - The instant stamped on the row, supplied by the caller's clock.
+ */
+export async function refreshSubmissionSearchProjection(
+  executor: Executor,
+  submissionId: string,
+  refreshedAt: string,
+): Promise<void> {
+  const db = executorOf(executor);
+  const rows = await db
+    .select({
+      id: submission.id,
+      reference: submission.reference,
+      wardId: submission.wardId,
+      pillar: submission.pillar,
+      status: submission.status,
+      body: submission.body,
+      locationText: submission.locationText,
+    })
+    .from(submission)
+    .where(eq(submission.id, submissionId))
+    .limit(1);
+  const row = rows[0];
+  if (row === undefined) {
+    await removeSubmissionFromSearchProjection(executor, submissionId);
+    return;
+  }
+
+  await indexPublishedSubmission(
+    executor,
+    {
+      id: row.id,
+      reference: row.reference,
+      ...(row.wardId === null ? {} : { wardId: row.wardId }),
+      pillar: row.pillar,
+      status: row.status,
+      body: row.body,
+      locationText: row.locationText,
+    },
+    refreshedAt,
+  );
 }
 
 /**

@@ -37,6 +37,7 @@ import type {
 } from '@odp/domain';
 import { decisionDueAt } from '@odp/domain';
 import { executorOf, isTransactionScope, withTransaction, type Executor } from '../../client.ts';
+import { refreshSubmissionSearchProjection } from '../../search/projection.ts';
 import { commitment } from '../../schema/commitment.ts';
 import { decision } from '../../schema/decision.ts';
 import { decisionDraft } from '../../schema/decision-draft.ts';
@@ -387,6 +388,13 @@ export function createDecisionRepository(executor: Executor): DecisionRepository
           .update(submission)
           .set({ status: 'decided' })
           .where(eq(submission.id, input.decision.submissionId));
+        // `C-038`: search serves the published status, so the decision's own transaction refreshes
+        // the submission's projection row; a failed refresh rolls the publication back.
+        await refreshSubmissionSearchProjection(
+          scope,
+          input.decision.submissionId,
+          input.decidedAt,
+        );
         // `C-043`: the reservation and its private text are consumed by the publication.
         await tx
           .delete(decisionDraft)
@@ -469,6 +477,11 @@ export function createDecisionRepository(executor: Executor): DecisionRepository
             stored = toCommitment(commitmentRow);
           }
         }
+
+        // `C-044` keeps the answer decided, so the projection row's status is unchanged; refreshing it
+        // keeps the derived row equal to the record it is rebuilt from, in the revision's own
+        // transaction and without duplicating the document.
+        await refreshSubmissionSearchProjection(scope, input.decision.submissionId, input.at);
 
         return { kind: 'published', decision: toDecision(row), commitment: stored };
       };
