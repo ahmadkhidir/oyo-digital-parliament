@@ -48,7 +48,54 @@ vi.mock('../../../lib/identity/ports', () => ({
   }),
 }));
 
+// The console's composition root answers from the same double: the caller the registration runs as
+// is resolved from the staff session the browser presents (`NFR-026`).
+vi.mock('../../../lib/staff-session/deps', () => ({
+  getStaffAdminDependencies: async () => ({ identity: holder.ports as IdentityPorts }),
+}));
+
 import { registerResidentAction } from './actions';
+
+/** The staff cookie a browser with a console session presents. */
+const STAFF_TOKEN = 'staffsession0123456789abcdef';
+
+/** The one staff account the console's store holds. */
+const STAFF_ID = 'stf_DOUBLE0000000000000000001';
+
+/** Fills the browser with a live staff session: the cookie, its record and its account (`NFR-026`). */
+function withLiveStaff(ports: IdentityPorts): IdentityPorts {
+  const next: IdentityPorts = {
+    ...ports,
+    staffSessions: {
+      ...ports.staffSessions,
+      read: async () => ({
+        sessionId: STAFF_TOKEN,
+        staffId: STAFF_ID,
+        secondFactorSatisfied: true,
+        startedAt: '2026-11-18T09:00:00Z',
+        expiresAt: '2026-11-18T10:00:00Z',
+        absoluteExpiresAt: '2026-11-18T17:00:00Z',
+        lastSeenAt: '2026-11-18T09:00:00Z',
+      }),
+    },
+    staffUsers: {
+      ...ports.staffUsers,
+      get: async () => ({
+        id: STAFF_ID,
+        fullName: 'Seeded Operator',
+        role: 'response_staff',
+        external: false,
+        authorisedWardIds: [],
+        secondFactorEnrolled: true,
+        active: true,
+        createdAt: '2026-11-18T09:00:00Z',
+      }),
+    },
+  };
+  holder.ports = next;
+  jar.set('odp_staff_session', STAFF_TOKEN);
+  return next;
+}
 
 /** A form with the four facts, overridable per test. */
 function formWith(overrides: Record<string, string> = {}): FormData {
@@ -199,5 +246,38 @@ describe('registerResidentAction (C-002)', () => {
       resetSeconds: Date.parse('2026-11-18T09:00:00Z') / 1000,
       retryAfterSeconds: 120,
     });
+  });
+
+  it('refuses the registration while a staff session is live, keeping the typed details', async () => {
+    const double = createPortsDouble();
+    withLiveStaff(double.ports);
+
+    const redirect = await run(formWith());
+
+    // `NFR-026`: one session kind per browser, so nothing is created and no code is requested.
+    expect(redirect.url).toBe('/join');
+    expect(double.pending.size).toBe(0);
+    expect(flowCookie('odp_join_pending')).toBeNull();
+    const retry = flowCookie<{ values: Record<string, string>; fields: Record<string, string> }>(
+      'odp_join_retry',
+    );
+    expect(retry?.values.fullName).toBe('Oluwaseun Adeyemi');
+    expect(retry?.values.telephoneNumber).toBe('+2348031234567');
+    expect(retry?.fields).toEqual({});
+  });
+
+  it('is not refused by a staff cookie that names no live session', async () => {
+    const double = createPortsDouble();
+    holder.ports = {
+      ...double.ports,
+      // A stale staff cookie: the store answers `null` rather than failing.
+      staffSessions: { ...double.ports.staffSessions, read: async () => null },
+    };
+    jar.set('odp_staff_session', 'stalestafftoken0123456789');
+
+    const redirect = await run(formWith());
+
+    expect(redirect.url).toBe('/join/confirm');
+    expect(double.pending.size).toBe(1);
   });
 });

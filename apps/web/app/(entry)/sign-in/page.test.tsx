@@ -45,6 +45,12 @@ vi.mock('../../../lib/session/deps', () => ({
   getSignInDependencies: async () => holder.ports as IdentityPorts,
 }));
 
+/** Whether the browser presents a live staff session (`NFR-026`); the console's store is not one. */
+const staffLive = vi.hoisted(() => ({ value: false }));
+vi.mock('../../../lib/staff-session/session', () => ({
+  staffSessionIsLive: async () => staffLive.value,
+}));
+
 import SignInPage from './page';
 
 /** The sign-in challenge port's double, with its rows visible to the test. */
@@ -167,6 +173,7 @@ describe('SignInPage (screens/02-sign-in.md)', () => {
   beforeEach(() => {
     jar.clear();
     holder.ports = createPortsDouble().ports;
+    staffLive.value = false;
   });
 
   it('renders the default state: number field, send action, the code-arrival note', async () => {
@@ -347,5 +354,34 @@ describe('SignInPage (screens/02-sign-in.md)', () => {
     expect(screen.getByRole('button', { name: copy.sendCode })).toBeInTheDocument();
     const create = screen.getByRole('link', { name: copy.createAccount });
     expect(create).toHaveAttribute('href', '/join');
+  });
+
+  it('refuses the number step while a staff session is live and names the staff sign-out', async () => {
+    const copy = catalogues['en-NG'].session;
+    staffLive.value = true;
+
+    render(await SignInPage(pageProps()));
+
+    // `screens/02` Staff session live: one line naming the staff sign-out, and no code requested.
+    expect(screen.getByText(copy.staffLive)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: copy.staffSignOut })).toHaveAttribute('href', '/admin');
+  });
+
+  it('keeps the refusal on the code step while a staff session is live', async () => {
+    const copy = catalogues['en-NG'].session;
+    staffLive.value = true;
+    signInDouble();
+    const row = challengeRow();
+    await (holder.ports as IdentityPorts).signInChallenges.create({ ...row, at: row.codeSentAt });
+    seedPending({
+      challengeId: row.id,
+      telephoneNumber: '+2348031234567',
+      returnTo: '/',
+    });
+
+    render(await SignInPage(pageProps()));
+
+    expect(screen.getByText(copy.staffLive)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: copy.staffSignOut })).toBeInTheDocument();
   });
 });

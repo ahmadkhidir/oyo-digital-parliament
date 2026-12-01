@@ -19,6 +19,11 @@ export const yoNG: Messages = {
     skipToContent: 'Fò sí apá àkọ́kọ́',
     mainLabel: 'Àpápọ̀',
   },
+  session: {
+    staffLive:
+      'Ìgbà òṣìṣẹ́ wà ní ṣíṣí nínú aṣàwákiri yìí. Jáde kúrò nínú ilé iṣẹ́, tàbí lo ojú-ìwé àṣírí, kí o sì tẹ̀síwájú níbí.',
+    staffSignOut: 'Lọ sí ilé iṣẹ́ láti jáde',
+  },
   footer: {
     disclosure:
       'Oyo Digital Parliament jẹ́ ọ̀nà ìpolongo ìṣèlú, kì í ṣe ìjọba. Ó gba ìpètú àwọn ará ìpínlẹ̀ mọ́ nínú ìwé ìṣirò ìjànbulú, ó sì ń fi hàn ní gbàngbán ohun tí ìpolongo náà dá wọn láyé.',

@@ -56,7 +56,53 @@ vi.mock('../../../../lib/identity/ports', () => ({
   }),
 }));
 
+// The console's composition root answers from the same double: the caller the confirmation runs as
+// is resolved from the staff session the browser presents (`NFR-026`).
+vi.mock('../../../../lib/staff-session/deps', () => ({
+  getStaffAdminDependencies: async () => ({ identity: holder.ports as IdentityPorts }),
+}));
+
 import { confirmRegistrationAction, resendRegistrationCodeAction } from './actions';
+
+/** The staff cookie a browser with a console session presents. */
+const STAFF_TOKEN = 'staffsession0123456789abcdef';
+
+/** The one staff account the console's store holds. */
+const STAFF_ID = 'stf_DOUBLE0000000000000000001';
+
+/** Fills the browser with a live staff session: the cookie, its record and its account (`NFR-026`). */
+function withLiveStaff(): void {
+  const ports = holder.ports as IdentityPorts;
+  holder.ports = {
+    ...ports,
+    staffSessions: {
+      ...ports.staffSessions,
+      read: async () => ({
+        sessionId: STAFF_TOKEN,
+        staffId: STAFF_ID,
+        secondFactorSatisfied: true,
+        startedAt: FIXED_NOW,
+        expiresAt: '2026-11-18T10:00:00Z',
+        absoluteExpiresAt: '2026-11-18T17:00:00Z',
+        lastSeenAt: FIXED_NOW,
+      }),
+    },
+    staffUsers: {
+      ...ports.staffUsers,
+      get: async () => ({
+        id: STAFF_ID,
+        fullName: 'Seeded Operator',
+        role: 'response_staff',
+        external: false,
+        authorisedWardIds: [],
+        secondFactorEnrolled: true,
+        active: true,
+        createdAt: FIXED_NOW,
+      }),
+    },
+  };
+  jar.set('odp_staff_session', STAFF_TOKEN);
+}
 
 /** The double for the current test; every test seeds it in `beforeEach`. */
 function theDouble(): NonNullable<typeof holder.double> {
@@ -272,5 +318,41 @@ describe('resendRegistrationCodeAction (C-004)', () => {
 
     expect(redirect.url).toBe('/join');
     expect(flowCookie('odp_join_pending')).toBeNull();
+  });
+});
+
+describe('a live staff session in the browser (NFR-026, registration completion)', () => {
+  beforeEach(() => {
+    jar.clear();
+    holder.double = createPortsDouble();
+    holder.ports = holder.double.ports;
+  });
+
+  it('refuses the confirmation and starts no account and no session', async () => {
+    seedPending();
+    withLiveStaff();
+
+    const redirect = await run(confirmRegistrationAction, codeForm(DOUBLE_CODE));
+
+    expect(redirect.url).toBe('/join/confirm');
+    expect(theDouble().members).toHaveLength(0);
+    expect(jar.has('odp_session')).toBe(false);
+    // The pending registration is kept, so the same step returns after the staff sign-out.
+    expect(flowCookie('odp_join_pending')).not.toBeNull();
+    expect(flowCookie('odp_join_status')).toBeNull();
+  });
+
+  it('refuses the resend while a staff session is live', async () => {
+    seedPending({ codeSentAt: '2026-11-18T08:00:00Z' });
+    withLiveStaff();
+
+    const redirect = await run(resendRegistrationCodeAction);
+
+    expect(redirect.url).toBe('/join/confirm');
+    // The record's dispatch instant did not move: no second code was issued.
+    expect(theDouble().pending.get('prg_DOUBLESEED0000000000000001')?.codeSentAt).toBe(
+      '2026-11-18T08:00:00Z',
+    );
+    expect(flowCookie('odp_join_status')).toBeNull();
   });
 });

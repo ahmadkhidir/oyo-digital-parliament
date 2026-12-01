@@ -16,6 +16,10 @@
  * cause token into the flow's cookies, and the redirected render turns it into the state the
  * screen file declares. A success writes the session cookie the use case handed back (`C-006`,
  * `NFR-026`), clears the flow, and follows the member's return path.
+ *
+ * `NFR-026` fixes one session kind per browser: a live staff session presented here makes the caller
+ * a staff one, and each entry refuses it with `STAFF_SESSION_PRESENT` before it writes. The render's
+ * Staff session live state then names the staff sign-out (`screens/02-sign-in.md`).
  */
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -27,6 +31,7 @@ import {
   readTelephone,
   requestSignInCode,
   type CompleteSignInResult,
+  type IdentityCaller,
   type IdentityFailure,
   type MemberSessionRead,
   type RateLimitHeaders,
@@ -40,7 +45,9 @@ import {
   type ActionFailureEnvelope,
 } from '../../../lib/http/rate-limit';
 import { resolveLocale } from '../../../lib/i18n/locale';
+import type { LaunchLocale } from '../../../messages';
 import { getSignInDependencies } from '../../../lib/session/deps';
+import { presentedStaffCaller } from '../../../lib/staff-session/session';
 import {
   clearSignInPending,
   clearSignInRetry,
@@ -67,6 +74,20 @@ function readForm(formData: FormData): { telephoneNumber: string; returnTo: stri
     return typeof raw === 'string' ? raw : '';
   };
   return { telephoneNumber: value('telephoneNumber'), returnTo: value('returnTo') };
+}
+
+/**
+ * The caller one member-door write runs as (`NFR-026`, `user-flow.md` Authentication Gate).
+ *
+ * A browser holds one session kind. When it presents a live staff session, the caller is that staff
+ * session, and every `C-005`/`C-006` entry refuses it with `STAFF_SESSION_PRESENT` before a code is
+ * requested, a challenge is opened or a session exists. A browser with no live staff session is the
+ * public visitor the screen always assumed.
+ */
+async function doorCaller(locale: LaunchLocale, correlationId: string): Promise<IdentityCaller> {
+  return (
+    (await presentedStaffCaller(locale, correlationId)) ?? { kind: 'public', locale, correlationId }
+  );
 }
 
 /** The source address the limiter counts against, never logged and never stored raw (`NFR-027`). */
@@ -244,6 +265,8 @@ export async function requestSignInCodeAction(
   const destination = returnTo.ok ? returnTo.value : '/';
 
   const ports = await getSignInDependencies();
+  const locale = await resolveLocale();
+  const correlationId = request.correlation.correlationId;
 
   // A member who reaches sign-in with a live session is sent back where they came from; a dead
   // token is dropped here, at the write, because a render cannot clear cookies.
@@ -273,14 +296,20 @@ export async function requestSignInCodeAction(
     redirect('/sign-in');
   }
 
-  const correlationId = request.correlation.correlationId;
   const result: RequestSignInCodeResult = await requestSignInCode(
-    { kind: 'public', locale: await resolveLocale(), correlationId },
+    await doorCaller(locale, correlationId),
     ports,
     { telephoneNumber: reading.value },
   );
 
   if (!result.ok) {
+    if (result.cause === 'STAFF_SESSION_PRESENT') {
+      // `NFR-026`: one session kind per browser. No challenge exists and no code left; the typed
+      // number stays in the field and the screen's Staff session live state names the staff sign-out.
+      await writeSignInRetry({ values: { telephoneNumber: values.telephoneNumber }, fields: {} });
+      await clearSignInStatus();
+      redirect('/sign-in');
+    }
     if (result.code === 'NOT_FOUND' && result.cause === 'NO_ACCOUNT_FOR_NUMBER') {
       // No account on this number: the contract's recovery path is registration. The entered
       // number travels in the join flow's retry cookie, so the form the visitor lands on holds it
@@ -328,14 +357,18 @@ export async function resendSignInCodeAction(): Promise<ActionFailureEnvelope | 
 
   const ports = await getSignInDependencies();
   const correlationId = request.correlation.correlationId;
+  const locale = await resolveLocale();
 
   const result: RequestSignInCodeResult = await requestSignInCode(
-    { kind: 'public', locale: await resolveLocale(), correlationId },
+    await doorCaller(locale, correlationId),
     ports,
     { telephoneNumber: pending.telephoneNumber },
   );
 
   if (!result.ok) {
+    // `NFR-026`: a staff session live in this browser refuses the resend too, and the screen's
+    // Staff session live state names the staff sign-out; nothing was sent.
+    if (result.cause === 'STAFF_SESSION_PRESENT') redirect('/sign-in');
     await writeSignInStatus(statusOf(numberRefusal(result)));
     redirect('/sign-in');
   }
@@ -419,7 +452,7 @@ export async function completeSignInAction(
   }
 
   const result: CompleteSignInResult = await completeSignIn(
-    { kind: 'public', correlationId },
+    await doorCaller(await resolveLocale(), correlationId),
     ports,
     {
       signInChallengeId: pending.challengeId,
@@ -429,6 +462,9 @@ export async function completeSignInAction(
   );
 
   if (!result.ok) {
+    // `NFR-026`: a staff session live in this browser refuses the code step and starts no member
+    // session. The flow's pointer is kept, so signing out of staff returns to this same step.
+    if (result.cause === 'STAFF_SESSION_PRESENT') redirect('/sign-in');
     await writeSignInStatus(confirmRefusal(result));
     redirect('/sign-in');
   }

@@ -14,6 +14,8 @@
  * - **Delivery failed** - the inline message with the send action as the retry.
  * - **Rate limited** - the wait before another attempt, stated as time remaining.
  * - **Expired session** - one line explaining the session ended, then the number field.
+ * - **Staff session live** - a staff session is open in this browser: one line refusing the sign-in
+ *   and naming the staff sign-out (`NFR-026`, `user-flow.md` Authentication Gate).
  * - **Offline** - the banner; the action disabled with the reason, the typed values preserved.
  *
  * A signed-in member who reaches this screen is sent back where they came from; a browser whose
@@ -38,6 +40,7 @@ import type { LaunchLocale } from '../../../messages';
 import { resolveLocale } from '../../../lib/i18n/locale';
 import { formatWait, interpolate } from '../../../lib/i18n/format';
 import { getSignInDependencies } from '../../../lib/session/deps';
+import { staffSessionIsLive } from '../../../lib/staff-session/session';
 import {
   readSignInPending,
   readSignInRetry,
@@ -74,6 +77,31 @@ interface SignInOutcome {
   readonly codeError?: string;
   /** Whether the resend becomes the screen's lead action (`screens/02` Expired state). */
   readonly resendLead?: boolean;
+}
+
+/**
+ * The refusal for a browser that holds a staff session (`screens/02-sign-in.md` Staff session live).
+ *
+ * `NFR-026` fixes one session kind per browser, so the sign-in is refused and the line names the
+ * staff sign-out; the screen's declared exit for it is Admin Home, where the sign-out control lives.
+ */
+function staffSessionNotice(copy: Messages['session']) {
+  return (
+    <Notice
+      role="alert"
+      tone="error"
+      action={
+        <a
+          href="/admin"
+          className={`inline-flex min-h-button items-center text-small underline underline-offset-2 hover:no-underline ${focusRingClasses}`}
+        >
+          {copy.staffSignOut}
+        </a>
+      }
+    >
+      {copy.staffLive}
+    </Notice>
+  );
 }
 
 /**
@@ -187,6 +215,10 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
   const retry = await readSignInRetry();
   const status = await readSignInStatus();
 
+  // `NFR-026`: a staff session live in this browser outranks any flow outcome on this screen. The
+  // sign-in is refused before a code is requested, and the refusal names the staff sign-out.
+  const staffLive = await staffSessionIsLive();
+
   const index = (
     <EntryIndex
       items={[
@@ -238,7 +270,9 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
           </Notice>
         ) : null}
 
-        {outcome !== null && outcome.message !== '' ? (
+        {staffLive ? (
+          staffSessionNotice(messages.session)
+        ) : outcome !== null && outcome.message !== '' ? (
           <Notice role={outcome.role} tone={outcome.tone}>
             {outcome.message}
           </Notice>
@@ -302,7 +336,9 @@ export default async function SignInPage({ searchParams }: SignInPageProps) {
     <EntryScreen {...frame}>
       <p className="max-w-prose text-body text-text-primary">{numberIntro}</p>
 
-      {outcome !== null && outcome.message !== '' ? (
+      {staffLive ? (
+        staffSessionNotice(messages.session)
+      ) : outcome !== null && outcome.message !== '' ? (
         <Notice role={outcome.role} tone={outcome.tone}>
           {outcome.message}
         </Notice>

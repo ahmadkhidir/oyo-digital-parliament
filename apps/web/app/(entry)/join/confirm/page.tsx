@@ -12,6 +12,8 @@
  * - **Cooling down** - the resend timer, stated as time remaining (live when scripting is on).
  * - **Delivery delayed** - the static note: what to do when no code arrives, and that the pending
  *   registration is held until the 24-hour window closes.
+ * - **Staff session live** - a staff session is open in this browser: the confirmation is refused
+ *   and the line names the staff sign-out (`NFR-026`, `user-flow.md` Authentication Gate).
  * - **Offline** - the banner; confirm disabled with the reason; the pending registration preserved.
  *
  * A visitor whose pending registration has expired is sent back to the form with the notice, and a
@@ -30,6 +32,7 @@ import type { LaunchLocale } from '../../../../messages';
 import { resolveLocale } from '../../../../lib/i18n/locale';
 import { formatWait, interpolate } from '../../../../lib/i18n/format';
 import { getIdentityDependencies } from '../../../../lib/identity/ports';
+import { staffSessionIsLive } from '../../../../lib/staff-session/session';
 import { readConfirmStatus, readJoinPending } from '../../../../lib/identity/join-cookies';
 import { EntryIndex } from '../../_shell/entry-index';
 import { EntryScreen } from '../../_shell/entry-screen';
@@ -183,8 +186,17 @@ export default async function ConfirmPage() {
   }
 
   const status = await readConfirmStatus();
-  const outcome =
-    status === null
+  // `NFR-026`: one session kind per browser, so a live staff session outranks the last outcome —
+  // the confirmation is refused and the line names the staff sign-out.
+  const staffLive = await staffSessionIsLive();
+  const outcome: ConfirmOutcome | null = staffLive
+    ? {
+        role: 'alert',
+        tone: 'error',
+        message: messages.session.staffLive,
+        link: { href: '/admin', label: messages.session.staffSignOut },
+      }
+    : status === null
       ? null
       : outcomeOf(
           copy,

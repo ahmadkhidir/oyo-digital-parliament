@@ -10,6 +10,8 @@
  * - **Submitting** - the client form's own state: button disabled, spinner, fields locked.
  * - **Delivery failed** - a held first dispatch (`C-002` 201 `delayed`): the inline message with
  *   the continue action, the form preserved, the pending registration kept for 24 hours.
+ * - **Staff session live** - a staff session is open in this browser: the registration is refused
+ *   and the line names the staff sign-out (`NFR-026`, `user-flow.md` Authentication Gate).
  * - **Offline** - the client banner; the form is held and sends when the connection returns.
  *
  * A visitor returning with a live pending registration ("change number", or a closed tab) finds
@@ -33,6 +35,7 @@ import {
   type JoinRetryState,
 } from '../../../lib/identity/join-cookies';
 import { focusRingClasses } from '@odp/ui';
+import { staffSessionIsLive } from '../../../lib/staff-session/session';
 import { EntryIndex } from '../_shell/entry-index';
 import { EntryScreen } from '../_shell/entry-screen';
 import { JoinRegistrationForm, type RegistrationStatus } from './_shared/registration-form';
@@ -119,6 +122,10 @@ export default async function JoinPage() {
   const pending = await readJoinPending();
   const retry = await readJoinRetry();
 
+  // `NFR-026`: one session kind per browser, so a live staff session outranks every other state —
+  // the registration is refused before it is written, and the line names the staff sign-out.
+  const staffLive = await staffSessionIsLive();
+
   // What the fields hold: a refused attempt keeps exactly what was typed; a returning visitor
   // with a live pending registration keeps the form they left; everyone else starts empty
   // (`screens/03` edge case: an abandoned form holds no number the visitor did not intend to give).
@@ -128,21 +135,29 @@ export default async function JoinPage() {
     emptyJoinFormValues();
 
   // The delivery-failed state outranks a refusal message: the registration exists, the code does
-  // not, and the continue action leads to the screen that owns the resend.
+  // not, and the continue action leads to the screen that owns the resend. A live staff session
+  // outranks both: nothing may be registered while another session kind owns this browser.
   const delayed = pending !== null && pending.delayed;
-  const status: RegistrationStatus | null = delayed
+  const status: RegistrationStatus | null = staffLive
     ? {
         role: 'alert',
-        tone: 'warning',
-        heading: copy.deliveryDelayedHeading,
-        message: copy.deliveryDelayedBody,
-        link: { href: '/join/confirm', label: copy.deliveryDelayedContinue },
+        tone: 'error',
+        message: messages.session.staffLive,
+        link: { href: '/admin', label: messages.session.staffSignOut },
       }
-    : retry === null
-      ? pending === null
-        ? null
-        : { role: 'status', tone: 'info', message: copy.pendingNotice }
-      : statusOf(copy, messages.wait, locale, retry);
+    : delayed
+      ? {
+          role: 'alert',
+          tone: 'warning',
+          heading: copy.deliveryDelayedHeading,
+          message: copy.deliveryDelayedBody,
+          link: { href: '/join/confirm', label: copy.deliveryDelayedContinue },
+        }
+      : retry === null
+        ? pending === null
+          ? null
+          : { role: 'status', tone: 'info', message: copy.pendingNotice }
+        : statusOf(copy, messages.wait, locale, retry);
 
   // Per-field failure sentences, mapped from the retry cookie's `C-001` reason tokens.
   const fieldErrors: Readonly<Record<string, string>> = retry?.fields ?? {};

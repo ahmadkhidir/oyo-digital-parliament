@@ -12,6 +12,9 @@
  * cooldown counts the contracts carry — into the status cookie, and the redirected render turns it
  * into the state the screen file declares. A confirmation writes the session cookie the use case
  * handed back (`C-003`/`NFR-026`), clears the flow, and follows the contract's `nextScreen`.
+ *
+ * `NFR-026` fixes one session kind per browser: a live staff session presented here makes the caller
+ * a staff one, and `C-003`/`C-004` refuse it with `STAFF_SESSION_PRESENT` before an account exists.
  */
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -20,6 +23,7 @@ import {
   readCode,
   resendRegistrationCode,
   type ConfirmRegistrationResult,
+  type IdentityCaller,
   type IdentityFailure,
   type ResendRegistrationCodeResult,
 } from '@odp/domain';
@@ -29,6 +33,9 @@ import {
   type ActionFailureEnvelope,
 } from '../../../../lib/http/rate-limit';
 import { getIdentityDependencies } from '../../../../lib/identity/ports';
+import { resolveLocale } from '../../../../lib/i18n/locale';
+import { presentedStaffCaller } from '../../../../lib/staff-session/session';
+import type { LaunchLocale } from '../../../../messages';
 import {
   clearConfirmStatus,
   clearJoinPending,
@@ -81,6 +88,18 @@ async function expireRegistration(): Promise<void> {
 /** One refused attempt, held for the redirected render. */
 async function holdStatus(status: Omit<ConfirmStatusState, 'at'>): Promise<void> {
   await writeConfirmStatus(status);
+}
+
+/**
+ * The caller the confirmation writes run as (`NFR-026`, `user-flow.md` Authentication Gate).
+ *
+ * A staff session live in this browser makes the caller a staff one, and `C-003`/`C-004` refuse it
+ * with `STAFF_SESSION_PRESENT` before an account or a session exists: one session kind per browser.
+ */
+async function doorCaller(locale: LaunchLocale, correlationId: string): Promise<IdentityCaller> {
+  return (
+    (await presentedStaffCaller(locale, correlationId)) ?? { kind: 'public', locale, correlationId }
+  );
 }
 
 /**
@@ -156,12 +175,17 @@ export async function confirmRegistrationAction(
   }
 
   const result: ConfirmRegistrationResult = await confirmRegistration(
-    { kind: 'public', correlationId },
+    await doorCaller(await resolveLocale(), correlationId),
     ports,
     { pendingRegistrationId: pending.id, code: reading.value },
   );
 
   if (!result.ok) {
+    if (result.cause === 'STAFF_SESSION_PRESENT') {
+      // `NFR-026`: a staff session owns this browser, so no account and no session are created. The
+      // pending registration is kept, so signing out of staff returns to this same step.
+      redirect('/join/confirm');
+    }
     const refusal = confirmRefusal(result);
     if (refusal === 'gone') {
       await expireRegistration();
@@ -241,12 +265,15 @@ export async function resendRegistrationCodeAction(): Promise<ActionFailureEnvel
   const correlationId = request.correlation.correlationId;
 
   const result: ResendRegistrationCodeResult = await resendRegistrationCode(
-    { kind: 'public', correlationId },
+    await doorCaller(await resolveLocale(), correlationId),
     ports,
     { pendingRegistrationId: pending.id },
   );
 
   if (!result.ok) {
+    // `NFR-026`: a staff session live in this browser refuses the resend too; the registration is
+    // held and the line on the screen names the staff sign-out.
+    if (result.cause === 'STAFF_SESSION_PRESENT') redirect('/join/confirm');
     const refusal = resendRefusal(result);
     if (refusal === 'gone') {
       await expireRegistration();

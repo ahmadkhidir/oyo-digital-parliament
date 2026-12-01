@@ -16,6 +16,11 @@ export const enNG = {
     skipToContent: 'Skip to the main content',
     mainLabel: 'Content',
   },
+  session: {
+    staffLive:
+      'A staff session is open in this browser. Sign out of the console, or use a private window, then carry on here.',
+    staffSignOut: 'Go to the console to sign out',
+  },
   footer: {
     disclosure:
       'Oyo Digital Parliament is a campaign instrument, not a government body. It holds residents\u2019 proposals on a public record and publishes the campaign\u2019s answers to them.',
