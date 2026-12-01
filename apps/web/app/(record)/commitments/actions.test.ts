@@ -137,6 +137,18 @@ describe('changeCommitmentStatusAction (C-045, C-001)', () => {
     expect(holder.domainCalls).toBe(0);
   });
 
+  it('maps a degraded staff session onto the Error state, not a role refusal', async () => {
+    holder.access = { kind: 'degraded', cause: 'SESSION_STORE_UNAVAILABLE' };
+
+    const state = await run(form());
+
+    expect(state).toMatchObject({
+      status: 'error',
+      error: { code: 'SERVICE_DEGRADED', cause: 'SESSION_STORE_UNAVAILABLE' },
+    });
+    expect(holder.domainCalls).toBe(0);
+  });
+
   it('maps the domain role refusal onto the Refused state', async () => {
     holder.result = {
       ok: false,

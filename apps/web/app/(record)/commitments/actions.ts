@@ -130,6 +130,17 @@ export async function changeCommitmentStatusAction(
   }
 
   const access = await readStaffAccess();
+  if (access.kind === 'degraded') {
+    // The session store, not the role, is what stopped this post: the screen shows its Error state
+    // with a retry rather than telling a response-staff member they lack the role.
+    const error = errorEnvelope(
+      correlationId,
+      'SERVICE_DEGRADED',
+      'SESSION_STORE_UNAVAILABLE',
+      'The staff session could not be read, so nothing was changed.',
+    );
+    return { status: 'error', values, error, meta };
+  }
   if (access.kind !== 'ready' || access.staff.role !== 'response_staff') {
     const error = errorEnvelope(
       correlationId,
