@@ -181,6 +181,27 @@ describe('DecisionQueuePage', () => {
     );
   });
 
+  it('gives the overdue count the first view and keeps the other figures quieter', async () => {
+    await renderPage();
+
+    // The screen's declared visual focus owns the page: it is the section's heading, set at the
+    // display size, and both supporting figures follow it at the smaller heading size
+    // (`screens/15-decision-queue.md`, Visual Focus, Overdue present).
+    const overdue = screen.getByRole('heading', { name: '1 overdue', level: 2 });
+    const answerRate = screen.getByText(copy.answerRateLabel);
+    const dueToday = screen.getByText(copy.dueTodayLabel);
+
+    expect(overdue).toHaveClass('text-display');
+    expect(overdue.compareDocumentPosition(answerRate) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(overdue.compareDocumentPosition(dueToday) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(screen.getByText('86%')).toHaveClass('text-h3');
+    expect(screen.getByText('6 due today')).toHaveClass('text-h3');
+  });
+
   it('opens on the work still owed and keeps decided work for the history view', async () => {
     const row = (holder.read as Extract<QueueReadStub, { ok: true }>).rows[0]!;
     holder.read = {
