@@ -2,7 +2,7 @@
 # HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
 
 x-contract-id: "C-038"
-x-contract-status: "frozen"
+x-contract-status: "frozen-revision-1"
 x-contract-entities: ["Submission", "Ward"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Public"
@@ -10,15 +10,16 @@ x-contract-spec:
   - "FEAT-003"
   - "NFR-009"
   - "screens/01-record-home.md"
-  - "screens/08-commitment-register.md"
 get:
   operationId: "search"
   summary: "In-product search"
   description: |-
       **Auth:** Public
       **Surface:** Route handler `GET /api/search`
-      **Spec anchors:** FEAT-003, NFR-009, `screens/01-record-home.md`, `screens/08-commitment-register.md`
+      **Spec anchors:** FEAT-003, NFR-009, `screens/01-record-home.md`
       **Authority:** Queries the Postgres full-text index over published submissions. Returns no draft, no held text and no withdrawn body.
+
+      A result's `status` is the submission's current status, not the status it held when it was indexed. A decision publication (`C-043`) or revision (`C-044`) refreshes the submission's search document inside its own transaction, deriving the row from the authoritative submission, so a decided submission never remains `awaiting_decision` in a result.
 
       When the index is unavailable the response is `200` with `results:[]`, `fallbackPath:"/wards/{wardId}"`, and `meta.degradedReason:"SEARCH_UNAVAILABLE"`; the screen offers the ward list and its submissions instead.
 
