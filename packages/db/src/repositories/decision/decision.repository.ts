@@ -506,6 +506,9 @@ export function createDecisionRepository(executor: Executor): DecisionRepository
         }
       }
 
+      // `C-040`: `awaiting` is the queue's own state and its default — every submission that still
+      // owes an answer, due and overdue together — so it reads the awaiting rows with no deadline
+      // branch. `all` is the explicit history view and adds the decided ones.
       const activeStatuses =
         query.state === 'decided'
           ? (['decided'] as const)

@@ -11,7 +11,7 @@ rules, the status vocabulary, the lifecycle and the conformance commands.
 `schemas/<Entity>.json` holds the 32 entity schemas emitted from `docs/OyoDigitalParliament/schema.md`.
 They are generated: regenerate with `scaffold.mjs entities --emit` and never edit one by hand.
 
-**Contract version:** 2.5.0
+**Contract version:** 2.6.0
 
 ## Version history
 
@@ -38,6 +38,7 @@ later correction is a new row rather than an edit to an older one.
 | 2.3.0 | Settles the worker envelope, replay and event-count rules. `C-083` states that `eventsEmitted` counts every overdue submission a run announced while `newlyOverdue` counts only those that crossed the threshold, so its example agrees with its prose (`7` and `2`), and names the claimed-but-uncompleted run key as a `SERVICE_DEGRADED` replay that emits nothing. `C-086` gains the same `RUN_KEY_ALREADY_COMPLETED` replay refusal and declares the `AUDIT_APPEND_FAILED` and `RUN_LEDGER_UNAVAILABLE` causes the shipped pass already answers. `C-089` defines the `sys_` subject a scheduled run files its events under, `C-001` records the `sys_` prefix, and `C-090` admits the system actor. `C-083`, `C-001`, `C-089` and `C-090` carry `frozen-revision-1`; `C-086` carries `frozen-revision-2`. No field name, enum value, status code, error code or behaviour changed. |
 | 2.4.0 | Drops the unused `month` filter from `C-025`, matching screen 09: the public ledger publishes the whole record over the period it states, with no resident-selectable month. `C-025` carries `frozen-revision-1`. No other field, status code, error code or behaviour changed. |
 | 2.5.0 | Requires a stated reason on every commitment status change. `C-045` makes `reason` (`REQUIRED`) mandatory for all four destinations rather than only `slipped` and `dropped`, as screen 08 and `FEAT-007` state. `C-045` carries `frozen-revision-1`. No other field, status code, error code or behaviour changed. |
+| 2.6.0 | Gives the decision queue its own state. `C-040` gains `awaiting` — every submission that still owes an answer, with due and overdue work together and decided, out-of-area, withdrawn and legally withheld submissions left out — and makes it the state the queue opens on, so a screen no longer has to reach for `all` and list decided work beside it. `all` keeps its meaning as the explicit history view. `C-040` carries `frozen-revision-1`. No other field, status code, error code or behaviour changed. |
 
 ## Profiles in use
 

@@ -54,8 +54,14 @@ export const DECISION_CASE_STATUSES = [
 ] as const;
 export type DecisionCaseStatus = (typeof DECISION_CASE_STATUSES)[number];
 
-/** The queue states `C-040` accepts. */
-export const DECISION_QUEUE_STATES = ['due', 'overdue', 'decided', 'all'] as const;
+/**
+ * The queue states `C-040` accepts.
+ *
+ * `awaiting` is the queue's own state and its default: every submission that still owes an answer,
+ * due and overdue together. `all` is the explicit history view, which lists decided submissions
+ * beside the ones still owed.
+ */
+export const DECISION_QUEUE_STATES = ['awaiting', 'due', 'overdue', 'decided', 'all'] as const;
 export type DecisionQueueState = (typeof DECISION_QUEUE_STATES)[number];
 
 /** The staff roles that reach a decision surface (`C-040` to `C-045`). */
