@@ -17,8 +17,10 @@
  *
  * @module adapters/cache/redis/keys
  */
+import { createHash } from 'node:crypto';
 import { isIdentifier } from '../../../ids/ids.ts';
 import type { CacheFamily } from '../../../../../domain/src/ports/cache.ts';
+import type { ReportingCacheRead } from '../../../../../domain/src/reporting/ports.ts';
 
 /** The namespace prefix. A version bump here invalidates every family at once. */
 export const NAMESPACE = 'odp:v1';
@@ -89,6 +91,57 @@ export function requireQueryHash(hash: string): string {
     throw new Error('a search key needs a full SHA-256 hex digest, never the query text');
   }
   return hash;
+}
+
+/** The one scope the public record reads share: their families are invalidated as a whole. */
+export const RECORD_SCOPE = GLOBAL_SCOPE;
+
+/** The vocabulary a variant value may spell itself in; anything else is digested. */
+const VARIANT_VALUE = /^[a-z0-9_-]{1,32}$/;
+
+/** A variant value: itself when it is fixed vocabulary, otherwise an opaque digest of it. */
+function variantValue(value: string): string {
+  if (VARIANT_VALUE.test(value)) return value;
+  return createHash('sha256').update(value, 'utf8').digest('hex').slice(0, 16);
+}
+
+/** The family and the variant one cached reporting read is stored under. */
+export interface ReportingReadKey {
+  readonly family: CacheFamily;
+  readonly variant: string;
+}
+
+/**
+ * The key a cached public-record read is stored under (`C-024`, `C-025`; `NFR-001`, `NFR-003`).
+ *
+ * The variant is the read's own filters in fixed vocabulary, so two readers asking different
+ * questions never share a copy and no filter text reaches Redis: a ward identifier, a local
+ * government area or any other value outside the vocabulary is replaced by a digest of itself.
+ *
+ * @param read - The read the use case performed, with the filters it was asked for. The instant it
+ *   was read at is deliberately not part of the key: it is stamped into the value, not into where
+ *   the value lives.
+ * @returns The family and the variant, or `null` when the read must not be cached — a deeper page,
+ *   identified by a cursor, is not the page a reader opens and is read from the authority.
+ */
+export function reportingReadKey(read: ReportingCacheRead): ReportingReadKey | null {
+  if (read.query.cursor !== undefined) return null;
+
+  const ward = read.query.wardId === undefined ? 'all' : variantValue(read.query.wardId);
+  const limit = `n~${String(read.query.limit)}`;
+
+  if (read.kind === 'commitment_register') {
+    const area =
+      read.query.localGovernmentArea === undefined ? 'all' : variantValue(read.query.localGovernmentArea);
+    const pillar = read.query.pillar === undefined ? 'all' : variantValue(read.query.pillar);
+    const status = read.query.status === undefined ? 'all' : variantValue(read.query.status);
+    return {
+      family: 'commitment_register',
+      variant: `register~w~${ward}~lga~${area}~p~${pillar}~s~${status}~${limit}`,
+    };
+  }
+
+  return { family: 'public_ledger', variant: `ledger~w~${ward}~${limit}` };
 }
 
 /** Re-exported so a caller can validate an identifier-shaped scope without importing the factory. */

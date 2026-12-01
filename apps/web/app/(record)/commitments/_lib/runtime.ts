@@ -41,6 +41,7 @@ import {
 } from '@odp/domain';
 import type { Platform } from '@odp/platform';
 import type { LaunchLocale } from '../../../../messages';
+import { recordReadCacheFor } from '../../../../lib/cache/reporting-read-cache';
 import { getMemberDependencies } from '../../../../lib/identity/ports';
 import { presentedStaffSessionToken } from '../../../../lib/staff-session/cookies';
 import { readStaffAccess } from '../../../../lib/staff-session/session';
@@ -78,8 +79,12 @@ export function getRecordRuntime(): Promise<RecordRuntime> {
 /**
  * The reporting ports bound to one executor.
  *
+ * The read cache is the record's own bundle (`apps/web/lib/cache/reporting-read-cache.ts`): the
+ * register and the ledger are cached on the families a commitment change and a decision publication
+ * invalidate, and the copy each read returns carries the as-at instant it was read at (`C-075`).
+ *
  * @param executor - The shared client, or an open transaction a caller already holds.
- * @param platform - The platform bucket the clock comes from.
+ * @param platform - The platform bucket the clock, the cache and its configured expiries come from.
  */
 export function buildReportingPorts(executor: Executor, platform: Platform): ReportingPorts {
   const repository = createReportingRepository(executor);
@@ -89,6 +94,7 @@ export function buildReportingPorts(executor: Executor, platform: Platform): Rep
     search: repository,
     wards: repository,
     clock: platform.clock,
+    cache: recordReadCacheFor(platform).reporting,
   };
 }
 
@@ -146,17 +152,24 @@ const WARD_PAGE_LIMIT = 50;
  */
 const WARD_PAGE_CAP = 24;
 
+/** The reference could not be walked; thrown inside the cached read so no partial list is kept. */
+class WardReferenceUnavailable extends Error {
+  constructor() {
+    super('the ward reference could not be read');
+    this.name = 'WardReferenceUnavailable';
+  }
+}
+
 /**
- * Reads the ward reference for a filter's select.
+ * Walks the whole ward reference for a filter's select.
  *
  * Every ward is listed, including wards with no commitments: the screen requires their absence to be
  * visible rather than hidden behind a short list. The caller renders the "every ward" choice itself.
  *
  * @param runtime - The process-wide bundle.
+ * @throws WardReferenceUnavailable when the reference cannot answer, so a failed walk is never cached.
  */
-export async function listWardChoices(
-  runtime: RecordRuntime,
-): Promise<{ readonly ok: true; readonly choices: WardFilterChoices } | { readonly ok: false }> {
+async function walkWardReference(runtime: RecordRuntime): Promise<WardFilterChoices> {
   const { wards } = buildWardReadPorts(runtime.database);
   const choices: WardChoice[] = [];
   const areas = new Set<string>();
@@ -170,19 +183,40 @@ export async function listWardChoices(
         { limit: WARD_PAGE_LIMIT, ...(cursor === undefined ? {} : { cursor }) },
       );
     } catch {
-      return { ok: false };
+      throw new WardReferenceUnavailable();
     }
-    if (!result.ok) return { ok: false };
+    if (!result.ok) throw new WardReferenceUnavailable();
     for (const ward of result.wards) {
       choices.push({ id: ward.id, name: ward.name });
       areas.add(ward.localGovernmentArea);
     }
-    if (result.nextCursor === null) {
-      return { ok: true, choices: { wards: choices, areas: [...areas] } };
-    }
+    if (result.nextCursor === null) return { wards: choices, areas: [...areas] };
     cursor = result.nextCursor;
   }
-  return { ok: true, choices: { wards: choices, areas: [...areas] } };
+  return { wards: choices, areas: [...areas] };
+}
+
+/**
+ * Reads the ward reference for a filter's select, through the record's read cache.
+ *
+ * The walk is one reference read repeated per page of wards, so it is the most expensive per-request
+ * query a public page performs; it is cached as one whole-family copy and rebuilt only when the
+ * configured expiry runs out (`C-009`, `C-075`).
+ *
+ * @param runtime - The process-wide bundle.
+ */
+export async function listWardChoices(
+  runtime: RecordRuntime,
+): Promise<{ readonly ok: true; readonly choices: WardFilterChoices } | { readonly ok: false }> {
+  try {
+    const choices = await recordReadCacheFor(runtime.platform).wardChoices(() =>
+      walkWardReference(runtime),
+    );
+    return { ok: true, choices };
+  } catch (error) {
+    if (error instanceof WardReferenceUnavailable) return { ok: false };
+    throw error;
+  }
 }
 
 /**

@@ -37,6 +37,8 @@ import { loadConfig, type LoadConfigOptions, type PlatformConfig } from './confi
 import type { CacheStore } from './ports/cache-store.ts';
 import { createIdFactory, type IdFactory } from './ids/ids.ts';
 export { createCredentialAdapters, type CredentialAdapters } from './adapters/password/index.ts';
+export { createReadThroughCache, type ReadThroughCache } from './adapters/cache/index.ts';
+export { reportingReadKey, type ReportingReadKey } from './adapters/cache/index.ts';
 
 export type { PlatformConfig } from './config/load.ts';
 export { loadConfig } from './config/index.ts';
