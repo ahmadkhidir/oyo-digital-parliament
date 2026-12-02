@@ -1,6 +1,6 @@
 /**
  * Attachment persistence (`schema.md` Attachment; `C-013`, `C-014`, `C-023`, `C-032`, `C-054`,
- * `C-058`, `C-094`).
+ * `C-058`, `C-094`, `C-096`).
  *
  * One repository owns every write to the table. The row is the storage record the media route
  * resolves: its object keys are read here and never leave the server, so `storageReference` and the
@@ -12,11 +12,17 @@
  * caller, and the unique position per parent is the database half of the at-most-five-images-and-one-
  * video rule, so two concurrent uploads cannot both take the same place.
  *
+ * `listAwaitingProcessing` and `listInFlightProcessing` are the worker's queue read (`C-096`): they
+ * return only the identifiers and processing state a job needs, never a description, a checksum or a
+ * filename, and they order by the `attachment_processing_idx` the schema documents. `requeueProcessing`
+ * is the one transition back to `queued` - a transient failure returns the item for its next attempt -
+ * and a terminal row is never moved by it.
+ *
  * The parent is set once. `adoptForSubmission` is the one transition the record permits - publication
  * moving a draft's attachments into the submission that draft becomes (`C-014`, `C-058`) - and the
  * trigger in the migration refuses every other parent change.
  */
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { executorOf, type Executor } from '../../client.ts';
 import { attachment } from '../../schema/attachment.ts';
 import { submission } from '../../schema/submission.ts';
@@ -134,7 +140,41 @@ export interface AttachmentCount {
   readonly videos: number;
 }
 
-/** What the repository offers the upload, publication, media and legal paths. */
+/** The processing states the media queue still has work for (`C-096`). */
+export type AttachmentQueueState = 'queued' | 'processing';
+
+/** How many queue items one read returns. */
+export interface AttachmentQueueRead {
+  readonly limit: number;
+}
+
+/**
+ * One attachment the media-processing queue still has work for (`C-096`).
+ *
+ * The projection is deliberately narrow: the job receives the identifier, the parent, the kind and
+ * format, the staged object's opaque reference, the state it is in and when it entered the queue. It
+ * carries no alt text, caption, checksum or filename, so a queue read cannot leak the author's words
+ * or the browser's filename into a log, a key or an event.
+ */
+export interface AttachmentQueueItem {
+  readonly attachmentId: string;
+  readonly parent: AttachmentParent;
+  readonly kind: AttachmentKind;
+  readonly contentType: AttachmentContentType;
+  readonly storageReference: string;
+  readonly processingState: AttachmentQueueState;
+  readonly createdAt: string;
+}
+
+/** The result of a requeue: whether this call returned the row to the queue (`C-096`). */
+export interface AttachmentRequeue {
+  readonly attachmentId: string;
+  readonly processingState: AttachmentProcessingState;
+  /** False when the row was already queued, was terminal, or a concurrent attempt had moved it. */
+  readonly applied: boolean;
+}
+
+/** What the repository offers the upload, publication, media, queue and legal paths. */
 export interface AttachmentRepository {
   /** Stores one accepted upload, or returns the row a replay refers to. */
   create(input: NewAttachment): Promise<CreatedAttachment>;
@@ -166,6 +206,12 @@ export interface AttachmentRepository {
   recordLegalDutyDeletion(id: string, at: string): Promise<AttachmentRecord | null>;
   /** Counts a parent's images and videos, for the limit rule (`FEAT-015`). */
   countByParent(parent: AttachmentParent): Promise<AttachmentCount>;
+  /** Reads the queued items oldest first, for the processing queue (`C-096`). */
+  listAwaitingProcessing(read: AttachmentQueueRead): Promise<AttachmentQueueItem[]>;
+  /** Reads the in-flight items, so the sweep can compare each claim against its window (`C-096`). */
+  listInFlightProcessing(read: AttachmentQueueRead): Promise<AttachmentQueueItem[]>;
+  /** Returns a transiently failed item to `queued`, clearing the variants it wrote (`C-096`). */
+  requeueProcessing(id: string, at: string): Promise<AttachmentRequeue | null>;
   /** Adopts a published draft's attachments into its submission (`C-014`, `C-058`). */
   adoptForSubmission(draftId: string, submissionId: string): Promise<AttachmentRecord[]>;
 }
@@ -207,6 +253,57 @@ function parentWhere(parent: AttachmentParent) {
   return 'draftId' in parent && parent.draftId !== undefined
     ? eq(attachment.draftId, parent.draftId)
     : eq(attachment.submissionId, parent.submissionId as string);
+}
+
+/** The columns a queue read returns: the identifiers and state the job needs, nothing more. */
+const queueColumns = {
+  id: attachment.id,
+  draftId: attachment.draftId,
+  submissionId: attachment.submissionId,
+  kind: attachment.kind,
+  contentType: attachment.contentType,
+  storageReference: attachment.storageReference,
+  createdAt: attachment.createdAt,
+};
+
+/** One row as a queue read selects it. */
+type QueueRow = {
+  readonly id: string;
+  readonly draftId: string | null;
+  readonly submissionId: string | null;
+  readonly kind: AttachmentKind;
+  readonly contentType: AttachmentContentType;
+  readonly storageReference: string;
+  readonly createdAt: string;
+};
+
+/**
+ * Maps a queue row to the item the job receives (`C-096`).
+ *
+ * The state is passed in rather than read from the row: the query's predicate fixes it, and the
+ * projection therefore states the narrow `queued`/`processing` type instead of the full lifecycle.
+ */
+function toQueueItem(row: QueueRow, processingState: AttachmentQueueState): AttachmentQueueItem {
+  return {
+    attachmentId: row.id,
+    parent:
+      row.draftId === null
+        ? { submissionId: row.submissionId as string }
+        : { draftId: row.draftId },
+    kind: row.kind,
+    contentType: row.contentType,
+    storageReference: row.storageReference,
+    processingState,
+    createdAt: row.createdAt,
+  };
+}
+
+/** Rejects a page size that would silently read nothing or everything (`C-096`). */
+function queueLimit(read: AttachmentQueueRead): number {
+  if (!Number.isInteger(read.limit) || read.limit < 1) {
+    throw new Error('a media queue read needs a positive whole page size (C-096).');
+  }
+  return read.limit;
 }
 
 /** The columns a new attachment writes, with the state every accepted upload starts in. */
@@ -494,6 +591,66 @@ export function createAttachmentRepository(executor: Executor): AttachmentReposi
         else videos = row.count;
       }
       return { images, videos };
+    },
+
+    async listAwaitingProcessing(read) {
+      // Read path: `attachment_processing_idx` (processing state, creation time), oldest first, so
+      // the worker drains the queue in the order uploads were accepted (`C-096`). The identifier
+      // breaks a tie between two rows accepted in the same second, so a page is deterministic.
+      const rows = await db
+        .select(queueColumns)
+        .from(attachment)
+        .where(eq(attachment.processingState, 'queued'))
+        .orderBy(asc(attachment.createdAt), asc(attachment.id))
+        .limit(queueLimit(read));
+      return rows.map((row) => toQueueItem(row, 'queued'));
+    },
+
+    async listInFlightProcessing(read) {
+      // Read path: the same index, restricted to claimed rows. The sweep compares each row against
+      // the latest claim the run ledger holds, not against a column here (`C-096`).
+      const rows = await db
+        .select(queueColumns)
+        .from(attachment)
+        .where(eq(attachment.processingState, 'processing'))
+        .orderBy(asc(attachment.createdAt), asc(attachment.id))
+        .limit(queueLimit(read));
+      return rows.map((row) => toQueueItem(row, 'processing'));
+    },
+
+    async requeueProcessing(id, at) {
+      // `C-096`: a transient failure returns the item to `queued` under a new run key, so the next
+      // attempt starts from the staged upload. The variants a failed attempt wrote are cleared and
+      // the staged `storageReference` is left untouched; the guard on `processed_at` means a row
+      // that reached a terminal state at or before this instant is never moved back.
+      const updated = await db
+        .update(attachment)
+        .set({
+          processingState: 'queued',
+          scanState: 'pending',
+          failureCode: null,
+          processedAt: null,
+          thumbnailStorageReference: null,
+          posterStorageReference: null,
+        })
+        .where(
+          and(
+            eq(attachment.id, id),
+            eq(attachment.processingState, 'processing'),
+            or(isNull(attachment.processedAt), gt(attachment.processedAt, at)),
+          ),
+        )
+        .returning({ processingState: attachment.processingState });
+      const row = updated[0];
+      if (row !== undefined) {
+        return { attachmentId: id, processingState: row.processingState, applied: true };
+      }
+
+      // Nothing moved: the row is gone, already queued from an earlier attempt, or terminal. The
+      // caller reads the returned state rather than assuming the transition happened.
+      const current = await readById(id);
+      if (current === null) return null;
+      return { attachmentId: id, processingState: current.processingState, applied: false };
     },
 
     async adoptForSubmission(draftId, submissionId) {
