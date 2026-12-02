@@ -65,7 +65,7 @@ export interface AnalyticsEmitRequest {
   readonly locale: AnalyticsLocale;
   /** Present when the event is a model event or a failure. */
   readonly correlation_id?: string;
-  readonly properties: Readonly<Record<string, string | number | boolean>>;
+  readonly properties: Readonly<Record<string, string | number | boolean | null>>;
 }
 
 /** The outcome of building or parsing an event. */
@@ -140,6 +140,12 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * @returns the reason token, or `null` when the value is inside the declared domain.
  */
 function checkKind(kind: AnalyticsPropertyKind, value: unknown): FieldReason | null {
+  // A declared absence is a value: `null` passes only where the taxonomy declares the property
+  // nullable, and every other value must then satisfy the wrapped kind (`EVT-049`).
+  if (kind.type === 'nullable') {
+    if (value === null) return null;
+    return checkKind(kind.of, value);
+  }
   if (!isScalar(value)) return 'OUT_OF_BAND';
   switch (kind.type) {
     case 'boolean':
@@ -325,7 +331,7 @@ export function parseAnalyticsEmitRequest(raw: unknown): AnalyticsEmitResult {
     platform: 'web',
     app_version: raw['app_version'] as string,
     locale: locale as AnalyticsLocale,
-    properties: rawProperties as Record<string, string | number | boolean>,
+    properties: rawProperties as Record<string, string | number | boolean | null>,
     ...(typeof correlationId === 'string' ? { correlation_id: correlationId } : {}),
   };
   return { ok: true, request };

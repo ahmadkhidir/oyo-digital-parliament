@@ -6,8 +6,10 @@
  * because no kind accepts whitespace-bearing text. A property whose value needs to be described in
  * words is the wrong property for this envelope.
  *
- * Wire values are JSON scalars only (`string | number | boolean`). A nested object or array is
- * rejected at validation, so a caller cannot smuggle a free-text blob through a structured property.
+ * Wire values are JSON scalars only (`string | number | boolean`), or `null` where a property is
+ * declared nullable because the event has nothing to measure (`EVT-049`'s `duration_seconds` on an
+ * image). A nested object or array is rejected at validation, so a caller cannot smuggle a free-text
+ * blob through a structured property.
  */
 
 /** A property's declared value domain. */
@@ -17,7 +19,14 @@ export type AnalyticsPropertyKind =
   | { readonly type: 'enum'; readonly values: readonly string[] }
   | { readonly type: 'token'; readonly maxLength: number }
   | { readonly type: 'identifier'; readonly prefix: string }
-  | { readonly type: 'quarter' };
+  | { readonly type: 'quarter' }
+  /**
+   * A declared absence: `null` is a value the event sends, and anything else must satisfy `of`.
+   *
+   * A property that can mean "nothing to measure" is declared nullable rather than omitted, so the
+   * receiving side validates the same key set on every event of that name (`C-089`).
+   */
+  | { readonly type: 'nullable'; readonly of: AnalyticsPropertyKind };
 
 /**
  * The kinds permitted for a declared payload value. Used as a mapped constraint so declaring
@@ -33,7 +42,12 @@ export type KindFor<V> = [V] extends [boolean]
     ? { readonly type: 'integer'; readonly min: number; readonly max?: number }
     : [V] extends [string]
       ? Extract<AnalyticsPropertyKind, { type: 'enum' | 'token' | 'identifier' | 'quarter' }>
-      : never;
+      : [V] extends [number | null]
+        ? {
+            readonly type: 'nullable';
+            readonly of: { readonly type: 'integer'; readonly min: number; readonly max?: number };
+          }
+        : never;
 
 /** A boolean flag. */
 export function booleanKind(): { readonly type: 'boolean' } {
@@ -75,4 +89,17 @@ export function identifierKind(prefix: string): {
 /** A quarter in the `schema.md` form, `YYYY-QN`. */
 export function quarterKind(): { readonly type: 'quarter' } {
   return { type: 'quarter' };
+}
+
+/**
+ * A property that may be `null`, otherwise a value of the kind given.
+ *
+ * `EVT-049` uses this for `duration_seconds`: an image has no duration, and the event still sends the
+ * key with `null` rather than omitting it, so every `media_upload_accepted` validates the same shape.
+ */
+export function nullableKind<K extends AnalyticsPropertyKind>(of: K): {
+  readonly type: 'nullable';
+  readonly of: K;
+} {
+  return { type: 'nullable', of };
 }

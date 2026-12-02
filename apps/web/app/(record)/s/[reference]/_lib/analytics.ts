@@ -109,6 +109,15 @@ export function createLegalAnalytics(
         case 'takedown_published':
           await dispatcher.emit('takedown_published', event.properties);
           return;
+        case 'media_withheld':
+          await dispatcher.emit('media_withheld', event.properties);
+          return;
+        case 'media_restored':
+          await dispatcher.emit('media_restored', event.properties);
+          return;
+        case 'media_deleted_under_legal_duty':
+          await dispatcher.emit('media_deleted_under_legal_duty', event.properties);
+          return;
         default: {
           const unreachable: never = event;
           void unreachable;

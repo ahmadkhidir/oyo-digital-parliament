@@ -1,5 +1,5 @@
 /**
- * The registry mirrors `analytics.md` Event Taxonomy (`EVT-001` to `EVT-048`, `C-089`).
+ * The registry mirrors `analytics.md` Event Taxonomy (`EVT-001` to `EVT-053`, `C-089`).
  *
  * The table below is the taxonomy's event-to-id mapping written out by hand. If an event is renamed,
  * added or dropped in the specification without this registry following, one of these assertions
@@ -64,6 +64,11 @@ const TAXONOMY: ReadonlyArray<readonly [string, string]> = [
   ['consent_changed', 'EVT-046'],
   ['residence_review_completed', 'EVT-047'],
   ['decision_draft_saved', 'EVT-048'],
+  ['media_upload_accepted', 'EVT-049'],
+  ['media_scan_held', 'EVT-050'],
+  ['media_withheld', 'EVT-051'],
+  ['media_restored', 'EVT-052'],
+  ['media_deleted_under_legal_duty', 'EVT-053'],
 ];
 
 describe('analytics taxonomy', () => {
@@ -83,7 +88,7 @@ describe('analytics taxonomy', () => {
   it('uses every EVT id once', () => {
     const ids = Object.values(ANALYTICS_EVENTS).map((definition) => definition.evt);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.length).toBe(48);
+    expect(ids.length).toBe(53);
   });
 
   it('requires a correlation id on the four model events and on a failure event only', () => {
@@ -95,17 +100,25 @@ describe('analytics taxonomy', () => {
   });
 
   it('declares a bounded value domain for every property, and never a prose field', () => {
+    const allowed = ['boolean', 'integer', 'enum', 'token', 'identifier', 'quarter'];
     for (const definition of Object.values(ANALYTICS_EVENTS)) {
-      for (const [key, kind] of Object.entries(
-        definition.properties as Record<string, { type: string }>,
+      for (const [key, declared] of Object.entries(
+        definition.properties as Record<string, { type: string; of?: { type: string } }>,
       )) {
         expect(Object.keys(definition.properties), `${definition.name}.${key}`).toContain(key);
-        expect(
-          ['boolean', 'integer', 'enum', 'token', 'identifier', 'quarter'],
-          `${definition.name}.${key}`,
-        ).toContain(kind.type);
+        // A nullable property is still typed: its absence is `null`, and its value is the wrapped kind.
+        if (declared.type === 'nullable') {
+          expect(allowed, `${definition.name}.${key}`).toContain(declared.of?.type);
+          continue;
+        }
+        expect(allowed, `${definition.name}.${key}`).toContain(declared.type);
       }
     }
+    // The one nullable property wraps an integer, so a declared absence is still a typed value.
+    expect(ANALYTICS_EVENTS.media_upload_accepted.properties.duration_seconds).toEqual({
+      type: 'nullable',
+      of: { type: 'integer', min: 1, max: 30 },
+    });
   });
 
   it('declares every enum property with at least one value', () => {
@@ -117,6 +130,30 @@ describe('analytics taxonomy', () => {
           expect(kind.values?.length ?? 0, `${definition.name}.${key}`).toBeGreaterThan(0);
       }
     }
+  });
+
+  it('declares exactly the media properties analytics.md tabulates', () => {
+    const keysOf = (name: keyof typeof ANALYTICS_EVENTS): string[] =>
+      Object.keys(ANALYTICS_EVENTS[name].properties).sort();
+    // `EVT-049` always sends every key, `duration_seconds` as `null` for an image (`C-096`).
+    expect(keysOf('media_upload_accepted')).toEqual([
+      'attachment_kind',
+      'byte_size_band',
+      'content_type',
+      'duration_seconds',
+      'position',
+    ]);
+    expect(keysOf('media_scan_held')).toEqual(['attachment_kind', 'match_class']);
+    expect(keysOf('media_withheld')).toEqual(['case_type', 'reason_category']);
+    expect(keysOf('media_restored')).toEqual(['days_withheld', 'reason_category']);
+    expect(keysOf('media_deleted_under_legal_duty')).toEqual(['reason_category']);
+  });
+
+  it('declares the nullable duration as a nullable integer, not an omission or a cast', () => {
+    expect(ANALYTICS_EVENTS.media_upload_accepted.properties.duration_seconds).toEqual({
+      type: 'nullable',
+      of: { type: 'integer', min: 1, max: 30 },
+    });
   });
 
   it('recognises declared names and refuses anything else', () => {

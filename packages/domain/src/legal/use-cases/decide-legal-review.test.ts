@@ -621,6 +621,19 @@ describe('decideLegalReview: media moves with its submission', () => {
       media: { visibility: 'private', attachmentCount: 2, deletedCount: 0 },
     });
     expect(fakes.mediaInvalidations).toEqual(['sub_0001']);
+    // `EVT-051`: the category and case type only, never a filename, a description or media content.
+    expect(fakes.analytics).toEqual([
+      {
+        name: 'legal_review_decided',
+        properties: { outcome: 'withheld', days_open: 8 },
+        subject: { kind: 'staff', staffId: 'stf_REV1' },
+      },
+      {
+        name: 'media_withheld',
+        properties: { reason_category: 'content_standards', case_type: 'submission' },
+        subject: { kind: 'staff', staffId: 'stf_REV1' },
+      },
+    ]);
   });
 
   it('restores the whole submission and its media after a false scan match', async () => {
@@ -644,6 +657,19 @@ describe('decideLegalReview: media moves with its submission', () => {
     });
     expect(fakes.submissions[0]?.status).toBe('awaiting_decision');
     expect(fakes.mediaInvalidations).toEqual(['sub_0001']);
+    // `EVT-052`: the days are measured from the decision that withheld it (2026-11-12) to the restore.
+    expect(fakes.analytics).toEqual([
+      {
+        name: 'legal_review_decided',
+        properties: { outcome: 'cleared', days_open: 2 },
+        subject: { kind: 'staff', staffId: 'stf_REV1' },
+      },
+      {
+        name: 'media_restored',
+        properties: { reason_category: 'content_standards', days_withheld: 6 },
+        subject: { kind: 'staff', staffId: 'stf_REV1' },
+      },
+    ]);
   });
 
   it('records a legal-duty deletion after the status change and keeps the rows', async () => {
@@ -674,6 +700,59 @@ describe('decideLegalReview: media moves with its submission', () => {
     expect(fakes.reviews[0]?.mediaDeletedAt).toBe('2026-11-18T09:00:00Z');
     expect(fakes.media.every((row) => row.mediaDeletedAt !== undefined)).toBe(true);
     expect(fakes.audit[0]).toMatchObject({ action: 'legal.takedown' });
+    // `EVT-051` records the takedown and `EVT-053` the deletion, each with the category only.
+    expect(fakes.analytics).toEqual([
+      {
+        name: 'legal_review_decided',
+        properties: { outcome: 'takedown', days_open: 8 },
+        subject: { kind: 'staff', staffId: 'stf_REV1' },
+      },
+      {
+        name: 'takedown_published',
+        properties: { case_type: 'submission' },
+        subject: { kind: 'staff', staffId: 'stf_REV1' },
+      },
+      {
+        name: 'media_withheld',
+        properties: { reason_category: 'illegal_content', case_type: 'submission' },
+        subject: { kind: 'staff', staffId: 'stf_REV1' },
+      },
+      {
+        name: 'media_deleted_under_legal_duty',
+        properties: { reason_category: 'illegal_content' },
+        subject: { kind: 'staff', staffId: 'stf_REV1' },
+      },
+    ]);
+  });
+
+  it('emits no media event for a submission that carries none or for a comment case', async () => {
+    const noMedia = createLegalHarness({
+      legalReviews: [openReview],
+      submissions: [submission],
+    });
+    await decideLegalReview(reviewer, noMedia.ports, {
+      legalReviewId: 'lrv_0001',
+      reasonCategory: 'content_standards',
+      status: 'withheld',
+      outcomeReason,
+      publicNote,
+    });
+    expect(noMedia.analytics.map((event) => event.name)).toEqual(['legal_review_decided']);
+
+    const commentCase = createLegalHarness({
+      legalReviews: [openCommentReview],
+      submissions: [submission],
+      comments: [comment],
+      media: twoAttachments,
+    });
+    await decideLegalReview(reviewer, commentCase.ports, {
+      legalReviewId: 'lrv_0002',
+      reasonCategory: 'content_standards',
+      status: 'withheld',
+      outcomeReason,
+      publicNote,
+    });
+    expect(commentCase.analytics.map((event) => event.name)).toEqual(['legal_review_decided']);
   });
 
   it('refuses a deletion without a takedown of illegal content, and on a comment case', async () => {

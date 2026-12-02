@@ -16,6 +16,7 @@ import {
   enumKind,
   identifierKind,
   integerKind,
+  nullableKind,
   quarterKind,
   tokenKind,
   type KindFor,
@@ -70,7 +71,12 @@ export type EvtId =
   | 'EVT-045'
   | 'EVT-046'
   | 'EVT-047'
-  | 'EVT-048';
+  | 'EVT-048'
+  | 'EVT-049'
+  | 'EVT-050'
+  | 'EVT-051'
+  | 'EVT-052'
+  | 'EVT-053';
 
 /*
  * Closed value sets, spelled exactly as the record spells them. Each cites the schema entity the
@@ -139,6 +145,29 @@ export const MODEL_CAPABILITIES = [
 ] as const;
 /** The outcomes the inference gateway returns, as `C-078` spells them. */
 export const MODEL_OUTCOMES = ['ok', 'timeout', 'refused', 'disabled', 'error'] as const;
+/** `schema.md` Attachment.kind: an image, or the one short video a submission may carry. */
+const MEDIA_ATTACHMENT_KINDS = ['image', 'video'] as const;
+/** `schema.md` Attachment.contentType: the accepted formats after processing. */
+const MEDIA_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4'] as const;
+/** `C-096`: the stored-byte bands `EVT-049` may carry; never the exact size or a filename. */
+const MEDIA_BYTE_SIZE_BANDS = ['under_1mb', '1mb_to_5mb', 'over_5mb'] as const;
+/** `C-096`: the classes a safety scan can match, spelled exactly as the contract spells them. */
+const MEDIA_MATCH_CLASSES = ['malware', 'known_illegal_imagery'] as const;
+/**
+ * `schema.md` LegalReview.reasonCategory, the only category the three legal media events publish.
+ *
+ * Kept local rather than re-exported: `legal/entities.ts` carries the same closed set for the review
+ * itself, and two barrels exporting one name would collide at the package root. `analytics.md` makes
+ * the value an enum token, so this list is the validation of `EVT-051` to `EVT-053`, not prose.
+ */
+const MEDIA_EVENT_REASON_CATEGORIES = [
+  'named_allegation',
+  'content_standards',
+  'illegal_content',
+  'other',
+] as const;
+/** Whether a legal case concerns a submission or a comment (`C-022`, `C-053`). */
+const MEDIA_EVENT_CASE_TYPES = ['submission', 'comment'] as const;
 
 /** The payload each event carries, keyed by event name. */
 export interface AnalyticsPayloads {
@@ -289,6 +318,43 @@ export interface AnalyticsPayloads {
   readonly residence_review_completed: { readonly decision: string; readonly method: string };
   /** `EVT-048`: a staff member saves or reserves a decision draft. */
   readonly decision_draft_saved: { readonly outcome: string; readonly reserved_hours: number };
+  /**
+   * `EVT-049`: an image or video is accepted after processing.
+   *
+   * `duration_seconds` is always present and is `null` for an image, because an image has no length
+   * (`C-096`). The band stands in for the exact byte size, and no property describes what the file is.
+   */
+  readonly media_upload_accepted: {
+    readonly attachment_kind: string;
+    readonly content_type: string;
+    readonly byte_size_band: string;
+    readonly duration_seconds: number | null;
+    readonly position: number;
+  };
+  /** `EVT-050`: the safety scan matches malware or known illegal imagery and holds the submission. */
+  readonly media_scan_held: {
+    readonly attachment_kind: string;
+    readonly match_class: string;
+  };
+  /**
+   * `EVT-051`: a submission carrying media is withheld or taken down, so its media leaves public view.
+   *
+   * The category and the case type only: `analytics.md` forbids a media event carrying a file, its
+   * content, a storage address, a filename, alt text, a caption or any text its author wrote.
+   */
+  readonly media_withheld: {
+    readonly reason_category: string;
+    readonly case_type: string;
+  };
+  /** `EVT-052`: a withheld or taken-down submission carrying media is restored. */
+  readonly media_restored: {
+    readonly reason_category: string;
+    readonly days_withheld: number;
+  };
+  /** `EVT-053`: media the law requires removed is deleted and the removal is recorded. */
+  readonly media_deleted_under_legal_duty: {
+    readonly reason_category: string;
+  };
 }
 
 /** Every declared event name. */
@@ -647,6 +713,54 @@ export const ANALYTICS_EVENTS: { readonly [K in AnalyticsEventName]: AnalyticsEv
       name: 'decision_draft_saved',
       // `nfr.md` data lifecycle: a decision reservation is held for 24 hours.
       properties: { outcome: tokenKind(40), reserved_hours: integerKind(0, 24) },
+      requiresCorrelationId: false,
+    },
+    media_upload_accepted: {
+      evt: 'EVT-049',
+      name: 'media_upload_accepted',
+      properties: {
+        attachment_kind: enumKind(MEDIA_ATTACHMENT_KINDS),
+        content_type: enumKind(MEDIA_CONTENT_TYPES),
+        byte_size_band: enumKind(MEDIA_BYTE_SIZE_BANDS),
+        // `C-096`: the video's whole seconds, `null` for an image. The key is always sent.
+        duration_seconds: nullableKind(integerKind(1, 30)),
+        // `schema.md` Attachment.position: 1 for the first image through 6 for the video.
+        position: integerKind(1, 6),
+      },
+      requiresCorrelationId: false,
+    },
+    media_scan_held: {
+      evt: 'EVT-050',
+      name: 'media_scan_held',
+      properties: {
+        attachment_kind: enumKind(MEDIA_ATTACHMENT_KINDS),
+        match_class: enumKind(MEDIA_MATCH_CLASSES),
+      },
+      requiresCorrelationId: false,
+    },
+    media_withheld: {
+      evt: 'EVT-051',
+      name: 'media_withheld',
+      properties: {
+        reason_category: enumKind(MEDIA_EVENT_REASON_CATEGORIES),
+        case_type: enumKind(MEDIA_EVENT_CASE_TYPES),
+      },
+      requiresCorrelationId: false,
+    },
+    media_restored: {
+      evt: 'EVT-052',
+      name: 'media_restored',
+      properties: {
+        reason_category: enumKind(MEDIA_EVENT_REASON_CATEGORIES),
+        // Whole days out of public view; `schema.md` sets no ceiling on a held case.
+        days_withheld: integerKind(0),
+      },
+      requiresCorrelationId: false,
+    },
+    media_deleted_under_legal_duty: {
+      evt: 'EVT-053',
+      name: 'media_deleted_under_legal_duty',
+      properties: { reason_category: enumKind(MEDIA_EVENT_REASON_CATEGORIES) },
       requiresCorrelationId: false,
     },
   };

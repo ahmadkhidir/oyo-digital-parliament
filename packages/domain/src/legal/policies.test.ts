@@ -9,6 +9,7 @@ import {
   commentStatusForDecision,
   daysBetween,
   daysOpenOf,
+  daysWithheldOf,
   isReviewDateAllowed,
   legalReviewDateOf,
   publicNoteForDecision,
@@ -39,6 +40,19 @@ describe('review window', () => {
         '2026-11-18T09:00:00Z',
       ),
     ).toBe(2);
+  });
+
+  it('measures a restore from the decision that withheld the item (`EVT-052`)', () => {
+    expect(
+      daysWithheldOf(
+        { requestedAt: '2026-11-10T09:00:00Z', decidedAt: '2026-11-12T09:00:00Z' },
+        '2026-11-18T09:00:00Z',
+      ),
+    ).toBe(6);
+    // A row with no recorded decision falls back to the request time rather than reporting zero.
+    expect(
+      daysWithheldOf({ requestedAt: '2026-11-10T09:00:00Z' }, '2026-11-18T09:00:00Z'),
+    ).toBe(8);
   });
 });
 

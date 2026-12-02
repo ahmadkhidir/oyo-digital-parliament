@@ -39,6 +39,7 @@ export {
   enumKind,
   identifierKind,
   integerKind,
+  nullableKind,
   quarterKind,
   tokenKind,
   type AnalyticsPropertyKind,

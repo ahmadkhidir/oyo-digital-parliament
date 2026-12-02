@@ -334,3 +334,155 @@ describe('analytics envelope', () => {
     if (!noProperties.ok) expect(noProperties.fields['properties']).toBe('REQUIRED');
   });
 });
+
+/**
+ * The media events (`EVT-049` to `EVT-053`, `analytics.md` Event Taxonomy, `C-089`).
+ *
+ * Each carries only the keys the table declares. `EVT-049` always sends `duration_seconds`, `null`
+ * for an image, so an image and a video of the same event name validate over the same key set.
+ */
+describe('analytics envelope: the media events', () => {
+  /** A `media_upload_accepted` image event (`EVT-049`). */
+  const IMAGE_ACCEPTED = {
+    event_name: 'media_upload_accepted',
+    event_id: 'evt_01J9ZQ1R3S5T7V9W1X3Y5Z7AB',
+    occurred_at: '2026-11-25T12:00:00Z',
+    user_id: null,
+    anonymous_id: 'sys_01J9ZQ3T5V7W9X1Y3Z5A7B9CD',
+    session_id: 'ses_01J9ZQ2S4T6V8W1X3Y5Z7AB',
+    platform: 'web',
+    app_version: '2026.11.3',
+    locale: 'en-NG',
+    properties: {
+      attachment_kind: 'image',
+      content_type: 'image/jpeg',
+      byte_size_band: '1mb_to_5mb',
+      duration_seconds: null,
+      position: 1,
+    },
+  } as const;
+
+  it('accepts an image with a null duration and a video with whole seconds', () => {
+    const image = parseAnalyticsEmitRequest(IMAGE_ACCEPTED);
+    expect(image.ok).toBe(true);
+    if (image.ok) expect(image.request.properties['duration_seconds']).toBeNull();
+
+    const video = parseAnalyticsEmitRequest({
+      ...IMAGE_ACCEPTED,
+      properties: {
+        ...IMAGE_ACCEPTED.properties,
+        attachment_kind: 'video',
+        content_type: 'video/mp4',
+        byte_size_band: 'over_5mb',
+        duration_seconds: 30,
+        position: 6,
+      },
+    });
+    expect(video.ok).toBe(true);
+    if (video.ok) expect(video.request.properties['duration_seconds']).toBe(30);
+  });
+
+  it('refuses a non-integer duration once the nullable property holds a value', () => {
+    const result = parseAnalyticsEmitRequest({
+      ...IMAGE_ACCEPTED,
+      properties: { ...IMAGE_ACCEPTED.properties, duration_seconds: 'twelve' },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.fields['properties.duration_seconds']).toBe('OUT_OF_BAND');
+    }
+  });
+
+  it('accepts a scan hold under the classes C-096 declares', () => {
+    const result = parseAnalyticsEmitRequest({
+      ...IMAGE_ACCEPTED,
+      event_name: 'media_scan_held',
+      properties: { attachment_kind: 'image', match_class: 'known_illegal_imagery' },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.request.properties).toEqual({
+        attachment_kind: 'image',
+        match_class: 'known_illegal_imagery',
+      });
+    }
+
+    const unknownClass = parseAnalyticsEmitRequest({
+      ...IMAGE_ACCEPTED,
+      event_name: 'media_scan_held',
+      properties: { attachment_kind: 'image', match_class: 'known_illegal' },
+    });
+    expect(unknownClass.ok).toBe(false);
+    if (!unknownClass.ok) {
+      expect(unknownClass.fields['properties.match_class']).toBe('ENUM_MISMATCH');
+    }
+  });
+
+  it('accepts the three legal media events with their tabulated properties', () => {
+    const withheld = parseAnalyticsEmitRequest({
+      ...IMAGE_ACCEPTED,
+      event_name: 'media_withheld',
+      properties: { reason_category: 'content_standards', case_type: 'submission' },
+    });
+    expect(withheld.ok).toBe(true);
+
+    const restored = parseAnalyticsEmitRequest({
+      ...IMAGE_ACCEPTED,
+      event_name: 'media_restored',
+      properties: { reason_category: 'content_standards', days_withheld: 6 },
+    });
+    expect(restored.ok).toBe(true);
+
+    const deleted = parseAnalyticsEmitRequest({
+      ...IMAGE_ACCEPTED,
+      event_name: 'media_deleted_under_legal_duty',
+      properties: { reason_category: 'illegal_content' },
+    });
+    expect(deleted.ok).toBe(true);
+  });
+
+  it('refuses null on a property the taxonomy did not declare nullable', () => {
+    const result = parseAnalyticsEmitRequest({
+      ...IMAGE_ACCEPTED,
+      event_name: 'media_scan_held',
+      properties: { attachment_kind: null, match_class: 'malware' },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.fields['properties.attachment_kind']).toBe('OUT_OF_BAND');
+  });
+
+  it('refuses a media event that carries a filename or a storage address', () => {
+    for (const key of ['filename', 'storage_reference'] as const) {
+      const result = parseAnalyticsEmitRequest({
+        ...IMAGE_ACCEPTED,
+        properties: { ...IMAGE_ACCEPTED.properties, [key]: 'opaque-value' },
+      });
+      expect(result.ok, key).toBe(false);
+      if (!result.ok) expect(result.fields[`properties.${key}`], key).toBe('UNKNOWN_FIELD');
+    }
+  });
+
+  it('refuses alt text or a description in a media event as personal data', () => {
+    for (const key of ['alt_text', 'description'] as const) {
+      const result = parseAnalyticsEmitRequest({
+        ...IMAGE_ACCEPTED,
+        properties: {
+          ...IMAGE_ACCEPTED.properties,
+          [key]: 'a sentence the author wrote about the site',
+        },
+      });
+      expect(result.ok, key).toBe(false);
+      if (!result.ok) expect(result.cause, key).toBe('PERSONAL_DATA_IN_EVENT');
+    }
+  });
+
+  it('refuses a reason category outside the closed set', () => {
+    const result = parseAnalyticsEmitRequest({
+      ...IMAGE_ACCEPTED,
+      event_name: 'media_withheld',
+      properties: { reason_category: 'defamation', case_type: 'submission' },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.fields['properties.reason_category']).toBe('ENUM_MISMATCH');
+  });
+});
