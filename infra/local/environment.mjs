@@ -77,6 +77,11 @@ const LOCAL_EXAMPLES = {
   S3_ACCESS_KEY_ID: 'odp-local-access-key',
   S3_SECRET_ACCESS_KEY: 'odp-local-secret-key',
   S3_FORCE_PATH_STYLE: 'true',
+  // The committed stack runs no scanner service, so development selects the EICAR-only local
+  // substitute. A deployment selects `http` and supplies the real endpoint and credential.
+  MEDIA_SCANNER_PROVIDER: 'local',
+  MEDIA_SCANNER_URL: 'https://scanner.example.test/scan',
+  MEDIA_SCANNER_API_KEY: 'local-scanner-placeholder',
   // A disposable 32-byte key. A real key lives in the managed secret store (NFR-024).
   STAFF_TOTP_SECRET_KEY: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
   // The local operator's one-time seed password (operations.md Staff sign-in). A real deployment
@@ -216,6 +221,8 @@ export const VARIABLES = [
     example: '9100',
     spec: portSpec,
   }),
+
+  ...appGroup('media'),
 
   ...appGroup('sms'),
   localEntry({

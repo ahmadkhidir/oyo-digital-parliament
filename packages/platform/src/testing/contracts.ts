@@ -16,8 +16,35 @@ import { describe, expect, it } from 'vitest';
 import { ObjectKeyTakenError } from '../adapters/storage/s3/adapter.ts';
 import type { CacheStore } from '../ports/cache-store.ts';
 import type { ObjectStoragePort } from '../../../domain/src/ports/object-store.ts';
+import type { MediaObjectStore } from '../ports/object-store.ts';
+import type {
+  ContentSafetyScannerPort,
+  ContentSafetyScanInput,
+} from '../ports/content-safety-scanner.ts';
+import type { MediaProcessorPort } from '../ports/media-processor.ts';
+import { mediaChecksum } from '../media/checksum.ts';
 import { IDENTIFIER_PATTERN, type IdFactory } from '../ids/ids.ts';
 import type { FixedClock } from './fixed-clock.ts';
+
+/** An attachment identifier in the `C-001` form, for a media key or path assertion. */
+export const CONTRACT_ATTACHMENT_ID = 'att_01J9ZP1Q3R5S7T9V1W3X5Y7ZA';
+
+/** A media processor and the fixtures that drive its shared contract. */
+export interface MediaProcessorContractSubject {
+  readonly processor: MediaProcessorPort;
+  /** A valid JPEG the processor accepts. */
+  readonly image: Uint8Array;
+  /** A valid MP4 the processor accepts, when the implementation supports video. */
+  readonly video?: Uint8Array;
+}
+
+/** A scanner and one input per verdict. */
+export interface ContentSafetyScannerContractSubject {
+  readonly scanner: ContentSafetyScannerPort;
+  readonly clean: ContentSafetyScanInput;
+  readonly held: ContentSafetyScanInput;
+  readonly unavailable: ContentSafetyScanInput;
+}
 
 /** What a cache implementation needs to expose for the suite. */
 export interface CacheContractSubject {
@@ -135,6 +162,130 @@ export function describeObjectStorageContract(name: string, create: () => Object
       const url = await store.signedReadUrl('exports/request/drq_example', 60);
       expect(url).toContain('expires');
       expect(url).not.toContain('secret');
+    });
+  });
+}
+
+/** A media object store, proven against the shared contract. */
+export function describeMediaObjectStoreContract(
+  name: string,
+  create: () => MediaObjectStore,
+): void {
+  describe(`${name}: media object store contract`, () => {
+    it('writes and reads one variant byte for byte', async () => {
+      const store = create();
+      const body = new Uint8Array([1, 2, 3, 4]);
+      await store.put({
+        attachmentId: CONTRACT_ATTACHMENT_ID,
+        variant: 'media',
+        body,
+        contentType: 'image/jpeg',
+      });
+      const stored = await store.get(CONTRACT_ATTACHMENT_ID, 'media');
+      expect(stored?.contentType).toBe('image/jpeg');
+      expect(stored?.body).toEqual(body);
+    });
+
+    it('refuses to overwrite a stored variant', async () => {
+      const store = create();
+      const write = {
+        attachmentId: CONTRACT_ATTACHMENT_ID,
+        variant: 'media' as const,
+        body: new Uint8Array([1]),
+        contentType: 'image/jpeg',
+      };
+      await store.put(write);
+      await expect(store.put({ ...write, body: new Uint8Array([2]) })).rejects.toBeInstanceOf(
+        ObjectKeyTakenError,
+      );
+    });
+
+    it('reads a missing variant as null, never as an empty body', async () => {
+      const store = create();
+      await expect(store.get(CONTRACT_ATTACHMENT_ID, 'thumbnail')).resolves.toBeNull();
+    });
+
+    it('removes every stored variant with the attachment', async () => {
+      const store = create();
+      for (const variant of ['media', 'thumbnail', 'poster', 'captions'] as const) {
+        await store.put({
+          attachmentId: CONTRACT_ATTACHMENT_ID,
+          variant,
+          body: new Uint8Array([1]),
+          contentType: 'image/jpeg',
+        });
+      }
+      await expect(store.delete(CONTRACT_ATTACHMENT_ID)).resolves.toEqual({ deleted: 4 });
+      await expect(store.delete(CONTRACT_ATTACHMENT_ID)).resolves.toEqual({ deleted: 0 });
+    });
+
+    it('builds a same-origin read path with no storage key or file name', () => {
+      const store = create();
+      const path = store.readPath(CONTRACT_ATTACHMENT_ID, 'thumbnail');
+      expect(path).toBe(`/api/attachments/${CONTRACT_ATTACHMENT_ID}?variant=thumbnail`);
+      expect(path).not.toContain('media/');
+      expect(path).not.toContain('.jpg');
+      expect(path).not.toContain('s3');
+    });
+  });
+}
+
+/** A media processor, proven against the shared contract. */
+export function describeMediaProcessorContract(
+  name: string,
+  create: () => MediaProcessorContractSubject | Promise<MediaProcessorContractSubject>,
+): void {
+  describe(`${name}: media processor contract`, () => {
+    it('refuses bytes outside the accepted formats and names every accepted format', async () => {
+      const { processor } = await create();
+      const result = await processor.process({
+        body: new TextEncoder().encode('this is not an image or a video'),
+        declaredContentType: 'image/jpeg',
+      });
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.refusal.reason).toBe('FORMAT_UNSUPPORTED');
+      expect(result.refusal.acceptedFormats).toEqual(
+        expect.arrayContaining(['image/jpeg', 'image/png', 'image/webp', 'video/mp4']),
+      );
+    });
+
+    it('accepts an image and returns one checksum of the received bytes', async () => {
+      const { processor, image } = await create();
+      const result = await processor.process({ body: image, declaredContentType: 'image/jpeg' });
+      expect(result.ok).toBe(true);
+      if (!result.ok || result.media.kind !== 'image') return;
+      expect(result.media.checksum).toBe(mediaChecksum(image));
+      expect(result.media.originalRetained).toBe(false);
+      expect(result.media.byteSize).toBeGreaterThan(0);
+      expect(result.media.thumbnail.byteSize).toBeGreaterThan(0);
+    });
+  });
+}
+
+/** A scanner, proven against the shared contract. */
+export function describeContentSafetyScannerContract(
+  name: string,
+  create: () => ContentSafetyScannerContractSubject,
+): void {
+  describe(`${name}: content safety scanner contract`, () => {
+    it('answers clean for a clean item', async () => {
+      const { scanner, clean } = create();
+      await expect(scanner.scan(clean)).resolves.toEqual({ status: 'clean' });
+    });
+
+    it('answers held with the match class for a match', async () => {
+      const { scanner, held } = create();
+      const verdict = await scanner.scan(held);
+      expect(verdict.status).toBe('held');
+      if (verdict.status !== 'held') return;
+      expect(['malware', 'illegal_imagery']).toContain(verdict.matchClass);
+    });
+
+    it('answers unavailable, never clean, when it cannot answer', async () => {
+      const { scanner, unavailable } = create();
+      const verdict = await scanner.scan(unavailable);
+      expect(verdict.status).toBe('unavailable');
     });
   });
 }

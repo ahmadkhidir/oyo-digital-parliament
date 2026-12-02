@@ -15,6 +15,9 @@ import type { ClockPort } from '../../domain/src/ports/clock.ts';
 import type { CacheInvalidationPort } from '../../domain/src/ports/cache.ts';
 import type { SmsDeliveryPort } from '../../domain/src/ports/notifications.ts';
 import type { ObjectStoragePort } from '../../domain/src/ports/object-store.ts';
+import type { ContentSafetyScannerPort } from './ports/content-safety-scanner.ts';
+import type { MediaProcessorPort } from './ports/media-processor.ts';
+import type { MediaObjectStore } from './ports/object-store.ts';
 import {
   createCacheInvalidator,
   createRedisCacheStore,
@@ -27,7 +30,9 @@ import { createHttpSmsProvider } from './adapters/sms/http/client.ts';
 import { createUnconfiguredSmsDelivery } from './adapters/sms/none/adapter.ts';
 import { createS3Client } from './adapters/storage/s3/client.ts';
 import { createObjectStorage } from './adapters/storage/s3/adapter.ts';
+import { createMediaObjectStore } from './adapters/storage/media/adapter.ts';
 import { createSignedReadUrl } from './adapters/storage/s3/urls.ts';
+import { createContentSafetyScanner, createMediaProcessor } from './media/index.ts';
 import {
   createSessionCapabilityFromUrl,
   type SessionCapability,
@@ -54,6 +59,12 @@ export interface Platform {
   /** The SMS delivery port, with the transport retry applied when a gateway is configured. */
   readonly sms: SmsDeliveryPort;
   readonly storage: ObjectStoragePort;
+  /** The processed media variants, keyed by attachment and variant (`C-094`). */
+  readonly mediaStorage: MediaObjectStore;
+  /** Image reduction and video transcode, behind the media processor port (`FEAT-015`). */
+  readonly mediaProcessor: MediaProcessorPort;
+  /** The pre-publication safety scan (`NFR-030`), unavailable when unconfigured. */
+  readonly contentSafetyScanner: ContentSafetyScannerPort;
   readonly cache: CacheStore;
   readonly cacheInvalidation: CacheInvalidationPort;
   readonly featureFlags: PlatformConfig['featureFlags'];
@@ -139,6 +150,14 @@ export function createPlatform(config: PlatformConfig = loadConfig()): Platform 
     ids: createIdFactory({ clock }),
     sms,
     storage,
+    mediaStorage: createMediaObjectStore(storageClient),
+    mediaProcessor: createMediaProcessor({
+      imageMaxBytes: config.media.imageMaxBytes,
+      videoMaxBytes: config.media.videoMaxBytes,
+      videoMaxSeconds: config.media.videoMaxSeconds,
+      processingTimeoutMs: config.media.processingTimeoutMs,
+    }),
+    contentSafetyScanner: createContentSafetyScanner(config.mediaScanner, http),
     cache,
     cacheInvalidation: createCacheInvalidator(cache),
     featureFlags: config.featureFlags,
