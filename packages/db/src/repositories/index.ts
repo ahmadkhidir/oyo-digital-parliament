@@ -19,6 +19,18 @@ export {
   type DecisionRepository,
 } from './decision/decision.repository.ts';
 export {
+  createDiscourseRepository,
+  type DiscourseRepository,
+} from './discourse/discourse.repository.ts';
+export {
+  createLegalReviewRepository,
+  type LegalReviewRepository,
+} from './legal/legal.repository.ts';
+export {
+  createModerationRepository,
+  type ModerationRepository,
+} from './moderation/moderation.repository.ts';
+export {
   createAuditEventRepository,
   readAuditEventsForEntity,
   type AuditEventRepository,
@@ -48,10 +60,7 @@ export {
   createPendingRegistrationRepository,
   type PendingRegistrationRepository,
 } from './pending-registration.repository.ts';
-export {
-  createReportingRepository,
-  type ReportingRepository,
-} from './reporting/index.ts';
+export { createReportingRepository, type ReportingRepository } from './reporting/index.ts';
 export { createStaffUserRepository, type StaffUserRepository } from './staff-user.repository.ts';
 export {
   createSubmissionDraftRepository,
