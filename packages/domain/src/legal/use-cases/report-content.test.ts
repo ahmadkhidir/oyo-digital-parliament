@@ -283,3 +283,80 @@ describe('reportContent: refusals', () => {
     });
   });
 });
+
+describe('reportContent: media', () => {
+  const media = [
+    { submissionId: 'sub_0001', attachmentId: 'att_0001' },
+    { submissionId: 'sub_0001', attachmentId: 'att_0002' },
+  ];
+
+  it('opens a submission-level case naming the reported media in order', async () => {
+    const fakes = createLegalHarness({ submissions: [submission], media });
+
+    const result = await reportContent(member, fakes.ports, {
+      submissionId: 'sub_0001',
+      attachmentIds: ['att_0002', 'att_0001'],
+      reason,
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      legalReview: { reportedAttachmentIds: ['att_0002', 'att_0001'] },
+    });
+    expect(fakes.reviews[0]?.reportedAttachmentIds).toEqual(['att_0002', 'att_0001']);
+    expect(fakes.submissions[0]?.status).toBe('awaiting_decision');
+  });
+
+  it('refuses an identifier that is not on the named submission', async () => {
+    const fakes = createLegalHarness({ submissions: [submission], media });
+    expect(
+      await reportContent(member, fakes.ports, {
+        submissionId: 'sub_0001',
+        attachmentIds: ['att_9999'],
+        reason,
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: 'POLICY_VIOLATION',
+      cause: 'ATTACHMENT_NOT_ON_SUBMISSION',
+    });
+    expect(fakes.reviews).toEqual([]);
+  });
+
+  it('refuses media on a comment case, a malformed list and more than six identifiers', async () => {
+    const fakes = createLegalHarness({ submissions: [submission], comments: [comment], media });
+    expect(
+      await reportContent(member, fakes.ports, {
+        commentId: 'cmt_0001',
+        attachmentIds: ['att_0001'],
+        reason,
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: 'VALIDATION_FAILED',
+      fields: { attachmentIds: 'ENUM_MISMATCH' },
+    });
+    expect(
+      await reportContent(member, fakes.ports, {
+        submissionId: 'sub_0001',
+        attachmentIds: ['not-an-attachment'],
+        reason,
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: 'VALIDATION_FAILED',
+      fields: { attachmentIds: 'PATTERN_MISMATCH' },
+    });
+    expect(
+      await reportContent(member, fakes.ports, {
+        submissionId: 'sub_0001',
+        attachmentIds: Array.from({ length: 7 }, (_, index) => `att_000${String(index)}`),
+        reason,
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: 'VALIDATION_FAILED',
+      fields: { attachmentIds: 'OUT_OF_BAND' },
+    });
+  });
+});

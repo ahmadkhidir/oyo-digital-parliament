@@ -22,6 +22,7 @@ import type {
   LegalDecisionWrite,
   LegalDecisionWriteInput,
   LegalPorts,
+  LegalSubmissionMedia,
   NewLegalReview,
 } from './ports.ts';
 
@@ -68,6 +69,12 @@ export interface LegalHarnessOptions {
   readonly rateLimitUnavailable?: boolean;
   /** Makes the notice port refuse, which must not fail a decision (`C-054`). */
   readonly noticeUnavailable?: boolean;
+  /** The media each submission carries (`FEAT-015`, `C-054`). */
+  readonly media?: readonly (LegalSubmissionMedia & { readonly submissionId: string })[];
+  /** Makes the media store throw, for the deletion and invalidation rules (`C-054`). */
+  readonly mediaStoreUnavailable?: boolean;
+  /** Makes the media cache invalidation throw, which must prevent a success answer (`C-054`). */
+  readonly mediaInvalidationUnavailable?: boolean;
   /** Makes the audit append throw, for the failed-append rule (`C-090`, `NFR-028`). */
   readonly auditUnavailable?: boolean;
   /** Makes the analytics emit throw, which must not fail the write (`C-089`). */
@@ -88,6 +95,8 @@ export interface LegalHarness {
   readonly submissions: LegalSubmissionItem[];
   readonly comments: LegalCommentItem[];
   readonly invalidations: CacheInvalidation[];
+  readonly media: (LegalSubmissionMedia & { submissionId: string })[];
+  readonly mediaInvalidations: string[];
   readonly idempotency: Map<string, { fingerprint: string; result: unknown }>;
   readonly rateLimitCalls: { bucket: string; subject: { kind: 'member'; value: string } }[];
 }
@@ -140,6 +149,8 @@ export function createLegalHarness(options: LegalHarnessOptions = {}): LegalHarn
   const analytics: LegalAnalyticsEvent[] = [];
   const notices: LegalNoticeCall[] = [];
   const invalidations: CacheInvalidation[] = [];
+  const media = (options.media ?? []).map((row) => ({ ...row }));
+  const mediaInvalidations: string[] = [];
   const idempotency = new Map<string, { fingerprint: string; result: unknown }>();
   const rateLimitCalls: { bucket: string; subject: { kind: 'member'; value: string } }[] = [];
   const clockNow = options.now ?? FAKE_NOW;
@@ -200,6 +211,9 @@ export function createLegalHarness(options: LegalHarnessOptions = {}): LegalHarn
           reason: input.reason,
           status: input.status,
           ...(input.publicNote === undefined ? {} : { publicNote: input.publicNote }),
+          ...(input.reportedAttachmentIds === undefined
+            ? {}
+            : { reportedAttachmentIds: input.reportedAttachmentIds }),
           requestedAt: input.requestedAt,
           reviewAt: input.reviewAt,
         };
@@ -250,10 +264,14 @@ export function createLegalHarness(options: LegalHarnessOptions = {}): LegalHarn
         const review: LegalReview = {
           ...existing,
           status: input.status,
+          ...(input.reasonCategory === undefined ? {} : { reasonCategory: input.reasonCategory }),
           reviewerId: input.reviewerId,
           outcomeReason: input.outcomeReason,
           publicNote: input.publicNote,
           decidedAt: input.decidedAt,
+          ...(input.mediaDeletion === undefined
+            ? {}
+            : { mediaDeletedAt: input.mediaDeletion.at }),
         };
         reviews[index] = review;
 
@@ -275,7 +293,30 @@ export function createLegalHarness(options: LegalHarnessOptions = {}): LegalHarn
           comments[itemIndex] = comment;
         }
 
-        return { review, submission, comment };
+        let attachmentCount = 0;
+        let deletedCount = 0;
+        if (review.submissionId !== undefined) {
+          attachmentCount = media.filter(
+            (row) => row.submissionId === review.submissionId,
+          ).length;
+          if (input.mediaDeletion !== undefined) {
+            if (options.mediaStoreUnavailable === true) {
+              throw new Error('the media store is unavailable');
+            }
+            const at = input.mediaDeletion.at;
+            const targets = new Set(input.mediaDeletion.attachmentIds);
+            media.forEach((row, mediaIndex) => {
+              if (row.submissionId === review.submissionId && targets.has(row.attachmentId)) {
+                if (row.mediaDeletedAt === undefined) {
+                  media[mediaIndex] = { ...row, mediaDeletedAt: at };
+                  deletedCount += 1;
+                }
+              }
+            });
+          }
+        }
+
+        return { review, submission, comment, media: { attachmentCount, deletedCount } };
       },
 
       async setReviewAt(input) {
@@ -300,6 +341,21 @@ export function createLegalHarness(options: LegalHarnessOptions = {}): LegalHarn
       async findById(commentId) {
         guardItems();
         return findComment(commentId);
+      },
+    },
+
+    media: {
+      async listForSubmission(submissionId) {
+        if (options.mediaStoreUnavailable === true) {
+          throw new Error('the media store is unavailable');
+        }
+        return media.filter((row) => row.submissionId === submissionId);
+      },
+      async invalidateForSubmission(input) {
+        if (options.mediaInvalidationUnavailable === true) {
+          throw new Error('the media cache could not be cleared');
+        }
+        mediaInvalidations.push(input.submissionId);
       },
     },
 
@@ -400,6 +456,8 @@ export function createLegalHarness(options: LegalHarnessOptions = {}): LegalHarn
     submissions,
     comments,
     invalidations,
+    media,
+    mediaInvalidations,
     idempotency,
     rateLimitCalls,
   };

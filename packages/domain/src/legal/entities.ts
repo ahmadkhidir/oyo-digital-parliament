@@ -33,6 +33,15 @@ export type LegalReviewStatus = (typeof LEGAL_REVIEW_STATUSES)[number];
 export const LEGAL_DECISION_STATUSES = ['cleared', 'withheld', 'takedown'] as const;
 export type LegalDecisionStatus = (typeof LEGAL_DECISION_STATUSES)[number];
 
+/** `LegalReview.reasonCategory` - the category a decision publishes (`C-054`, `schema.md`). */
+export const LEGAL_REASON_CATEGORIES = [
+  'named_allegation',
+  'content_standards',
+  'illegal_content',
+  'other',
+] as const;
+export type LegalReasonCategory = (typeof LEGAL_REASON_CATEGORIES)[number];
+
 /** Whether the case concerns a submission or a comment (`C-022`, `C-053`). */
 export const LEGAL_CASE_TYPES = ['submission', 'comment'] as const;
 export type LegalCaseType = (typeof LEGAL_CASE_TYPES)[number];
@@ -133,9 +142,20 @@ export interface LegalReview {
   readonly requestedById: string;
   readonly reason: string;
   readonly status: LegalReviewStatus;
+  /** The category a decision publishes; absent while the case is open (`C-054`). */
+  readonly reasonCategory?: LegalReasonCategory;
   readonly reviewerId?: string;
   readonly outcomeReason?: string;
   readonly publicNote?: string;
+  /** When the submission's attached media was deleted under a legal duty (`C-054`). */
+  readonly mediaDeletedAt?: string;
+  /**
+   * The identifiers of the media a report named, in the order it gave them (`C-022`).
+   *
+   * A contract field rather than an entity property: a case names the reported media, it never carries
+   * them, and `schema.md` gives the review no column for the list.
+   */
+  readonly reportedAttachmentIds?: readonly string[];
   readonly requestedAt: string;
   /** When the open case is next looked at; thirty days after `requestedAt` unless brought forward. */
   readonly reviewAt: string;
@@ -204,6 +224,8 @@ export interface ContentReported {
     readonly commentId: string | null;
     readonly requestedById: string;
     readonly reason: string;
+    /** The reported media identifiers; `[]` when the report was about the text alone (`C-022`). */
+    readonly reportedAttachmentIds?: readonly string[];
     readonly status: 'open';
     readonly requestedAt: string;
   };
@@ -219,9 +241,12 @@ export interface LegalDecisionResult {
   readonly legalReview: {
     readonly id: string;
     readonly status: Exclude<LegalReviewStatus, 'open'>;
+    readonly reasonCategory: LegalReasonCategory;
     readonly reviewerId: string;
     readonly outcomeReason: string;
     readonly publicNote: string;
+    /** The time a legal-duty deletion was recorded, or `null` (`C-054`, `schema.md`). */
+    readonly mediaDeletedAt: string | null;
     readonly decidedAt: string;
   };
   /**
@@ -239,6 +264,18 @@ export interface LegalDecisionResult {
     readonly id: string;
     readonly status: CommentStatus;
   } | null;
+  /**
+   * The media this decision moved with its submission (`C-054`).
+   *
+   * `visibility` is the submission's visibility: `private` on a withhold or takedown, `public` on a
+   * restore or clear, `deleted` when the legal duty removed the media. `attachmentCount` and
+   * `deletedCount` are contract fields, not entity properties.
+   */
+  readonly media: {
+    readonly visibility: 'public' | 'private' | 'deleted';
+    readonly attachmentCount: number;
+    readonly deletedCount: number;
+  };
   readonly notice: {
     readonly queued: boolean;
     readonly channel: 'sms' | 'in_product';
