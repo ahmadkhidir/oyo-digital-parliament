@@ -133,8 +133,21 @@ export interface AttachmentRecord extends AttachmentState {
   readonly mediaDeletedAt?: string;
 }
 
-/** Who is asking; the submission module's caller form, reused so no translation layer exists. */
-export type AttachmentCaller = SubmissionCaller;
+/**
+ * The staff caller, carrying the ward a ward organiser holds (`C-094`).
+ *
+ * Assisted intake is scoped to the organiser's ward, and the submission caller carries no ward, so the
+ * ward travels with this module's caller form rather than being inferred from the draft.
+ */
+type AttachmentStaffCaller = Extract<SubmissionCaller, { kind: 'staff' }> & {
+  /** The ward the organiser holds; the draft's ward is the ownership check. */
+  readonly wardId?: string;
+};
+
+/** Who is asking; the submission module's caller form, extended for the organiser's held ward. */
+export type AttachmentCaller =
+  | Exclude<SubmissionCaller, { kind: 'staff' }>
+  | AttachmentStaffCaller;
 
 /** The `C-001` failure codes an attachment operation can return. */
 export type AttachmentFailureCode =

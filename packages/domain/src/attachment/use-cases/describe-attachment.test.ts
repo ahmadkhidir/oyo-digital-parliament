@@ -141,6 +141,45 @@ describe('describeAttachment', () => {
     ).toMatchObject({ ok: false, code: 'NOT_FOUND', cause: 'ATTACHMENT_NOT_FOUND' });
   });
 
+  it('holds an assisted-intake organiser to the draft’s ward', async () => {
+    const fakes = createAttachmentHarness({
+      drafts: [
+        fakeAttachmentDraft({
+          id: 'sdr_0001',
+          authorId: 'mbr_0001',
+          wardId: 'ward_001',
+        }),
+      ],
+      attachments: [
+        fakeAttachmentRecord({
+          id: 'att_0001',
+          parent: { ...draftParent, wardId: 'ward_001' },
+        }),
+      ],
+    });
+    const organiser = {
+      kind: 'staff' as const,
+      staffId: 'stf_ORG1',
+      role: 'ward_organiser' as const,
+      wardId: 'ward_001',
+    };
+    const elsewhere = { ...organiser, wardId: 'ward_002' };
+    const input = {
+      draftId: 'sdr_0001',
+      attachmentId: 'att_0001',
+      altText: 'A dry standpipe beside the market stalls.',
+    };
+
+    expect(await describeAttachment(elsewhere, fakes.ports, input)).toMatchObject({
+      ok: false,
+      code: 'POLICY_VIOLATION',
+      cause: 'DRAFT_NOT_OWNED',
+    });
+    expect(fakes.audit).toEqual([]);
+    expect(await describeAttachment(organiser, fakes.ports, input)).toMatchObject({ ok: true });
+    expect(fakes.audit).toHaveLength(1);
+  });
+
   it('returns the recorded answer when the same key and payload are retried', async () => {
     const fakes = harness();
     const input = {

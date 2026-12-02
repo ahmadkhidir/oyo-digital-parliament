@@ -128,6 +128,40 @@ describe('readAttachmentMedia', () => {
     }
   });
 
+  it('serves a draft’s media to its author and the organiser who holds its ward', async () => {
+    const fakes = createAttachmentHarness({
+      attachments: [
+        fakeAttachmentRecord({
+          id: 'att_0001',
+          parent: {
+            kind: 'draft',
+            draftId: 'sdr_0001',
+            authorId: 'mbr_0001',
+            wardId: 'ward_001',
+            status: 'draft',
+          },
+        }),
+      ],
+    });
+    const organiser = {
+      kind: 'staff' as const,
+      staffId: 'stf_ORG1',
+      role: 'ward_organiser' as const,
+      wardId: 'ward_001',
+    };
+    const elsewhere = { ...organiser, wardId: 'ward_002' };
+
+    expect(
+      await readAttachmentMedia(member, fakes.ports, { attachmentId: 'att_0001' }),
+    ).toMatchObject({ ok: true, visibility: 'private' });
+    expect(
+      await readAttachmentMedia(organiser, fakes.ports, { attachmentId: 'att_0001' }),
+    ).toMatchObject({ ok: true, visibility: 'private' });
+    expect(
+      await readAttachmentMedia(elsewhere, fakes.ports, { attachmentId: 'att_0001' }),
+    ).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+  });
+
   it('refuses a poster for an image and an unknown identifier as one answer', async () => {
     const fakes = harness('awaiting_decision');
     expect(

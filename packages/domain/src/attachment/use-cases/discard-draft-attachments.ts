@@ -13,7 +13,7 @@ import {
 import type { AttachmentPorts } from '../ports.ts';
 import {
   appendAttachmentAudit,
-  callerOwnsDraft,
+  draftOwnershipRefusal,
   nowIso,
   requireDraftWriter,
 } from '../support.ts';
@@ -54,9 +54,11 @@ export async function discardDraftAttachments(
       'The draft could not be read, so no media was discarded.',
     );
   }
-  if (draft === null || !callerOwnsDraft(caller, draft)) {
+  if (draft === null) {
     return attachmentFailure('NOT_FOUND', 'DRAFT_NOT_FOUND', 'That draft is no longer available.');
   }
+  const ownershipRefusal = draftOwnershipRefusal(caller, draft);
+  if (ownershipRefusal !== null) return ownershipRefusal;
 
   let held: Awaited<ReturnType<AttachmentPorts['attachments']['listForDraft']>>;
   try {

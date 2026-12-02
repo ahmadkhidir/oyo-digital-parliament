@@ -7,8 +7,11 @@
  */
 import type { ActorRole } from '../audit/index.ts';
 import { appendAuditEvent } from '../audit/index.ts';
-import type { SubmissionCaller } from '../submissions/entities.ts';
-import { attachmentFailure, type AttachmentFailure } from './entities.ts';
+import {
+  attachmentFailure,
+  type AttachmentCaller,
+  type AttachmentFailure,
+} from './entities.ts';
 import type { AttachmentDraftState, AttachmentPorts } from './ports.ts';
 
 /** The audit fields an attachment action supplies about itself (`C-090`). */
@@ -130,7 +133,7 @@ export function memberSessionRequired(): AttachmentFailure {
  * A member writes their own draft; a ward organiser writes an assisted-intake draft. Every other role
  * and the unauthenticated reader are refused here, not by a rendered control.
  */
-export function requireDraftWriter(caller: SubmissionCaller): AttachmentFailure | null {
+export function requireDraftWriter(caller: AttachmentCaller): AttachmentFailure | null {
   if (caller.kind === 'public') return memberSessionRequired();
   if (caller.kind === 'member') return null;
   if (caller.role === 'ward_organiser') return null;
@@ -141,12 +144,52 @@ export function requireDraftWriter(caller: SubmissionCaller): AttachmentFailure 
   );
 }
 
+/**
+ * Whether a ward organiser holds the ward a draft belongs to (`C-094`).
+ *
+ * Both wards must be known: a staff caller without one holds no ward, so it never owns assisted intake
+ * for a draft. The media read authorises the same organiser against the draft's parent with this rule.
+ */
+export function organiserHoldsWard(
+  caller: AttachmentCaller,
+  wardId: string | undefined,
+): boolean {
+  return (
+    caller.kind === 'staff' &&
+    caller.role === 'ward_organiser' &&
+    caller.wardId !== undefined &&
+    wardId !== undefined &&
+    caller.wardId === wardId
+  );
+}
+
 /** Whether this caller may act on the named draft, by author or by an organiser's assisted intake. */
 export function callerOwnsDraft(
-  caller: SubmissionCaller,
-  draft: Pick<AttachmentDraftState, 'authorId'>,
+  caller: AttachmentCaller,
+  draft: Pick<AttachmentDraftState, 'authorId' | 'wardId'>,
 ): boolean {
   if (caller.kind === 'member') return draft.authorId === caller.memberId;
-  if (caller.kind === 'staff') return caller.role === 'ward_organiser';
+  if (caller.kind === 'staff') return organiserHoldsWard(caller, draft.wardId);
   return false;
+}
+
+/**
+ * The refusal for a caller who does not hold the draft (`C-094`).
+ *
+ * An organiser reaching a ward they do not hold receives the contract's `DRAFT_NOT_OWNED`; a member
+ * reaching another member's draft keeps the non-disclosing `DRAFT_NOT_FOUND` answer.
+ */
+export function draftOwnershipRefusal(
+  caller: AttachmentCaller,
+  draft: Pick<AttachmentDraftState, 'authorId' | 'wardId'>,
+): AttachmentFailure | null {
+  if (callerOwnsDraft(caller, draft)) return null;
+  if (caller.kind === 'staff' && caller.role === 'ward_organiser') {
+    return attachmentFailure(
+      'POLICY_VIOLATION',
+      'DRAFT_NOT_OWNED',
+      'That draft belongs to a ward you do not hold.',
+    );
+  }
+  return attachmentFailure('NOT_FOUND', 'DRAFT_NOT_FOUND', 'That draft is no longer available.');
 }

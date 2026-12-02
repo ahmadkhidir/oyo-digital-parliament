@@ -99,6 +99,44 @@ describe('admitAttachment', () => {
     ).toMatchObject({ ok: false, code: 'VALIDATION_FAILED', fields: { file: 'OUT_OF_BAND' } });
   });
 
+  it('holds an assisted-intake organiser to the draft’s ward', async () => {
+    const fakes = createAttachmentHarness({
+      drafts: [
+        fakeAttachmentDraft({
+          id: 'sdr_0001',
+          authorId: 'mbr_0001',
+          wardId: 'ward_001',
+        }),
+      ],
+    });
+    const organiser = {
+      kind: 'staff' as const,
+      staffId: 'stf_ORG1',
+      role: 'ward_organiser' as const,
+      wardId: 'ward_001',
+    };
+    const elsewhere = { ...organiser, wardId: 'ward_002' };
+    const input = { draftId: 'sdr_0001', contentType: 'image/jpeg', byteSize: 1024 };
+
+    expect(await admitAttachment(organiser, fakes.ports, input)).toMatchObject({
+      ok: true,
+      kind: 'image',
+      position: 1,
+    });
+    expect(await admitAttachment(elsewhere, fakes.ports, input)).toMatchObject({
+      ok: false,
+      code: 'POLICY_VIOLATION',
+      cause: 'DRAFT_NOT_OWNED',
+    });
+    expect(
+      await admitAttachment(
+        { kind: 'staff', staffId: 'stf_ORG1', role: 'ward_organiser' },
+        fakes.ports,
+        input,
+      ),
+    ).toMatchObject({ ok: false, code: 'POLICY_VIOLATION', cause: 'DRAFT_NOT_OWNED' });
+  });
+
   it('refuses another member’s draft and an expired draft as one NOT_FOUND', async () => {
     const fakes = harnessWith(0);
     expect(

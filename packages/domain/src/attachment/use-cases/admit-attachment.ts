@@ -18,7 +18,7 @@ import {
   readAttachmentFile,
 } from '../policies.ts';
 import type { AttachmentDraftState, AttachmentPorts } from '../ports.ts';
-import { callerOwnsDraft, nowIso, requireDraftWriter } from '../support.ts';
+import { draftOwnershipRefusal, nowIso, requireDraftWriter } from '../support.ts';
 
 /** The `C-094` upload request, as far as the domain can judge it before the transfer. */
 export interface AdmitAttachmentInput {
@@ -49,9 +49,8 @@ export async function admitAttachment(
   if (draft.value === null) {
     return attachmentFailure('NOT_FOUND', 'DRAFT_NOT_FOUND', 'That draft is no longer available.');
   }
-  if (!callerOwnsDraft(caller, draft.value)) {
-    return attachmentFailure('NOT_FOUND', 'DRAFT_NOT_FOUND', 'That draft is no longer available.');
-  }
+  const ownershipRefusal = draftOwnershipRefusal(caller, draft.value);
+  if (ownershipRefusal !== null) return ownershipRefusal;
   if (Date.parse(draft.value.expiresAt) <= Date.parse(nowIso(deps))) {
     return attachmentFailure('NOT_FOUND', 'DRAFT_EXPIRED', 'That draft is no longer available.');
   }
