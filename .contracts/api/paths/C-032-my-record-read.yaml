@@ -2,12 +2,13 @@
 # HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
 
 x-contract-id: "C-032"
-x-contract-status: "frozen"
-x-contract-entities: ["Member", "Ward", "Consent", "Submission", "Decision", "Backing", "DataRequest"]
+x-contract-status: "frozen-revision-1"
+x-contract-entities: ["Member", "Ward", "Consent", "Submission", "Decision", "Backing", "DataRequest", "Attachment"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Member session"
 x-contract-spec:
   - "FEAT-012"
+  - "FEAT-015"
   - "NFR-040"
   - "screens/13-my-record.md"
 get:
@@ -16,10 +17,12 @@ get:
   description: |-
       **Auth:** Member session
       **Surface:** Route handler `GET /api/me`
-      **Spec anchors:** FEAT-012, NFR-040, `screens/13-my-record.md`
+      **Spec anchors:** FEAT-012, FEAT-015, NFR-040, `screens/13-my-record.md`
       **Authority:** Rendered by the Identity and Access Service for the member alone. This is the only read in the system permitted to return `fullName`, `telephoneNumber` and `declaredAge`, and it returns them only for the session's own member.
 
       Each `dataRequests` entry carries `legalHoldNote` and `legalHoldReviewAt`, each `null` unless the request is deferred for a legal hold, where they give the reason for the hold and the date it will next be reviewed. Each `heldItems` entry names one thing the member wrote that is currently withheld from publication, and carries exactly two fields. `reference` is the value the member knows the item by: the `ODP-` public reference for a submission and the `cmt_` identifier for a comment. `reason` is the member-facing sentence stating why the item is withheld, never the reviewer's internal case notes and never a citation of the held text. The entry carries no title, body or excerpt, because the member wrote the item and returning it here would keep a second copy of material under review. `heldItems` is not paginated and is `[]` when nothing the member wrote is withheld; an empty list is not an error.
+
+      Each submission entry carries `media`: the member's own attachments in `position` order, with the descriptions the member wrote and the scan state, so the record states which of their submissions carry images or a video and whether the safety scan holds one. `media.scanHeld` is `true` when the scan holds any of that submission's attachments, which is how a held submission is marked held to its own author. `media` carries no path to the stored media and never a storage reference, so this read serves no image or video, and a held submission's media is never shown through it.
 
       `UNAUTHENTICATED`. `FORBIDDEN_ROLE` for any staff session; there is no staff view of this response. `SERVICE_DEGRADED` with `cause:"IDENTITY_STORE_UNAVAILABLE"`; no partial personal data is returned.
   tags:
@@ -131,6 +134,36 @@ get:
                               anyOf:
                                 - $ref: "../../schemas/Decision.json#/properties/authority"
                                 - type: "null"
+                        media:
+                          type: "object"
+                          description: "Contract field: the member's own attachments for this submission, with the descriptions they wrote and the scan state; it carries no path and no storage reference, so no media is served from this read."
+                          properties:
+                            scanHeld:
+                              type: "boolean"
+                              description: "Contract field: true when the machine safety scan holds any of the submission's attachments, which marks the submission as held to its own author."
+                            attachments:
+                              type: "array"
+                              items:
+                                type: "object"
+                                properties:
+                                  id:
+                                    $ref: "../../schemas/Attachment.json#/properties/id"
+                                  kind:
+                                    $ref: "../../schemas/Attachment.json#/properties/kind"
+                                  position:
+                                    $ref: "../../schemas/Attachment.json#/properties/position"
+                                  altText:
+                                    anyOf:
+                                      - $ref: "../../schemas/Attachment.json#/properties/altText"
+                                      - type: "null"
+                                  caption:
+                                    anyOf:
+                                      - $ref: "../../schemas/Attachment.json#/properties/caption"
+                                      - type: "null"
+                                  scanState:
+                                    $ref: "../../schemas/Attachment.json#/properties/scanState"
+                                description: "Contract field: one attachment as the member's own record reports it."
+                              description: "Contract field: the member's attachments in position order; empty when the submission carries none."
                     description: "Contract field: a projection or figure this interface defines, not an entity property."
                   heldBackings:
                     type: "array"
@@ -231,6 +264,21 @@ get:
                       decision:
                         type: "commit"
                         authority: null
+                      media:
+                        scanHeld: false
+                        attachments:
+                          - id: "att_01J9ZP1Q3R5S7T9V1W3X5Y7ZA"
+                            kind: "image"
+                            position: 1
+                            altText: "The flooded drain behind Anglican Primary School after a night of rain."
+                            caption: null
+                            scanState: "clean"
+                          - id: "att_01J9ZP2R4S6T8V1W3X5Y7Z9AB"
+                            kind: "video"
+                            position: 6
+                            altText: null
+                            caption: "Water standing in the classroom for the length of the clip."
+                            scanState: "clean"
                   heldBackings:
                     - submissionReference: "ODP-004102"
                       submissionStatus: "awaiting_decision"

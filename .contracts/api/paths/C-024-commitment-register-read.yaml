@@ -2,12 +2,13 @@
 # HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
 
 x-contract-id: "C-024"
-x-contract-status: "frozen"
-x-contract-entities: ["Commitment", "Submission", "Ward"]
+x-contract-status: "frozen-revision-1"
+x-contract-entities: ["Commitment", "Submission", "Ward", "Attachment"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Public"
 x-contract-spec:
   - "FEAT-007"
+  - "FEAT-015"
   - "NFR-001"
   - "screens/08-commitment-register.md"
 get:
@@ -16,8 +17,8 @@ get:
   description: |-
       **Auth:** Public
       **Surface:** Route handler `GET /api/commitments`
-      **Spec anchors:** FEAT-007, NFR-001, `screens/08-commitment-register.md`
-      **Authority:** Reads commitments. No filter can remove the ledger link or hide a status.
+      **Spec anchors:** FEAT-007, FEAT-015, NFR-001, `screens/08-commitment-register.md`
+      **Authority:** Reads commitments. No filter can remove the ledger link or hide a status. Each commitment entry carries a `media` indicator stating whether the submission behind it carries images, a video or both; the register serves no media itself and the indicator is never a path to one.
 
       `VALIDATION_FAILED` with `fields` for `pillar` (`ENUM_MISMATCH`), `status` (`ENUM_MISMATCH`), `limit` (`OUT_OF_BAND` above 50). `NOT_FOUND` when `wardId` is unknown. `SERVICE_DEGRADED` with the last rendered page and its `asAt`; a stale total is never returned without its date.
   tags:
@@ -140,6 +141,18 @@ get:
                             - type: "null"
                         withdrawnByAuthor:
                           $ref: "../../schemas/Commitment.json#/properties/withdrawnByAuthor"
+                        media:
+                          type: "object"
+                          description: "Contract field: the media indicator for the submission behind this commitment; the register serves no media, so this carries no path."
+                          properties:
+                            present:
+                              type: "boolean"
+                              description: "Contract field: true when the submission carries at least one image or a video."
+                            kinds:
+                              type: "array"
+                              items:
+                                $ref: "../../schemas/Attachment.json#/properties/kind"
+                              description: "Contract field: the kinds the submission carries, `image`, `video`, or both; empty when it carries none."
                         ward:
                           type: "object"
                           properties:
@@ -199,6 +212,10 @@ get:
                       status: "committed"
                       statusReason: null
                       withdrawnByAuthor: false
+                      media:
+                        present: true
+                        kinds:
+                          - "image"
                       ward:
                         id: "wrd_01J9Z5A1B2C3D4E5F6G7H8J9KM"
                         name: "Ward IV, Agbowo"

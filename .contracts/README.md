@@ -11,7 +11,7 @@ rules, the status vocabulary, the lifecycle and the conformance commands.
 `schemas/<Entity>.json` holds the 33 entity schemas emitted from `docs/OyoDigitalParliament/schema.md`.
 They are generated: regenerate with `scaffold.mjs entities --emit` and never edit one by hand.
 
-**Contract version:** 2.9.0
+**Contract version:** 2.10.0
 
 ## Version history
 
@@ -42,6 +42,7 @@ later correction is a new row rather than an edit to an older one.
 | 2.7.0 | States that search returns the submission's current status. `C-038` now guarantees a decision publication (`C-043`) or revision (`C-044`) refreshes the submission's search document inside its own transaction from the authoritative submission, so a decided submission never remains `awaiting_decision` in a result. Drops the `screens/08-commitment-register.md` anchor, which declares no search control, and keeps `screens/01-record-home.md`, which declares it. `C-038` carries `frozen-revision-1`. No field, status code, error code or behaviour changed. |
 | 2.8.0 | States the submission record's degraded read truthfully. `C-023` answers `SERVICE_DEGRADED` with `cause:"SUBMISSION_STORE_UNAVAILABLE"` when the primary store cannot be read, and drops the claim that the last rendered page is served from a `READ_CACHE` with its `asAt`: the deployable exposes no page-cache producer for the record read, so no stale page is held to serve. Names the primary store as the record's source and keeps the held or taken-down `200`. `C-023` carries `frozen-revision-1`. No other field, status code, error code or behaviour changed. |
 | 2.9.0 | Carries evidence attachments through the record and the legal boundaries. Adds `C-094` — upload, processing state, removal and the authorised media read — with the `att_` attachment identifier, the accepted formats and limits, idempotent upload, processing and scan states, and the refusal codes; `C-001` records the `att` prefix. `C-014` names the attachments on publication, refuses an undescribed, unprocessed or unscanned one, and creates a scan-held submission withheld; `C-023` returns the attachments and their same-origin media paths, and returns none for a withheld or taken-down submission; `C-054` withholds, takes down and restores the whole submission with its media and records a legal-duty media deletion in `mediaDeletedAt`; `C-067` copies media into an export, discards a member's draft media, and retains published media with the submission on deletion; `C-075` invalidates media and thumbnail entries; `C-076` carries the author's media notice; `C-089` names EVT-049 to EVT-053; `C-090` records media acceptance, the scan hold and the legal-duty deletion. `C-001`, `C-023`, `C-089` and `C-090` carry `frozen-revision-2`; `C-014`, `C-054`, `C-067`, `C-075` and `C-076` carry `frozen-revision-1`; `C-094` is frozen. No other field, status code, error code or behaviour changed. |
+| 2.10.0 | Carries attachments through the draft, the report, My Record, the reports and assisted intake. `C-013` discards a draft's attachments with it, deleting each stored image or video and every derived variant, so an abandoned upload leaves no partial media. `C-022` takes the reported media by identifier on a submission-level report, refuses one that is not an attachment of the named submission, and names it on the case in `reportedAttachmentIds`. `C-024` and `C-025` return a `media` indicator per entry stating whether the submission behind it carries images, a video or both, and a withheld ledger entry carries none. `C-032` returns each submission's attachments in position order with the descriptions the member wrote and the scan state, and `media.scanHeld` marks a submission the scan holds. `C-058` takes `draftId` and `attachmentIds` and publishes the captures with the submission, keeping them with a held draft, and `C-059` replays a queued intake's captures with it, answering `held` while a capture is not yet ready rather than publishing without it. `C-013`, `C-022`, `C-024`, `C-032`, `C-058` and `C-059` carry `frozen-revision-1`; `C-025` carries `frozen-revision-2`. No other field, status code, error code or behaviour changed. |
 
 ## Profiles in use
 
@@ -67,7 +68,7 @@ later correction is a new row rather than an edit to an older one.
 | C-010 | Ward candidate suggestion | Member session HTTP | Ward | [C-010-ward-candidate-suggestion.yaml](api/paths/C-010-ward-candidate-suggestion.yaml) |
 | C-011 | Ward confirmation and unresolved queueing | Member session action | Member, Ward, WardDescriptionReview | [C-011-ward-confirmation-and-unresolved-queueing.md](lib/C-011-ward-confirmation-and-unresolved-queueing.md) |
 | C-012 | Submission draft save | Member session action | SubmissionDraft, Submission, Member, Ward | [C-012-submission-draft-save.md](lib/C-012-submission-draft-save.md) |
-| C-013 | Submission draft discard | Member session HTTP | SubmissionDraft | [C-013-submission-draft-discard.yaml](api/paths/C-013-submission-draft-discard.yaml) |
+| C-013 | Submission draft discard | Member session HTTP | SubmissionDraft, Attachment | [C-013-submission-draft-discard.yaml](api/paths/C-013-submission-draft-discard.yaml) |
 | C-014 | Submission publication | Member session action | Submission, SubmissionDraft, Member, Ward | [C-014-submission-publication.md](lib/C-014-submission-publication.md) |
 | C-015 | Submission withdrawal | Member session action | Submission, Member | [C-015-submission-withdrawal.md](lib/C-015-submission-withdrawal.md) |
 | C-016 | Similar submission suggestion | Member session HTTP | Submission, Ward | [C-016-similar-submission-suggestion.yaml](api/paths/C-016-similar-submission-suggestion.yaml) |
@@ -76,17 +77,17 @@ later correction is a new row rather than an edit to an older one.
 | C-019 | Comment publication | Member session action | Comment, Submission, Member | [C-019-comment-publication.md](lib/C-019-comment-publication.md) |
 | C-020 | Comment withdrawal by author | Member session HTTP | Comment | [C-020-comment-withdrawal-by-author.yaml](api/paths/C-020-comment-withdrawal-by-author.yaml) |
 | C-021 | Appeal submission | Member session action | Appeal, Comment, Member | [C-021-appeal-submission.md](lib/C-021-appeal-submission.md) |
-| C-022 | Content report submission | Member session action | LegalReview, Comment, Submission, Member | [C-022-content-report-submission.md](lib/C-022-content-report-submission.md) |
+| C-022 | Content report submission | Member session action | LegalReview, Comment, Submission, Member, Attachment | [C-022-content-report-submission.md](lib/C-022-content-report-submission.md) |
 | C-023 | Submission record read | Public HTTP | Submission, Ward, Decision, Commitment, Comment | [C-023-submission-record-read.yaml](api/paths/C-023-submission-record-read.yaml) |
-| C-024 | Commitment register read | Public HTTP | Commitment, Submission, Ward | [C-024-commitment-register-read.yaml](api/paths/C-024-commitment-register-read.yaml) |
-| C-025 | Public ledger read | Public HTTP | Submission, Ward, Decision, LegalReview | [C-025-public-ledger-read.yaml](api/paths/C-025-public-ledger-read.yaml) |
+| C-024 | Commitment register read | Public HTTP | Commitment, Submission, Ward, Attachment | [C-024-commitment-register-read.yaml](api/paths/C-024-commitment-register-read.yaml) |
+| C-025 | Public ledger read | Public HTTP | Submission, Ward, Decision, LegalReview, Attachment | [C-025-public-ledger-read.yaml](api/paths/C-025-public-ledger-read.yaml) |
 | C-026 | Ward report read | Public HTTP | Ward, WardReportSnapshot, WardPillarSnapshot | [C-026-ward-report-read.yaml](api/paths/C-026-ward-report-read.yaml) |
 | C-027 | Quarterly report card read | Public HTTP | ReportCard, CommitmentStatusChange, WardReportSnapshot | [C-027-quarterly-report-card-read.yaml](api/paths/C-027-quarterly-report-card-read.yaml) |
 | C-028 | Session detail and record read | Public HTTP | Session, Reservation, SessionQuestion | [C-028-session-detail-and-record-read.yaml](api/paths/C-028-session-detail-and-record-read.yaml) |
 | C-029 | Session reservation | Member session action | Reservation, Session, Member | [C-029-session-reservation.md](lib/C-029-session-reservation.md) |
 | C-030 | Session reservation cancellation | Member session HTTP | Reservation, Session | [C-030-session-reservation-cancellation.yaml](api/paths/C-030-session-reservation-cancellation.yaml) |
 | C-031 | Session question submission | Member session action | SessionQuestion, Session, Member | [C-031-session-question-submission.md](lib/C-031-session-question-submission.md) |
-| C-032 | My Record read | Member session HTTP | Member, Ward, Consent, Submission, Decision, Backing, DataRequest | [C-032-my-record-read.yaml](api/paths/C-032-my-record-read.yaml) |
+| C-032 | My Record read | Member session HTTP | Member, Ward, Consent, Submission, Decision, Backing, DataRequest, Attachment | [C-032-my-record-read.yaml](api/paths/C-032-my-record-read.yaml) |
 | C-033 | Profile correction | Member session action | Member | [C-033-profile-correction.md](lib/C-033-profile-correction.md) |
 | C-034 | Consent update | Member session action | Consent, Member | [C-034-consent-update.md](lib/C-034-consent-update.md) |
 | C-035 | Data request creation | Member session action | DataRequest, Member | [C-035-data-request-creation.md](lib/C-035-data-request-creation.md) |
@@ -112,8 +113,8 @@ later correction is a new row rather than an edit to an older one.
 | C-055 | Ward description review queue read | Staff session HTTP | WardDescriptionReview, Member, Ward, Submission | [C-055-ward-description-review-queue-read.yaml](api/paths/C-055-ward-description-review-queue-read.yaml) |
 | C-056 | Ward description resolution | Staff session action | WardDescriptionReview, Member, Ward | [C-056-ward-description-resolution.md](lib/C-056-ward-description-resolution.md) |
 | C-057 | Residence review record | Staff session action | ResidenceReview, Member, Ward | [C-057-residence-review-record.md](lib/C-057-residence-review-record.md) |
-| C-058 | Assisted intake publication | Staff session action | Submission, SubmissionDraft, Member, Consent, Ward | [C-058-assisted-intake-publication.md](lib/C-058-assisted-intake-publication.md) |
-| C-059 | Assisted intake offline replay | Staff session HTTP | Member, Consent, Submission, SubmissionDraft, Ward | [C-059-assisted-intake-offline-replay.yaml](api/paths/C-059-assisted-intake-offline-replay.yaml) |
+| C-058 | Assisted intake publication | Staff session action | Submission, SubmissionDraft, Member, Consent, Ward, Attachment | [C-058-assisted-intake-publication.md](lib/C-058-assisted-intake-publication.md) |
+| C-059 | Assisted intake offline replay | Staff session HTTP | Member, Consent, Submission, SubmissionDraft, Ward, Attachment | [C-059-assisted-intake-offline-replay.yaml](api/paths/C-059-assisted-intake-offline-replay.yaml) |
 | C-060 | Report card preparation read | Staff session HTTP | ReportCard, WardReportSnapshot, Commitment, CommitmentStatusChange | [C-060-report-card-preparation-read.yaml](api/paths/C-060-report-card-preparation-read.yaml) |
 | C-061 | Report card publication | Staff session action | ReportCard, WardReportSnapshot, WardPillarSnapshot | [C-061-report-card-publication.md](lib/C-061-report-card-publication.md) |
 | C-062 | Report card correction | Staff session action | ReportCard | [C-062-report-card-correction.md](lib/C-062-report-card-correction.md) |

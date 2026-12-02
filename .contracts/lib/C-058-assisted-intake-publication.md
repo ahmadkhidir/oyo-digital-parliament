@@ -1,8 +1,8 @@
 ---
 id: C-058
-status: frozen
+status: frozen-revision-1
 surface: server-action
-entities: [Submission, SubmissionDraft, Member, Consent, Ward]
+entities: [Submission, SubmissionDraft, Member, Consent, Ward, Attachment]
 ---
 
 # C-058: Assisted intake publication
@@ -13,15 +13,18 @@ entities: [Submission, SubmissionDraft, Member, Consent, Ward]
 
 **Surface:** Server action `recordAssistedIntake` on `/admin/intake`
 
-**Spec anchors:** FEAT-004, FEAT-001, FEAT-003, EVT-018, EVT-019, `screens/14-assisted-intake.md`
+**Spec anchors:** FEAT-004, FEAT-001, FEAT-003, FEAT-015, EVT-018, EVT-019, `screens/14-assisted-intake.md`
 
 **Authority:** Records the resident's consent, creates an organiser-attested Member when no account exists or attaches to the one that does, and publishes the Submission with `recorderId` set. Beyond forty submissions for one ward in one day, the submission is held as a SubmissionDraft with `status:"held_for_review"` and no public reference is issued. Never creates a second account for a number that already belongs to one.
+
+A capture the resident hands over is uploaded through `C-094` before the submission is recorded and named here by `attachmentIds`, so it publishes with the submission. `draftId` names the organiser's own intake draft that holds those captures. Each attachment named must belong to that draft, be processed, and carry the description its kind requires, `altText` for an image and `caption` for a video, written from what the resident said. A submission carrying an attachment still queued, processing or awaiting its scan is not published unscanned: the action refuses, and the draft keeps the capture and every description already written, so the organiser retries rather than recording the resident again. An attachment whose `scanState:"held"` is published with the submission created `status:"withheld"` and a `legalReviewId`, so the whole submission and every one of its media stay private until the legal reviewer decides. No person reviews a capture before publication; the machine scan is the only gate.
 
 ## Request
 
 ```json
 {
   "clientRecordId": "intake-2026-11-19-0042",
+  "draftId": "sdr_01J9ZJ5P7Q9R1S3T5V7W9XY",
   "resident": {
     "fullName": "Rukayat Bello",
     "telephoneNumber": "+2348051234567",
@@ -41,9 +44,14 @@ entities: [Submission, SubmissionDraft, Member, Consent, Ward]
     "containsNamedEntity": false,
     "wardId": "wrd_01J9Z5A1B2C3D4E5F6G7H8J9KM",
     "submittedAt": "2026-11-19T11:58:00Z"
-  }
+  },
+  "attachmentIds": [
+    "att_01J9ZP1Q3R5S7T9V1W3X5Y7ZA"
+  ]
 }
 ```
+
+`draftId` and `attachmentIds` are absent when the resident brought no capture. When a draft is named, `attachmentIds` is required and must name every attachment it holds; a draft holding one the request omits is refused rather than published without it.
 
 ## Response 201
 
@@ -59,7 +67,10 @@ entities: [Submission, SubmissionDraft, Member, Consent, Ward]
       "wardId": "wrd_01J9Z5A1B2C3D4E5F6G7H8J9KM",
       "status": "awaiting_decision",
       "source": "assisted_intake",
-      "submittedAt": "2026-11-19T11:58:00Z"
+      "submittedAt": "2026-11-19T11:58:00Z",
+      "attachments": [
+        { "id": "att_01J9ZP1Q3R5S7T9V1W3X5Y7ZA", "kind": "image", "position": 1, "scanState": "clean" }
+      ]
     },
     "account": { "created": true, "verificationMethod": "organiser_attestation" },
     "consent": { "id": "cns_01J9ZJ4N6P8Q1R3S5T7V9WXY", "purpose": "assisted_recording", "granted": true },
@@ -69,6 +80,8 @@ entities: [Submission, SubmissionDraft, Member, Consent, Ward]
 }
 ```
 
+A scan-held capture answers `201` with the submission `status:"withheld"`, `legalReviewId` set and every attachment's `scanState` as it stands, so the whole submission and its media stay private and the reference slip is still handed to the resident. Every attachment publishes with the submission, in `position` order, and the slip is what the resident quotes.
+
 ## Response 202 (allowance exceeded)
 
 ```json
@@ -76,13 +89,15 @@ entities: [Submission, SubmissionDraft, Member, Consent, Ward]
   "ok": true,
   "data": {
     "held": true,
-    "submissionDraft": { "id": "sdr_01J9ZJ5P7Q9R1S3T5V7W9XY", "status": "held_for_review", "heldReason": "Daily recording allowance of 40 submissions for this ward exceeded.", "expiresAt": "2026-12-19T12:00:00Z" },
+    "submissionDraft": { "id": "sdr_01J9ZJ5P7Q9R1S3T5V7W9XY", "status": "held_for_review", "heldReason": "Daily recording allowance of 40 submissions for this ward exceeded.", "expiresAt": "2026-12-19T12:00:00Z", "attachmentIds": ["att_01J9ZP1Q3R5S7T9V1W3X5Y7ZA"] },
     "referenceIssued": false
   },
   "meta": { "correlationId": "req_01J9Z6M2V4", "asAt": "2026-11-19T12:00:00Z" }
 }
 ```
 
+A held draft keeps its captures with it, so nothing the resident brought is lost while the allowance is reviewed.
+
 ## Failure codes
 
-`POLICY_VIOLATION` with `cause:"CONSENT_NOT_RECORDED"`, `cause:"WARD_NOT_AUTHORISED"` (the correct organiser's ward is named in `meta.authorisedWardIds`), or `cause:"TELEPHONE_NUMBER_REQUIRED"` (the call keeps an unpublished draft instead). `VALIDATION_FAILED` with `fields` for every submission requirement as in `C-014`, plus `resident.fullName`, `resident.telephoneNumber`, `resident.displayName`. `NOT_FOUND` when `resident.memberId` does not exist. `WRITE_QUEUED` with the whole record queued durably.
+`POLICY_VIOLATION` with `cause:"CONSENT_NOT_RECORDED"`, `cause:"WARD_NOT_AUTHORISED"` (the correct organiser's ward is named in `meta.authorisedWardIds`), `cause:"TELEPHONE_NUMBER_REQUIRED"` (the call keeps an unpublished draft instead), `cause:"ATTACHMENT_NOT_OWNED"` when an attachment belongs to another draft, `cause:"ATTACHMENT_OMITTED"` when the draft holds one the request does not name, `cause:"ATTACHMENT_PROCESSING"` when one is still queued or processing, `cause:"ATTACHMENT_SCAN_PENDING"` when one has not been scanned, or `cause:"ATTACHMENT_PROCESSING_FAILED"` when one failed. `VALIDATION_FAILED` with `fields` for every submission requirement as in `C-014`, plus `resident.fullName`, `resident.telephoneNumber`, `resident.displayName`, and `attachmentIds` (`OUT_OF_BAND` above six, above five images or above one video) and each missing description as `attachments[n].altText` or `attachments[n].caption` (`REQUIRED`). `NOT_FOUND` when `resident.memberId` or `draftId` does not exist. `WRITE_QUEUED` with the whole record queued durably.

@@ -2,21 +2,23 @@
 # HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
 
 x-contract-id: "C-013"
-x-contract-status: "frozen"
-x-contract-entities: ["SubmissionDraft"]
+x-contract-status: "frozen-revision-1"
+x-contract-entities: ["SubmissionDraft", "Attachment"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Member session"
 x-contract-spec:
   - "FEAT-003"
+  - "FEAT-015"
   - "screens/06-submission-form.md"
+  - "screens/14-assisted-intake.md"
 delete:
   operationId: "discardSubmissionDraft"
   summary: "Submission draft discard"
   description: |-
       **Auth:** Member session
       **Surface:** Route handler `DELETE /api/submission-drafts/{draftId}`
-      **Spec anchors:** FEAT-003, `screens/06-submission-form.md`
-      **Authority:** Discards the caller's own draft. A discarded draft is not recoverable.
+      **Spec anchors:** FEAT-003, FEAT-015, `screens/06-submission-form.md`, `screens/14-assisted-intake.md`
+      **Authority:** Discards the caller's own draft. A discarded draft is not recoverable. The draft's attachments are discarded with it: each stored image or video and every derived variant is deleted, so an abandoned upload leaves no partial media behind and no attachment outlives its draft. Only an unpublished draft reaches here; media published with a submission is never discarded through this interface.
 
       no body.
 

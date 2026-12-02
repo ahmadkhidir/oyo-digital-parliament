@@ -2,12 +2,13 @@
 # HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
 
 x-contract-id: "C-025"
-x-contract-status: "frozen-revision-1"
-x-contract-entities: ["Submission", "Ward", "Decision", "LegalReview"]
+x-contract-status: "frozen-revision-2"
+x-contract-entities: ["Submission", "Ward", "Decision", "LegalReview", "Attachment"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Public"
 x-contract-spec:
   - "FEAT-008"
+  - "FEAT-015"
   - "NFR-003"
   - "screens/09-public-ledger.md"
 get:
@@ -16,10 +17,12 @@ get:
   description: |-
       **Auth:** Public
       **Surface:** Route handler `GET /api/ledger`
-      **Spec anchors:** FEAT-008, NFR-003, `screens/09-public-ledger.md`
+      **Spec anchors:** FEAT-008, FEAT-015, NFR-003, `screens/09-public-ledger.md`
       **Authority:** Reads the declined, unanswered and withheld record. Out-of-area submissions are excluded by construction. A withheld entry is counted and labelled; a takedown never removes a row.
 
       `outcomeLabel` is one of `declined`, `unanswered`, `withheld`, `later_accepted`, `withdrawn`. It is a presentation label derived from `Submission.status`, `Decision.type` and `LegalReview.status`; it is not a stored enum.
+
+      Each entry carries a `media` indicator stating whether the submission behind it carries images, a video or both, so a reader can tell that the entry stands for a submission that showed evidence. A withheld entry carries `present:false` and no kinds, because its media is private with the record and the ledger serves none; the ledger serves no media on any entry.
 
       `VALIDATION_FAILED` for a page size outside the band. `SERVICE_DEGRADED` with the cached ledger and its `asAt`. `NOT_FOUND` is never returned for an empty ledger; an empty ledger is `200` with zero totals.
   tags:
@@ -143,6 +146,18 @@ get:
                               $ref: "../../schemas/Decision.json#/properties/publishedAt"
                         legalNote:
                           description: "Nullable; the example carries null."
+                        media:
+                          type: "object"
+                          description: "Contract field: the media indicator for the submission behind this entry; the ledger serves no media, so this carries no path."
+                          properties:
+                            present:
+                              type: "boolean"
+                              description: "Contract field: true when the submission carries at least one image or a video; false for a withheld entry and for one that carries none."
+                            kinds:
+                              type: "array"
+                              items:
+                                $ref: "../../schemas/Attachment.json#/properties/kind"
+                              description: "Contract field: the kinds the submission carries, `image`, `video`, or both; empty when it carries none or is withheld."
                     description: "Contract field: a projection or figure this interface defines, not an entity property."
                 description: "Response payload. Entity-defined properties are referenced from .contracts/schemas; other fields are this interface's own."
               meta:
@@ -190,6 +205,11 @@ get:
                       daysOverdue: 5
                       decision: null
                       legalNote: null
+                      media:
+                        present: true
+                        kinds:
+                          - "image"
+                          - "video"
                     - reference: "ODP-004401"
                       outcomeLabel: "declined"
                       ward:
@@ -203,6 +223,9 @@ get:
                         signatoryDisplayName: "A. Balogun"
                         publishedAt: "2026-10-14T09:00:00Z"
                       legalNote: null
+                      media:
+                        present: false
+                        kinds: []
                 meta:
                   correlationId: "req_01J9Z6M2V4"
                   asAt: "2026-11-25T12:00:00Z"
