@@ -13,7 +13,7 @@ entities: []
 
 **Surface:** Internal RPC `analytics.emit`
 
-**Spec anchors:** EVT-001–EVT-053, `analytics.md`, NFR-040, NFR-045
+**Spec anchors:** EVT-001–EVT-053, FEAT-015, `analytics.md`, NFR-040, NFR-045
 
 **Authority:** Carries product events to the analytics platform. No event carries a name, a telephone number, a ward description or any free text. `user_id` is pseudonymous and absent before registration. No optional analytics exists, so no event is consent-gated, and the privacy notice says so in those words. Raw events are retained 26 months and then aggregated; a deletion request replaces `user_id` with a non-reversible token so historical counts survive.
 
