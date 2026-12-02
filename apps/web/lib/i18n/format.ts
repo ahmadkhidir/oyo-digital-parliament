@@ -15,6 +15,20 @@ import type { LaunchLocale } from '../../messages';
 /** The timezone `C-001` fixes for calendar rendering. */
 const LAGOS_TIME_ZONE = 'Africa/Lagos';
 
+/**
+ * The fields one calendar date renders from.
+ *
+ * The abbreviated month is asked for field by field because `dateStyle: 'medium'` writes a numeric
+ * month in `yo-NG` (`15 01 2027`), naming nothing a reader can say. These fields keep English
+ * reading `15 Jan 2027` and still let `Intl` order them per locale (`NFR-044`).
+ */
+const CALENDAR_DATE_FIELDS = {
+  timeZone: LAGOS_TIME_ZONE,
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+} as const satisfies Intl.DateTimeFormatOptions;
+
 /** The four wait wordings a duration sentence needs, from the caller's catalogue. */
 export interface WaitTemplates {
   readonly seconds: string;
@@ -81,6 +95,20 @@ export function waitMinutes(seconds: number): number {
 }
 
 /**
+ * Renders one `C-001` instant as the calendar date a reader in this locale reads, with its month
+ * named — the day a record was published, submitted or decided. Never for an identifier or a
+ * counter.
+ *
+ * A value that cannot be parsed is returned untouched, so a malformed record shows its own text
+ * rather than an invented date.
+ */
+export function formatRecordDate(locale: LaunchLocale, instant: string): string {
+  const parsed = Date.parse(instant);
+  if (!Number.isFinite(parsed)) return instant;
+  return new Intl.DateTimeFormat(locale, CALENDAR_DATE_FIELDS).format(parsed);
+}
+
+/**
  * Renders a `C-001` instant for reading: the Lagos wall-clock date and time, in the locale's own
  * formatting. Used where a screen shows a held record's expiry; never for an identifier or a
  * counter.
@@ -88,10 +116,11 @@ export function waitMinutes(seconds: number): number {
 export function formatInstant(locale: LaunchLocale, instant: string): string {
   const parsed = Date.parse(instant);
   if (!Number.isFinite(parsed)) return instant;
-  // `Intl` supplies both the words and the ordering per locale; no date pattern is stored here.
+  // The date half reads exactly as `formatRecordDate`; the time is asked for field by field because
+  // `timeStyle: 'short'` writes `11:5` in `yo-NG`, and `Intl` still supplies the words and order.
   return new Intl.DateTimeFormat(locale, {
-    timeZone: LAGOS_TIME_ZONE,
-    dateStyle: 'medium',
-    timeStyle: 'short',
+    ...CALENDAR_DATE_FIELDS,
+    hour: 'numeric',
+    minute: '2-digit',
   }).format(parsed);
 }
