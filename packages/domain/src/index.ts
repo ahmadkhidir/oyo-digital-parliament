@@ -12,6 +12,7 @@ export * from './decision/index.ts';
 export * from './discourse/index.ts';
 export * from './flags/index.ts';
 export * from './identity/index.ts';
+export * from './moderation/index.ts';
 export * from './notifications/index.ts';
 export * from './ports/index.ts';
 export * from './reporting/index.ts';
