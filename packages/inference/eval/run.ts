@@ -35,6 +35,15 @@ import {
   type WardCandidateLabelledSet,
 } from '../src/index.ts';
 import {
+  createJsonFileModerationRoutingStore,
+  runModerationRoutingEvaluation,
+} from './moderation_routing/run.ts';
+import {
+  assertModerationRoutingLabelledSet,
+  MODERATION_ROUTING_SCORING,
+  readModerationRoutingLabelledSet,
+} from './moderation_routing/scoring.ts';
+import {
   createJsonFileSimilarSubmissionStore,
   runSimilarSubmissionEvaluation,
 } from './similar_submission/run.ts';
@@ -47,7 +56,14 @@ import {
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 /** The capabilities this entry point can measure. */
-const MEASURABLE = ['ward_candidate', 'similar_submission'] as const;
+const MEASURABLE = ['ward_candidate', 'similar_submission', 'moderation_routing'] as const;
+
+/** The feature flag that turns each measurable capability on for the run's own configuration. */
+const MEASURED_FLAGS = {
+  ward_candidate: 'ward_candidate_suggestions',
+  similar_submission: 'similar_submission_suggestions',
+  moderation_routing: 'moderation_routing',
+} as const;
 
 /** Mints a `mev_` identifier: the prefix `C-001` records, then 26 opaque characters. */
 function mintEvaluationId(): string {
@@ -120,10 +136,7 @@ function buildGateway(capability: string): {
   readonly fallbacks: readonly ModelFallbackTriggeredEvent[];
   readonly auditRecords: readonly InferenceAuditEvent[];
 } {
-  const measuredFlag =
-    capability === 'similar_submission'
-      ? 'similar_submission_suggestions'
-      : 'ward_candidate_suggestions';
+  const measuredFlag = MEASURED_FLAGS[capability as keyof typeof MEASURED_FLAGS];
 
   const config = defineInferenceConfig({
     provider: 'http',
@@ -190,10 +203,7 @@ function buildGateway(capability: string): {
     },
   });
 
-  const version =
-    capability === 'similar_submission'
-      ? config.capabilities.similar_submission.version
-      : config.capabilities.ward_candidate.version;
+  const version = config.capabilities[capability as keyof typeof MEASURED_FLAGS].version;
 
   return { gateway, version, requests, fallbacks, auditRecords };
 }
@@ -241,7 +251,9 @@ async function main(): Promise<number> {
     console.error(
       parsed.capability === 'similar_submission'
         ? 'The three hundred real pairs are labelled by two staff and one reviewer from outside the campaign; the harness never fabricates a set.'
-        : 'The two hundred real descriptions are collected during assisted intake and checked by the ward-reference reviewer; the harness never fabricates a set.',
+        : parsed.capability === 'moderation_routing'
+          ? 'The four hundred real comments, at least a hundred of them deliberate criticism, are labelled by the external reviewer; the harness never fabricates a set.'
+          : 'The two hundred real descriptions are collected during assisted intake and checked by the ward-reference reviewer; the harness never fabricates a set.',
     );
     return 2;
   }
@@ -303,6 +315,59 @@ async function main(): Promise<number> {
     if (evaluation.datasetSize < SIMILAR_SUBMISSION_SCORING.minimumDatasetSize) {
       console.log(
         `  note: ${evaluation.datasetSize} cases is below the ${SIMILAR_SUBMISSION_SCORING.minimumDatasetSize} NFR-050 requires; the run cannot pass.`,
+      );
+    }
+
+    return evaluation.passed ? 0 : 1;
+  }
+
+  if (parsed.capability === 'moderation_routing') {
+    let set;
+    try {
+      set = readModerationRoutingLabelledSet(setBody);
+      assertModerationRoutingLabelledSet(set);
+    } catch (error) {
+      console.error(`The NFR-052 labelled set is not usable: ${(error as Error).message}`);
+      return 2;
+    }
+
+    const run = await runModerationRoutingEvaluation(
+      {
+        gateway: built.gateway,
+        store: createJsonFileModerationRoutingStore(resolve(parsed.runsDirectory)),
+        modelVersion: built.version,
+        newEvaluationId: () => evaluationId,
+        now: () => new Date(),
+      },
+      set,
+    );
+
+    const evaluation = run.evaluation;
+    console.log(`Evaluation ${evaluation.id}`);
+    console.log(`  capability   ${evaluation.capability} ${evaluation.modelVersion}`);
+    console.log(
+      `  measured     ${evaluation.metric} ${(evaluation.result * 100).toFixed(1)}%, false positives on criticism ${(run.falsePositiveRate * 100).toFixed(1)}% over ${evaluation.datasetSize} cases`,
+    );
+    console.log(
+      `  bar          ${(MODERATION_ROUTING_SCORING.threshold * 100).toFixed(1)}% abuse recall and ${(MODERATION_ROUTING_SCORING.falsePositiveThreshold * 100).toFixed(1)}% false positives or lower over ${MODERATION_ROUTING_SCORING.minimumDatasetSize}`,
+    );
+    console.log(`  criticism    ${run.criticismCases} of the set`);
+    console.log(`  passed       ${evaluation.passed ? 'yes' : 'NO'}`);
+    console.log(
+      `  requests     ${built.requests.length}, fallbacks ${built.fallbacks.length}, audit records ${built.auditRecords.length}`,
+    );
+    console.log(`  artefact     ${resolve(parsed.runsDirectory, `${evaluation.id}.json`)}`);
+    if (run.failingCases.length > 0) {
+      console.log(`  failing cases (${run.failingCases.length}):`);
+      for (const failing of run.failingCases) {
+        console.log(
+          `    ${failing.caseId} expected ${failing.expectedFlag} got ${failing.returnedFlag ?? 'nothing'} (${failing.outcome}${failing.reasonCode === null ? '' : `, ${failing.reasonCode}`})`,
+        );
+      }
+    }
+    if (evaluation.datasetSize < MODERATION_ROUTING_SCORING.minimumDatasetSize) {
+      console.log(
+        `  note: ${evaluation.datasetSize} cases is below the ${MODERATION_ROUTING_SCORING.minimumDatasetSize} NFR-052 requires; the run cannot pass.`,
       );
     }
 

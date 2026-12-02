@@ -38,6 +38,19 @@ export {
   type CapabilityMetric,
 } from './capabilities/definition.ts';
 export {
+  isModerationRoutingFlag,
+  moderationRoutingCapability,
+  MODERATION_COMMENT_BODY_MAX_LENGTH,
+  MODERATION_ROUTING_FLAGS,
+  MODERATION_ROUTING_INSTRUCTION,
+  MODERATION_ROUTING_INSTRUCTION_VERSION,
+  readModerationRoutingPayload,
+  readModerationRoutingResult,
+  type ModerationRoutingFlag,
+  type ModerationRoutingPayload,
+  type ModerationRoutingResult,
+} from './capabilities/moderation_routing/index.ts';
+export {
   MANIFESTO_PILLARS,
   readSimilarSubmissionPayload,
   readSimilarSubmissionResult,
