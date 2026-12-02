@@ -3,10 +3,12 @@
  *
  * The domain performs the read and derives every state — the overdue flag, the days on either side of
  * the deadline, the answer rate and the colleague's reservation. This module only turns that answer
- * into the sentences a reader sees, in the locale the request is in: it formats dates and numbers with
- * `Intl`, never invents a figure, and never exposes the private content of a colleague's draft.
+ * into the sentences a reader sees, in the locale the request is in: it formats dates through the
+ * shared `lib/i18n/format` helpers and numbers with `Intl`, never invents a figure, and never exposes
+ * the private content of a colleague's draft.
  */
 import type { DecisionCaseStatus } from '@odp/domain';
+import { formatInstant, formatRecordDate, interpolate } from '../../../../../lib/i18n/format';
 import type { LaunchLocale, Messages } from '../../../../../messages';
 import type { DecisionQueueArea, QueueRead } from './runtime';
 
@@ -56,48 +58,21 @@ export interface QueueViewInput {
   readonly pageHref: (cursor: string) => string;
 }
 
-/** Formats a calendar date without letting the reader's timezone move it. */
-function formatCalendarDate(locale: LaunchLocale, date: string): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
-    new Date(`${date}T12:00:00Z`),
-  );
-}
-
-/** Formats a `C-001` instant in the reader's locale. */
-function formatInstant(locale: LaunchLocale, instant: string): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(instant));
-}
-
-/** Formats a `C-001` instant with its time, for a reservation that expires within a day. */
-function formatInstantWithTime(locale: LaunchLocale, instant: string): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(instant),
-  );
-}
-
-/** Fills a one-placeholder sentence from the catalogue. */
-function fill(template: string, values: Readonly<Record<string, string | number>>): string {
-  return Object.entries(values).reduce(
-    (sentence, [key, value]) => sentence.replaceAll(`{${key}}`, String(value)),
-    template,
-  );
-}
-
 /** The two counts the queue pins above the list. */
 function dueTodayText(copy: Messages['staff']['queue'], count: number): string {
-  return count === 1 ? copy.dueTodayOne : fill(copy.dueToday, { count });
+  return count === 1 ? copy.dueTodayOne : interpolate(copy.dueToday, { count });
 }
 
 function overdueText(copy: Messages['staff']['queue'], count: number): string {
-  return count === 1 ? copy.overdueOne : fill(copy.overdue, { count });
+  return count === 1 ? copy.overdueOne : interpolate(copy.overdue, { count });
 }
 
 /** The backing sentence, with its singular form. */
 function backingText(copy: Messages['staff']['queue'], count: number, checked: number): string {
   if (count === 0) return copy.noBackings;
   return count === 1
-    ? fill(copy.backingsOne, { checked })
-    : fill(copy.backings, { count, checked });
+    ? interpolate(copy.backingsOne, { checked })
+    : interpolate(copy.backings, { count, checked });
 }
 
 /** The time label for one row. */
@@ -109,12 +84,12 @@ function timeLabelFor(
   if (row.daysOverdue !== null) {
     return row.daysOverdue === 1
       ? copy.overdueByOne
-      : fill(copy.overdueBy, { days: row.daysOverdue });
+      : interpolate(copy.overdueBy, { days: row.daysOverdue });
   }
   if (row.daysRemaining === 0) return copy.dueTodayRow;
   return row.daysRemaining === 1
     ? copy.dueInOne
-    : fill(copy.dueIn, { days: row.daysRemaining });
+    : interpolate(copy.dueIn, { days: row.daysRemaining });
 }
 
 /**
@@ -133,10 +108,10 @@ function draftTextFor(
   const draft = row.decisionDraft;
   if (draft === null) return null;
   if (Date.parse(draft.reservedUntil) <= Date.parse(asAt)) return copy.reservedExpired;
-  const fields = { name: draft.staffDisplayName, time: formatInstantWithTime(locale, draft.reservedUntil) };
+  const fields = { name: draft.staffDisplayName, time: formatInstant(locale, draft.reservedUntil) };
   return draft.staffId === viewerStaffId
-    ? fill(copy.reservedByYou, { time: fields.time })
-    : fill(copy.reservedBy, fields);
+    ? interpolate(copy.reservedByYou, { time: fields.time })
+    : interpolate(copy.reservedBy, fields);
 }
 
 /**
@@ -160,8 +135,8 @@ export function buildQueueView(input: QueueViewInput): QueueView {
       reference: row.reference,
       href: `/admin/queue/${row.reference}/decide`,
       wardName: row.ward?.name ?? null,
-      submittedText: formatInstant(locale, row.submittedAt),
-      dueText: formatInstant(locale, row.decisionDueAt),
+      submittedText: formatRecordDate(locale, row.submittedAt),
+      dueText: formatRecordDate(locale, row.decisionDueAt),
       timeLabel: timeLabelFor(copy, row),
       isOverdue: row.daysOverdue !== null,
       statusLabel: copy.statuses[row.status],
@@ -172,26 +147,22 @@ export function buildQueueView(input: QueueViewInput): QueueView {
     }));
 
   const [periodStart, periodEnd] = result.answerRate.period.split('/');
+  // The period bounds are calendar days, not instants; midday keeps the Lagos rendering on that day.
   const period =
     periodStart !== undefined && periodEnd !== undefined
-      ? fill(copy.answerRatePeriod, {
-          start: formatCalendarDate(locale, periodStart),
-          end: formatCalendarDate(locale, periodEnd),
+      ? interpolate(copy.answerRatePeriod, {
+          start: formatRecordDate(locale, `${periodStart}T12:00:00Z`),
+          end: formatRecordDate(locale, `${periodEnd}T12:00:00Z`),
         })
       : copy.answerRatePeriodUnknown;
 
   return {
-    asAtText: fill(copy.asAt, {
-      time: new Intl.DateTimeFormat(locale, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      }).format(new Date(asAt)),
-    }),
+    asAtText: interpolate(copy.asAt, { time: formatInstant(locale, asAt) }),
     answerRatePercent: new Intl.NumberFormat(locale, {
       style: 'percent',
       maximumFractionDigits: 0,
     }).format(result.answerRate.value),
-    answerRateCounts: fill(copy.answerRateValue, {
+    answerRateCounts: interpolate(copy.answerRateValue, {
       answered: result.answerRate.answeredWithin21Days,
       eligible: result.answerRate.eligible,
     }),

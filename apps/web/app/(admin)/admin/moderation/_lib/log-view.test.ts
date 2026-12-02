@@ -10,7 +10,6 @@ import { catalogues } from '../../../../../messages';
 import type { AppealQueueRead, ModerationCaseRow, ModerationQueueRead } from '@odp/domain';
 import { buildModerationView, type ModerationViewInput } from './log-view';
 
-const copy = catalogues['en-NG'].staff.moderation;
 const locale = 'en-NG';
 
 const rule = {
@@ -80,9 +79,10 @@ function appeals(overrides: Partial<AppealQueueRead> = {}): AppealQueueRead {
 function view(
   overrides: Partial<ModerationViewInput> = {},
 ): ReturnType<typeof buildModerationView> {
+  const resolved = overrides.locale ?? locale;
   return buildModerationView({
-    copy,
-    locale,
+    copy: catalogues[resolved].staff.moderation,
+    locale: resolved,
     read: { ok: true, cases: queue(), appeals: appeals(), asAt: '2026-11-19T09:00:00Z' },
     viewerStaffId: 'stf_REV1',
     viewerRole: 'external_reviewer',
@@ -243,5 +243,25 @@ describe('buildModerationView', () => {
     expect(built.empty).toBe(true);
     expect(built.selected).toBeNull();
     expect(built.asAtText).toContain('As at 19 Nov 2026');
+  });
+
+  it('keeps the English dates and whole minutes unchanged (`NFR-044`)', () => {
+    const built = view();
+
+    expect(built.selected?.occurredText).toBe('18 Nov 2026, 12:00');
+    expect(built.selected?.deadlineText).toBe('23 Nov 2026, 12:00');
+    expect(built.asAtText).toBe('As at 19 Nov 2026, 10:00');
+  });
+
+  it('names the month and pads the minutes in Yoruba (`NFR-044`)', () => {
+    const built = view({ locale: 'yo-NG' });
+
+    const occurred = built.selected?.occurredText ?? '';
+    // The date half names the month, where the old date style wrote `18 11 2026`.
+    expect(occurred.split(',')[0]).toContain('Oṣù');
+    expect(occurred.split(',')[0]).not.toMatch(/\b0\d\b/);
+    // The old time style wrote `12:0`; the shared formatter keeps both minute digits.
+    expect(occurred).toContain('12:00');
+    expect(built.asAtText).toContain('10:00');
   });
 });

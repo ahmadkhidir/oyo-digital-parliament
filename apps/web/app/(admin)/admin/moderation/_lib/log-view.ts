@@ -3,11 +3,12 @@
  *
  * The domain performs both reads and derives every state: the five-day window, the invalid removal
  * that cited no rule, the reassigned case and the appeal's decision date. This module turns that answer
- * into the sentences a reader sees, in the locale the request is in. It formats dates with `Intl`,
- * invents no figure, and never widens a projection to a member field — the only person it ever names is
- * the staff moderator who recorded the action (`C-049`).
+ * into the sentences a reader sees, in the locale the request is in. It formats dates through the
+ * shared `lib/i18n/format` helpers, invents no figure, and never widens a projection to a member field
+ * — the only person it ever names is the staff moderator who recorded the action (`C-049`).
  */
 import { MODERATION_WINDOW_DAYS, type ModerationReviewStatus } from '@odp/domain';
+import { formatInstant, interpolate } from '../../../../../lib/i18n/format';
 import type { LaunchLocale, Messages } from '../../../../../messages';
 import type { ModerationLogRead } from './runtime';
 
@@ -83,21 +84,6 @@ export interface ModerationViewInput {
   readonly openOnlyHref: string;
 }
 
-/** Fills a one-placeholder sentence from the catalogue. */
-function fill(template: string, values: Readonly<Record<string, string | number>>): string {
-  return Object.entries(values).reduce(
-    (sentence, [key, value]) => sentence.replaceAll(`{${key}}`, String(value)),
-    template,
-  );
-}
-
-/** Formats a `C-001` instant with its time, in the reader's locale. */
-function formatInstant(locale: LaunchLocale, instant: string): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(instant),
-  );
-}
-
 /** The deadline the reviewer owes for one removal. */
 function removalDeadline(occurredAt: string): string {
   return new Date(Date.parse(occurredAt) + WINDOW_MS).toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -116,18 +102,18 @@ function lateTextFor(
   );
   return {
     late: true,
-    lateText: days === 1 ? copy.deadlineLateOne : fill(copy.deadlineLate, { days }),
+    lateText: days === 1 ? copy.deadlineLateOne : interpolate(copy.deadlineLate, { days }),
   };
 }
 
 /** The supporting figure for removals past the five-day window. */
 function pastFiveDaysText(copy: Messages['staff']['moderation'], count: number): string {
-  return count === 1 ? copy.pastFiveDaysOne : fill(copy.pastFiveDays, { count });
+  return count === 1 ? copy.pastFiveDaysOne : interpolate(copy.pastFiveDays, { count });
 }
 
 /** The supporting figure for open cases. */
 function openText(copy: Messages['staff']['moderation'], count: number): string {
-  return count === 1 ? copy.openCountOne : fill(copy.openCount, { count });
+  return count === 1 ? copy.openCountOne : interpolate(copy.openCount, { count });
 }
 
 /** Builds the moderation log's view. */
@@ -199,7 +185,7 @@ export function buildModerationView(input: ModerationViewInput): ModerationView 
   const appealOverdueCount = appeals?.overdueCount ?? 0;
 
   return {
-    asAtText: fill(copy.asAt, { time: formatInstant(locale, asAt) }),
+    asAtText: interpolate(copy.asAt, { time: formatInstant(locale, asAt) }),
     openText: openText(copy, queue.openCount),
     pastFiveDaysText: pastFiveDaysText(copy, queue.pastFiveDaysCount),
     appealOverdueText:
@@ -207,7 +193,7 @@ export function buildModerationView(input: ModerationViewInput): ModerationView 
         ? null
         : appealOverdueCount === 1
           ? copy.appealOverdueOne
-          : fill(copy.appealOverdue, { count: appealOverdueCount }),
+          : interpolate(copy.appealOverdue, { count: appealOverdueCount }),
     appealWindowUnavailable: appeals === null && viewerRole === 'external_reviewer',
     cases,
     selected,

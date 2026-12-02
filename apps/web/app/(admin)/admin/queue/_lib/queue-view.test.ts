@@ -7,12 +7,12 @@
  * context.
  */
 import { describe, expect, it } from 'vitest';
-import { catalogues } from '../../../../../messages';
+import { catalogues, type LaunchLocale } from '../../../../../messages';
 import type { DecisionQueueRead } from '@odp/domain';
 import { buildQueueView } from './queue-view';
 
 const copy = catalogues['en-NG'].staff.queue;
-const locale = 'en-NG' as const;
+const locale: LaunchLocale = 'en-NG';
 
 /** One row the domain would return. */
 function row(overrides: Partial<DecisionQueueRead['rows'][number]> = {}) {
@@ -52,19 +52,22 @@ function read(overrides: Partial<DecisionQueueRead> = {}): DecisionQueueRead {
 
 /** The view with the defaults this screen always supplies. */
 function view(input: {
+  readonly locale?: LaunchLocale;
   readonly result?: DecisionQueueRead;
   readonly area?: Parameters<typeof buildQueueView>[0]['area'];
   readonly areaLabel?: string;
   readonly viewerStaffId?: string;
   readonly nextCursor?: string | null;
-}) {
+} = {}) {
+  const resolved = input.locale ?? locale;
+  const resolvedCopy = catalogues[resolved].staff.queue;
   return buildQueueView({
-    copy,
-    locale,
+    copy: resolvedCopy,
+    locale: resolved,
     result: input.result ?? read(),
     asAt: '2026-11-25T10:00:00Z',
     area: input.area ?? { kind: 'all' },
-    areaLabel: input.areaLabel ?? copy.filterAll,
+    areaLabel: input.areaLabel ?? resolvedCopy.filterAll,
     viewerStaffId: input.viewerStaffId ?? 'stf_01',
     nextCursor: input.nextCursor ?? null,
     pageHref: (cursor) => `/admin/queue?cursor=${cursor}`,
@@ -195,5 +198,40 @@ describe('buildQueueView', () => {
       result: read({ rows: [row({ backingCount: 1, checkedBackingCount: 0 })] }),
     });
     expect(built.rows[0]?.backingText).toBe('1 backing, 0 checked');
+  });
+
+  it('keeps the English dates and whole minutes unchanged (`NFR-044`)', () => {
+    const built = view();
+
+    expect(built.rows[0]?.submittedText).toBe('18 Nov 2026');
+    expect(built.rows[0]?.dueText).toBe('9 Dec 2026');
+    expect(built.asAtText).toBe('As at 25 Nov 2026, 11:00');
+  });
+
+  it('names the month and pads the minutes in Yoruba (`NFR-044`)', () => {
+    const built = view({
+      locale: 'yo-NG',
+      result: read({
+        rows: [
+          row({
+            decisionDraft: {
+              draftId: 'ddr_01',
+              staffId: 'stf_02',
+              staffDisplayName: 'A. Balogun',
+              reservedUntil: '2026-11-25T14:00:00Z',
+            },
+          }),
+        ],
+      }),
+    });
+
+    const submitted = built.rows[0]?.submittedText ?? '';
+    // Every Yoruba month name carries the word for month, where the old date style wrote `18 11 2026`.
+    expect(submitted).toContain('Oṣù');
+    expect(submitted).not.toMatch(/\b0\d\b/);
+    // The old time style wrote `11:5`; the shared formatter keeps both minute digits.
+    expect(built.asAtText).toContain('11:00');
+    expect(built.rows[0]?.draftText).toContain('15:00');
+    expect(built.answerRatePeriod).toContain('Oṣù');
   });
 });
