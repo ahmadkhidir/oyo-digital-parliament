@@ -90,6 +90,10 @@ paths:
     $ref: "./paths/C-055-ward-description-review-queue-read.yaml"
   "/api/admin/intake/replay":
     $ref: "./paths/C-059-assisted-intake-offline-replay.yaml"
+  "/api/admin/intake/drafts":
+    $ref: "./paths/C-095-assisted-intake-draft.yaml#/paths/~1api~1admin~1intake~1drafts"
+  "/api/admin/intake/drafts/{draftId}":
+    $ref: "./paths/C-095-assisted-intake-draft.yaml#/paths/~1api~1admin~1intake~1drafts~1{draftId}"
   "/api/admin/report-cards/{quarter}":
     $ref: "./paths/C-060-report-card-preparation-read.yaml"
   "/api/admin/data-requests":

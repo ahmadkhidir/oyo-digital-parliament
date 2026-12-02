@@ -1,6 +1,6 @@
 ---
 id: C-058
-status: frozen-revision-1
+status: frozen-revision-2
 surface: server-action
 entities: [Submission, SubmissionDraft, Member, Consent, Ward, Attachment]
 ---
@@ -17,7 +17,7 @@ entities: [Submission, SubmissionDraft, Member, Consent, Ward, Attachment]
 
 **Authority:** Records the resident's consent, creates an organiser-attested Member when no account exists or attaches to the one that does, and publishes the Submission with `recorderId` set. Beyond forty submissions for one ward in one day, the submission is held as a SubmissionDraft with `status:"held_for_review"` and no public reference is issued. Never creates a second account for a number that already belongs to one.
 
-A capture the resident hands over is uploaded through `C-094` before the submission is recorded and named here by `attachmentIds`, so it publishes with the submission. `draftId` names the organiser's own intake draft that holds those captures. Each attachment named must belong to that draft, be processed, and carry the description its kind requires, `altText` for an image and `caption` for a video, written from what the resident said. A submission carrying an attachment still queued, processing or awaiting its scan is not published unscanned: the action refuses, and the draft keeps the capture and every description already written, so the organiser retries rather than recording the resident again. An attachment whose `scanState:"held"` is published with the submission created `status:"withheld"` and a `legalReviewId`, so the whole submission and every one of its media stay private until the legal reviewer decides. No person reviews a capture before publication; the machine scan is the only gate.
+A capture the resident hands over is uploaded through `C-094` before the submission is recorded and named here by `attachmentIds`, so it publishes with the submission. `draftId` names the organiser's own intake draft, created or resumed through `C-095`, that holds those captures. When that draft already carries the resident's attested Member, the action attaches to it and never creates a second account. Each attachment named must belong to that draft, be processed, and carry the description its kind requires, `altText` for an image and `caption` for a video, written from what the resident said. A submission carrying an attachment still queued, processing or awaiting its scan is not published unscanned: the action refuses, and the draft keeps the capture and every description already written, so the organiser retries rather than recording the resident again. An attachment whose `scanState:"held"` is published with the submission created `status:"withheld"` and a `legalReviewId`, so the whole submission and every one of its media stay private until the legal reviewer decides. No person reviews a capture before publication; the machine scan is the only gate.
 
 ## Request
 

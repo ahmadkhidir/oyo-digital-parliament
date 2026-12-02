@@ -2,7 +2,7 @@
 # HTTP/JSON contract: three Path Items, referenced by api/openapi.yaml.
 
 x-contract-id: "C-094"
-x-contract-status: "frozen"
+x-contract-status: "frozen-revision-1"
 x-contract-entities: ["Attachment", "SubmissionDraft", "Submission"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Member session; staff session (ward_organiser) for assisted intake; public for a visible submission's media"
@@ -29,7 +29,7 @@ paths:
           **Auth:** Member session; staff session (ward_organiser) for assisted intake
           **Surface:** Route handler `POST /api/submission-drafts/{draftId}/attachments`
           **Spec anchors:** FEAT-015, NFR-016, NFR-017, NFR-030, NFR-046, NFR-047, EVT-049, `screens/06-submission-form.md`, `screens/14-assisted-intake.md`
-          **Authority:** Accepts one image or one short video against the caller's own draft, before publication, with no review by a person. A draft or submission holds at most five images and one video. An image is JPEG, PNG or WebP up to 5 MB; a video is MP4 with H.264 video and AAC audio, up to 30 seconds and 25 MB at 720p. The accepted image is re-encoded to a 2048-pixel longest edge with location, device and capture metadata removed, and the original is never kept; the video is transcoded to 1280 pixels wide with a poster frame. Processing and the safety scan run as a queue, so the answer is `201` with `processingState:"queued"`, and the attachment becomes publishable only when `processingState:"processed"` and `scanState:"clean"`. A scan match never refuses the upload: it sets `scanState:"held"` and holds the whole submission at publication. The answer carries the `att_` identifier and never the storage reference, the checksum, the filename or the media itself.
+          **Authority:** Accepts one image or one short video against the caller's own draft, before publication, with no review by a person. For assisted intake the draft is created or resumed through `C-095` under the same staff session, and its resident and ward are the ownership check. A draft or submission holds at most five images and one video. An image is JPEG, PNG or WebP up to 5 MB; a video is MP4 with H.264 video and AAC audio, up to 30 seconds and 25 MB at 720p. The accepted image is re-encoded to a 2048-pixel longest edge with location, device and capture metadata removed, and the original is never kept; the video is transcoded to 1280 pixels wide with a poster frame. Processing and the safety scan run as a queue, so the answer is `201` with `processingState:"queued"`, and the attachment becomes publishable only when `processingState:"processed"` and `scanState:"clean"`. A scan match never refuses the upload: it sets `scanState:"held"` and holds the whole submission at publication. The answer carries the `att_` identifier and never the storage reference, the checksum, the filename or the media itself.
 
           A retried transfer is recognised by the `Idempotency-Key` and by the received bytes' checksum. The same key with the same bytes, or the same bytes for the same draft under a new key, returns the recorded attachment with `meta.idempotentReplay:true` and stores nothing twice; the same key with different bytes is refused as `REUSED_WITH_DIFFERENT_PAYLOAD`. The position is assigned by the server: images take the next free place from 1 to 5 and the video takes 6. The filename a browser sends is ignored, never stored, never logged and never used in a cache key.
 
