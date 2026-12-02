@@ -10,6 +10,12 @@
  * `outcome_reason` is the legal reviewer's private reasoning and is retained for the legal hold
  * period; `public_note` is the published sentence and is required whenever the outcome withholds or
  * takes down an item (`FEAT-014`, `NFR-043`).
+ *
+ * `review_at` records when the open case is next reviewed. `schema.md` sets it thirty days after
+ * `requested_at` unless the reviewer brings it forward, so it is stored rather than re-derived: a
+ * brought-forward date is the campaign's promise to the member, and a read that ignored it would
+ * report a date nobody owes. It is not personal data - it is a working date - and it is read by the
+ * queue (`C-053`) and the withdrawal and legal-hold paths.
  */
 import { relations, sql } from 'drizzle-orm';
 import { check, index, pgTable, text, varchar } from 'drizzle-orm/pg-core';
@@ -35,6 +41,14 @@ export const legalReview = pgTable(
     /** The published sentence when an item is withheld or taken down. */
     publicNote: varchar('public_note', { length: 500 }),
     requestedAt: utcTimestamp('requested_at').notNull(),
+    /**
+     * When the open case is next reviewed.
+     *
+     * Not personal data: a campaign working date, the reason beside it stays in `reason` and the
+     * private reasoning in `outcome_reason`. Null only for a row that predates the column; reads fall
+     * back to thirty days after `requested_at` while it is null (`schema.md` LegalReview, `C-053`).
+     */
+    reviewAt: utcTimestamp('review_at'),
     decidedAt: utcTimestamp('decided_at'),
   },
   (t) => [

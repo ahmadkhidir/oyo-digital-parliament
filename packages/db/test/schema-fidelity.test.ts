@@ -170,6 +170,7 @@ const EXPECTED: Record<string, ExpectedEntity> = {
       'reviewerId',
       'outcomeReason',
       'publicNote',
+      'reviewAt',
       'decidedAt',
     ],
   },

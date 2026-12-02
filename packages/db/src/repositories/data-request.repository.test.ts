@@ -251,9 +251,20 @@ describe('data request repository', () => {
         reason: 'This names a company and accuses it of fraud.',
         status: 'open',
         requestedAt: '2026-11-18T10:40:00Z',
+        // A case from before the column existed: the thirty-day rule stands in for the date.
+        reviewAt: null,
       });
       expect(await repository.findOpenForMember(memberId)).toEqual({
-        reviewDate: '2026-11-18T10:40:00Z',
+        reviewDate: '2026-12-18T10:40:00Z',
+      });
+
+      // Once a reviewer records a date, the hold reports that promise rather than the default.
+      await database.db
+        .update(legalReview)
+        .set({ reviewAt: '2026-11-25T10:40:00Z' })
+        .where(eq(legalReview.id, reviewId));
+      expect(await repository.findOpenForMember(memberId)).toEqual({
+        reviewDate: '2026-11-25T10:40:00Z',
       });
 
       // A decided case is no longer a hold.
