@@ -105,6 +105,39 @@ export const submissionDraftStatus = pgEnum('submission_draft_status', [
   'held_for_review',
 ]);
 
+/** `Attachment.kind` — one image, or one short video (`FEAT-015`). */
+export const attachmentKind = pgEnum('attachment_kind', ['image', 'video']);
+
+/** `Attachment.contentType` — the stored format after processing (`schema.md` Attachment). */
+export const attachmentContentType = pgEnum('attachment_content_type', [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'video/mp4',
+]);
+
+/**
+ * `Attachment.processingState` as `C-094` defines it: the lifecycle of an accepted upload, from the
+ * queue to a publishable row or a failed one that a retry discards.
+ */
+export const attachmentProcessingState = pgEnum('attachment_processing_state', [
+  'queued',
+  'processing',
+  'processed',
+  'failed',
+]);
+
+/** `Attachment.scanState` — awaiting the machine safety scan, nothing matched, or held (`C-094`). */
+export const attachmentScanState = pgEnum('attachment_scan_state', ['pending', 'clean', 'held']);
+
+/** Why processing failed, present only on a failed row (`C-094`). */
+export const attachmentFailureCode = pgEnum('attachment_failure_code', [
+  'TRANSCODE_FAILED',
+  'SCAN_UNAVAILABLE',
+  'STORAGE_UNAVAILABLE',
+  'CORRUPT_MEDIA',
+]);
+
 /** `Backing.state`. */
 export const backingState = pgEnum('backing_state', ['active', 'withdrawn', 'voided']);
 

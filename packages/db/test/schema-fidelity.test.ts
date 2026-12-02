@@ -149,6 +149,25 @@ const EXPECTED: Record<string, ExpectedEntity> = {
     ],
     optional: [],
   },
+  // `schema.md` Attachment. The processing lifecycle, the variant keys, the failure code, the
+  // processed instant and the legal-duty deletion are `C-094`/`C-054` storage columns rather than
+  // entity properties, asserted through INFRASTRUCTURE_COLUMNS below.
+  attachment: {
+    required: [
+      'id',
+      'kind',
+      'storageReference',
+      'contentType',
+      'byteSize',
+      'width',
+      'height',
+      'checksum',
+      'scanState',
+      'position',
+      'createdAt',
+    ],
+    optional: ['submissionId', 'draftId', 'durationSeconds', 'altText', 'caption'],
+  },
   comment: {
     required: ['id', 'submissionId', 'authorId', 'body', 'status', 'createdAt'],
     optional: ['routingFlag'],
@@ -345,6 +364,7 @@ const ENTITY_TABLES: Record<string, PgTable> = {
   ward_description_review: schema.wardDescriptionReview,
   submission: schema.submission,
   submission_draft: schema.submissionDraft,
+  attachment: schema.attachment,
   backing: schema.backing,
   comment: schema.comment,
   rule: schema.rule,
@@ -375,6 +395,17 @@ const ENTITY_TABLES: Record<string, PgTable> = {
  */
 const INFRASTRUCTURE_COLUMNS: Record<string, readonly string[]> = {
   audit_event: ['sequence', 'correlation_id'],
+  // `C-094` and `C-054` define the media boundary and the legal-duty deletion around the entity:
+  // the processing lifecycle, the variant object keys, the failure code, the processed instant and
+  // the deletion marker are storage the contract requires and `schema.md` does not list.
+  attachment: [
+    'processing_state',
+    'failure_code',
+    'processed_at',
+    'thumbnail_storage_reference',
+    'poster_storage_reference',
+    'deleted_at',
+  ],
 };
 
 describe('schema mirrors schema.md', () => {

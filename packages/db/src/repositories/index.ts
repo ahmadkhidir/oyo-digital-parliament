@@ -9,6 +9,24 @@ export {
   createAnalyticsEventRepository,
   type AnalyticsEventRepository,
 } from './analytics-event.repository.ts';
+export {
+  createAttachmentRepository,
+  type AttachmentAdvance,
+  type AttachmentContentType,
+  type AttachmentCount,
+  type AttachmentFailureCode,
+  type AttachmentKind,
+  type AttachmentOwner,
+  type AttachmentParent,
+  type AttachmentProcessingState,
+  type AttachmentRecord,
+  type AttachmentRepository,
+  type AttachmentScanState,
+  type CreatedAttachment,
+  type DeletedAttachmentMedia,
+  type NewAttachment,
+  type ProcessedMedia,
+} from './attachment/attachment.repository.ts';
 export { createBackingRepository, type BackingRepository } from './backing/backing.repository.ts';
 export {
   createCommitmentRepository,
