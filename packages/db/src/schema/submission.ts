@@ -24,6 +24,7 @@ import {
 import { member } from './member.ts';
 import { staffUser } from './staff-user.ts';
 import { ward } from './ward.ts';
+import { attachment } from './attachment.ts';
 import { backing } from './backing.ts';
 import { comment } from './comment.ts';
 import { decision } from './decision.ts';
@@ -97,6 +98,7 @@ export const submissionRelations = relations(submission, ({ one, many }) => ({
   author: one(member, { fields: [submission.authorId], references: [member.id] }),
   recorder: one(staffUser, { fields: [submission.recorderId], references: [staffUser.id] }),
   ward: one(ward, { fields: [submission.wardId], references: [ward.id] }),
+  attachments: many(attachment),
   backings: many(backing),
   comments: many(comment),
   decisions: many(decision),

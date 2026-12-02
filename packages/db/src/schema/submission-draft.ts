@@ -16,6 +16,7 @@ import {
   submissionType,
   wardStatus,
 } from './enums.ts';
+import { attachment } from './attachment.ts';
 import { member } from './member.ts';
 import { staffUser } from './staff-user.ts';
 import { ward } from './ward.ts';
@@ -60,8 +61,9 @@ export const submissionDraft = pgTable(
   ],
 );
 
-export const submissionDraftRelations = relations(submissionDraft, ({ one }) => ({
+export const submissionDraftRelations = relations(submissionDraft, ({ one, many }) => ({
   author: one(member, { fields: [submissionDraft.authorId], references: [member.id] }),
   recorder: one(staffUser, { fields: [submissionDraft.recorderId], references: [staffUser.id] }),
   ward: one(ward, { fields: [submissionDraft.wardId], references: [ward.id] }),
+  attachments: many(attachment),
 }));

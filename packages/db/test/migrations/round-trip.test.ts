@@ -38,6 +38,9 @@ const ONE_ACCOUNT_MIGRATION = '0004_one_account_per_number';
 /** The sixth migration: the durable `FeatureFlag` state (`C-069`). */
 const FEATURE_FLAG_MIGRATION = '0006_feature_flag';
 
+/** The attachment table, its enums and its parent-immutability trigger (`FEAT-015`, `C-094`). */
+const ATTACHMENT_MIGRATION = '0008_evidence_attachment';
+
 describe('initial migration', () => {
   it('builds every table, then drops them all through the down path and builds again', async () => {
     const database = await createTestDatabase();
@@ -46,10 +49,14 @@ describe('initial migration', () => {
         "select tablename from pg_tables where schemaname = 'public' order by tablename",
       );
       expect(tablesBefore.rows.map((row) => row.tablename)).toContain('ward');
-      expect(tablesBefore.rows).toHaveLength(36);
+      expect(tablesBefore.rows).toHaveLength(37);
 
-      // Each down path must run before the one it built on: the flag state is dropped first, then the
-      // one-account rule, the analytics sink, the outbound queue, the credential and the initial schema.
+      // Each down path must run before the one it built on: the attachment table is dropped first,
+      // then the flag state, the one-account rule, the analytics sink, the outbound queue, the
+      // credential and the initial schema.
+      const downAttachments = await readDownMigration(ATTACHMENT_MIGRATION);
+      await database.pool.query(downAttachments);
+
       const downFeatureFlags = await readDownMigration(FEATURE_FLAG_MIGRATION);
       await database.pool.query(downFeatureFlags);
 
@@ -85,7 +92,7 @@ describe('initial migration', () => {
       const tablesRebuilt = await database.pool.query<{ tablename: string }>(
         "select tablename from pg_tables where schemaname = 'public'",
       );
-      expect(tablesRebuilt.rows).toHaveLength(36);
+      expect(tablesRebuilt.rows).toHaveLength(37);
     } finally {
       await database.dispose();
     }
@@ -121,6 +128,11 @@ describe('initial migration', () => {
         'analytics_event_expiry_idx',
         // C-069: one row per flag, read by name on every draft and by the operator panel.
         'feature_flag_name_idx',
+        // FEAT-015 / C-094: the position-per-parent rule that caps a parent at five images and one
+        // video, and the queue's read path.
+        'attachment_draft_position_key',
+        'attachment_submission_position_key',
+        'attachment_processing_idx',
       ]) {
         expect(names, `missing index ${name}`).toContain(name);
       }

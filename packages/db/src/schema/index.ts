@@ -20,6 +20,7 @@ export * from './staff-credential.ts';
 export * from './ward-description-review.ts';
 export * from './submission.ts';
 export * from './submission-draft.ts';
+export * from './attachment.ts';
 export * from './backing.ts';
 export * from './comment.ts';
 export * from './rule.ts';
