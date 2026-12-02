@@ -636,10 +636,84 @@ export const enNG = {
     },
     discussion: {
       heading: 'Discussion',
+      intro:
+        'The discussion is governed by the published rules. Criticism of the campaign and its decisions is allowed; abuse, threats and unverified allegations against named people are not.',
       empty: 'No comments have been posted on this submission.',
       locked: 'The discussion on this submission is closed.',
       byline: '{name} on {date}',
+      bylineSelf: 'You on {date}',
       more: 'More comments',
+      relationFailed:
+        'Your own comments could not be loaded just now. The public discussion is shown in full below.',
+      heldHeading: 'Held for legal review',
+      notes: {
+        restored: 'This comment was removed and has since been restored.',
+        held: 'This comment is held for legal review. It will not appear to others until the review decides.',
+        withdrawn: 'You withdrew this comment. The replies beneath it stay readable.',
+      },
+      form: {
+        label: 'Reply',
+        hint: 'Keep it about the issue. Comments that name a person or company in an allegation are held for legal review before they appear.',
+        submit: 'Post comment',
+        namedEntityLabel: 'This comment names a person or company',
+        namedEntityHint: 'If it does, the comment is held for legal review before it appears.',
+      },
+      withdraw: {
+        control: 'Withdraw comment',
+        hint: 'The comment stays on the record, marked as withdrawn. Its replies remain readable.',
+      },
+      removal: {
+        heading: 'This comment was removed',
+        rule: 'Rule {code}: {text}',
+        noRule: 'No rule was cited for this removal, so it has been sent for review.',
+        reason: 'Moderator’s reason: {reason}',
+      },
+      report: {
+        control: 'Report',
+        submissionControl: 'Report this submission',
+        commentControl: 'Report this comment',
+        hint: 'A report asks the legal reviewer to look at this. It does not change the submission, its status or its count.',
+        reasonLabel: 'Why does this need a legal look?',
+        reasonHint:
+          'Say what the problem is. Do not repeat a name or an allegation you are reporting.',
+        submit: 'Send report',
+        errors: {
+          invalid: 'Check the report before sending it.',
+          hold: 'A legal case is already open for this item. It will be looked at on {date}.',
+          holdUnknown: 'A legal case is already open for this item.',
+          limited: 'Too many reports today. Try again in {wait}.',
+          failed: 'Your report was not sent. Nothing has changed; try again.',
+        },
+      },
+      appeal: {
+        control: 'Appeal this removal',
+        hint: 'The external reviewer decides within five days. The campaign cannot overturn a restoration.',
+        reasonLabel: 'Why should this comment be restored?',
+        reasonHint: 'Point to the rule or the part of your comment that the removal got wrong.',
+        submit: 'Send appeal',
+        errors: {
+          invalid: 'Check the appeal before sending it.',
+          forbidden: 'Only the author can appeal this removal.',
+          notRemoved: 'This comment has not been removed, so there is nothing to appeal.',
+          open: 'Your appeal is already with the reviewer.',
+          decided: 'This removal has already been appealed.',
+          failed: 'Your appeal was not sent. Nothing has changed; try again.',
+        },
+      },
+      errors: {
+        invalid: 'Your comment was not posted. Check the field below.',
+        locked: 'This discussion is closed, so no new comment can be posted.',
+        submissionWithdrawn: 'The author withdrew this submission, so its discussion is closed.',
+        limited: 'Too many comments today. Try again in {wait}.',
+        failed: 'Your comment was not posted. Nothing has changed; try again.',
+        withdrawForbidden: 'Only the author can withdraw this comment.',
+        withdrawRemoved:
+          'A removed comment is appealed to the external reviewer; it cannot be withdrawn.',
+        withdrawAlready: 'That comment has already been withdrawn.',
+        withdrawHold:
+          'This comment is under legal review. It can be withdrawn once that is decided, on {date}.',
+        withdrawFailed: 'Your comment was not withdrawn. Nothing has changed; try again.',
+      },
     },
     withdrawSubmission: {
       heading: 'Withdraw this submission',
@@ -652,6 +726,13 @@ export const enNG = {
       backingWithdrawn: 'Your backing is withdrawn. The count has gone down by one.',
       submissionWithdrawn:
         'The submission is withdrawn. Its backings and any commitment remain on the record.',
+      commentPosted: 'Your comment is posted.',
+      commentHeld:
+        'Your comment is held for legal review. It will not appear to anyone else until the review decides.',
+      commentQueued: 'Your comment is saved and will appear shortly. Nothing you wrote was lost.',
+      commentWithdrawn: 'Your comment is withdrawn. Its replies stay readable.',
+      reportSent: 'Your report has been sent. The legal reviewer will see it.',
+      appealSent: 'Your appeal has been sent. The external reviewer decides within five days.',
     },
     errors: {
       session: 'Your session has ended. Sign in again to take part.',
@@ -671,10 +752,17 @@ export const enNG = {
       withdrawHold:
         'This submission is under legal review. It can be withdrawn once that is decided, on {date}.',
       withdrawFailed: 'The submission was not withdrawn. Nothing has changed; try again.',
+      fields: {
+        required: 'Write something before sending.',
+        tooShort: 'Write a little more.',
+        tooLong: 'That is longer than the field allows.',
+        check: 'Check this field.',
+      },
     },
     signIn: {
       heading: 'Sign in to take part',
       backThis: 'Sign in to back this submission.',
+      discussion: 'Sign in to post a comment or report a problem.',
       continue: 'Continue to sign in',
       dismiss: 'Go back to reading',
     },

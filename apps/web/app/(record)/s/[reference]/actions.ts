@@ -26,11 +26,18 @@ import { redirect } from 'next/navigation';
 import {
   backSubmission as backSubmissionUseCase,
   correctMyDetails,
+  createAppeal as createAppealUseCase,
   isSubmissionReference,
+  postComment as postCommentUseCase,
+  reportContent as reportContentUseCase,
   withdrawBacking as withdrawBackingUseCase,
+  withdrawComment as withdrawCommentUseCase,
   withdrawSubmission as withdrawSubmissionUseCase,
   type BackingFailure,
   type CorrectMyDetailsResult,
+  type DiscourseFailure,
+  type LegalFailure,
+  type ModerationFailure,
   type SubmissionCaller,
   type SubmissionFailure,
 } from '@odp/domain';
@@ -44,7 +51,17 @@ import { LOCALE_COOKIE, readLocaleValue } from '../../../../lib/i18n/locale';
 import { presentedMemberSessionToken } from '../../../../lib/session/session-cookies';
 import { getMyRecordRuntime } from '../../me/_lib/runtime';
 import { buildBackingPorts, buildSubmissionPorts } from '../../submit/_lib/runtime';
-import { backErrorToken, unbackErrorToken, withdrawErrorToken } from './_lib/outcome';
+import {
+  appealErrorToken,
+  backErrorToken,
+  commentErrorToken,
+  commentWithdrawErrorToken,
+  reportErrorToken,
+  unbackErrorToken,
+  withdrawErrorToken,
+} from './_lib/outcome';
+import { buildDiscoursePorts, buildLegalPorts, buildModerationPorts } from './_lib/discourse';
+import { saveEcho, type EchoKind } from './_lib/echo';
 import { getDetailRuntime, resolveDetailSession } from './_lib/runtime';
 
 /** The record screen, and the sign-in door a signed-out visitor is sent through. */
@@ -110,7 +127,9 @@ function signInPath(reference: string): string {
 }
 
 /** The `C-001` wait a refusal carried, rounded up, or `null`. */
-function waitSecondsOf(failure: BackingFailure | SubmissionFailure): number | null {
+function waitSecondsOf(
+  failure: BackingFailure | SubmissionFailure | DiscourseFailure | LegalFailure | ModerationFailure,
+): number | null {
   const seconds = failure.meta?.retryAfterSeconds;
   return typeof seconds === 'number' && Number.isFinite(seconds) ? Math.ceil(seconds) : null;
 }
@@ -274,6 +293,289 @@ export async function withdrawBackingAction(
   }
 
   redirect(`${recordPath(reference)}?st=backing_withdrawn`);
+}
+
+/**
+ * Writes the refused form's text to the echo store and returns to the record.
+ *
+ * The key in the address is random and carries no person's data; the text itself stays in the
+ * cache and is read back only by the member whose session wrote it (`C-001`).
+ */
+async function returnWithEcho(
+  runtime: Awaited<ReturnType<typeof getDetailRuntime>>,
+  reference: string,
+  memberId: string,
+  input: {
+    readonly kind: EchoKind;
+    readonly body: string;
+    readonly containsNamedEntity: boolean;
+    readonly commentId: string | null;
+    readonly fieldError: string | null;
+    readonly error: string;
+    readonly waitSeconds?: number | null;
+    readonly reviewDate?: string | null;
+  },
+): Promise<never> {
+  const params = new URLSearchParams({ e: input.error });
+  if (input.waitSeconds !== undefined && input.waitSeconds !== null) {
+    params.set('d', String(input.waitSeconds));
+  }
+  if (input.reviewDate !== undefined && input.reviewDate !== null) {
+    params.set('r', input.reviewDate);
+  }
+  const key = await saveEcho(runtime.platform.cache, {
+    memberId,
+    kind: input.kind,
+    body: input.body,
+    containsNamedEntity: input.containsNamedEntity,
+    commentId: input.commentId,
+    fieldError: input.fieldError,
+  });
+  if (key !== null) params.set('ce', key);
+  redirect(`${recordPath(reference)}?${params.toString()}`);
+}
+
+/** The first field reason a refusal named, or `null`. */
+function firstFieldReason(fields: Readonly<Record<string, string>>): string | null {
+  return Object.values(fields)[0] ?? null;
+}
+
+/** One comment's identifier as the form posted it, or `null`. */
+function commentIdOf(formData: FormData): string | null {
+  const value = fieldValue(formData, 'commentId');
+  return value === '' ? null : value;
+}
+
+/**
+ * `C-019`: publish one comment under the submission.
+ *
+ * @param formData - The reference, the comment text, the author's declaration and the render's
+ *   idempotency key.
+ */
+export async function postCommentAction(formData: FormData): Promise<void>;
+export async function postCommentAction(
+  formData: FormData,
+): Promise<ActionFailureEnvelope | void> {
+  const request = await readActionRequest();
+  if (!request.correlation.ok) {
+    return actionRefusal(request.correlation, request.rateLimit) ?? undefined;
+  }
+
+  const reference = fieldValue(formData, 'reference');
+  if (!isSubmissionReference(reference)) redirect('/');
+
+  const member = await requireMember();
+  if (member.kind === 'signed-out') redirect(signInPath(reference));
+  if (member.kind === 'degraded') redirect(`${recordPath(reference)}?e=session`);
+
+  const body = fieldValue(formData, 'body');
+  const containsNamedEntity = formData.get('containsNamedEntity') !== null;
+  const runtime = await getDetailRuntime();
+  const correlationId = request.correlation.correlationId;
+  const result = await inTransaction(runtime, (scope) =>
+    postCommentUseCase(
+      {
+        kind: 'member',
+        memberId: member.id,
+        ...(correlationId === undefined ? {} : { correlationId }),
+      },
+      buildDiscoursePorts(scope, runtime.platform, member.id, member.locale, correlationId),
+      {
+        reference,
+        body,
+        containsNamedEntity,
+        idempotencyKey: idempotencyKeyOf(formData),
+      },
+    ),
+  );
+
+  if (!result.ok) {
+    const token = commentErrorToken(result);
+    return returnWithEcho(runtime, reference, member.id, {
+      kind: 'comment',
+      body,
+      containsNamedEntity,
+      commentId: null,
+      fieldError: result.fields['body'] ?? null,
+      error: token,
+      waitSeconds: result.code === 'RATE_LIMITED' ? waitSecondsOf(result) : null,
+    });
+  }
+
+  if (result.queued) redirect(`${recordPath(reference)}?st=comment_queued`);
+  redirect(
+    `${recordPath(reference)}?st=${
+      result.comment.status === 'held_for_legal' ? 'comment_held' : 'comment_posted'
+    }`,
+  );
+}
+
+/**
+ * `C-020`: withdraw the caller's own comment.
+ *
+ * `C-020` also defines a route handler at `DELETE /api/comments/{commentId}`; that handler is not
+ * part of this task's owned paths and is reported to the coordinator, while this action carries the
+ * same authority and failure codes so the screen itself is complete.
+ *
+ * @param formData - The record's reference, the comment identifier and the render's idempotency key.
+ */
+export async function withdrawCommentAction(formData: FormData): Promise<void>;
+export async function withdrawCommentAction(
+  formData: FormData,
+): Promise<ActionFailureEnvelope | void> {
+  const request = await readActionRequest();
+  if (!request.correlation.ok) {
+    return actionRefusal(request.correlation, request.rateLimit) ?? undefined;
+  }
+
+  const reference = fieldValue(formData, 'reference');
+  if (!isSubmissionReference(reference)) redirect('/');
+  const commentId = commentIdOf(formData);
+  if (commentId === null) redirect(recordPath(reference));
+
+  const member = await requireMember();
+  if (member.kind === 'signed-out') redirect(signInPath(reference));
+  if (member.kind === 'degraded') redirect(`${recordPath(reference)}?e=session`);
+
+  const runtime = await getDetailRuntime();
+  const correlationId = request.correlation.correlationId;
+  const result = await inTransaction(runtime, (scope) =>
+    withdrawCommentUseCase(
+      {
+        kind: 'member',
+        memberId: member.id,
+        ...(correlationId === undefined ? {} : { correlationId }),
+      },
+      buildDiscoursePorts(scope, runtime.platform, member.id, member.locale, correlationId),
+      { commentId, idempotencyKey: idempotencyKeyOf(formData) },
+    ),
+  );
+
+  if (!result.ok) {
+    const token = commentWithdrawErrorToken(result);
+    const params = new URLSearchParams({ e: token });
+    const reviewDate = result.meta?.reviewDate;
+    if (token === 'comment_withdraw_hold' && reviewDate !== undefined) {
+      params.set('r', reviewDate);
+    }
+    redirect(`${recordPath(reference)}?${params.toString()}`);
+  }
+
+  redirect(`${recordPath(reference)}?st=comment_withdrawn`);
+}
+
+/**
+ * `C-022`: report one submission or comment for legal review.
+ *
+ * @param formData - The reference, exactly one item identifier, the reason and the render's
+ *   idempotency key.
+ */
+export async function reportContentAction(formData: FormData): Promise<void>;
+export async function reportContentAction(
+  formData: FormData,
+): Promise<ActionFailureEnvelope | void> {
+  const request = await readActionRequest();
+  if (!request.correlation.ok) {
+    return actionRefusal(request.correlation, request.rateLimit) ?? undefined;
+  }
+
+  const reference = fieldValue(formData, 'reference');
+  if (!isSubmissionReference(reference)) redirect('/');
+
+  const member = await requireMember();
+  if (member.kind === 'signed-out') redirect(signInPath(reference));
+  if (member.kind === 'degraded') redirect(`${recordPath(reference)}?e=session`);
+
+  const submissionId = fieldValue(formData, 'submissionId');
+  const commentId = commentIdOf(formData);
+  const reason = fieldValue(formData, 'reason');
+  const runtime = await getDetailRuntime();
+  const correlationId = request.correlation.correlationId;
+  const result = await inTransaction(runtime, (scope) =>
+    reportContentUseCase(
+      {
+        kind: 'member',
+        memberId: member.id,
+        ...(correlationId === undefined ? {} : { correlationId }),
+      },
+      buildLegalPorts(scope, runtime.platform, member.id, member.locale, correlationId),
+      {
+        submissionId: submissionId === '' ? null : submissionId,
+        commentId,
+        reason,
+        idempotencyKey: idempotencyKeyOf(formData),
+      },
+    ),
+  );
+
+  if (!result.ok) {
+    const token = reportErrorToken(result);
+    return returnWithEcho(runtime, reference, member.id, {
+      kind: 'report',
+      body: reason,
+      containsNamedEntity: false,
+      commentId,
+      fieldError: firstFieldReason(result.fields),
+      error: token,
+      waitSeconds: result.code === 'RATE_LIMITED' ? waitSecondsOf(result) : null,
+      reviewDate: token === 'report_hold' ? (result.meta?.reviewDate ?? null) : null,
+    });
+  }
+
+  redirect(`${recordPath(reference)}?st=report_sent`);
+}
+
+/**
+ * `C-021`: appeal one removal to the external reviewer.
+ *
+ * @param formData - The reference, the comment identifier, the author's reason and the render's
+ *   idempotency key.
+ */
+export async function appealRemovalAction(formData: FormData): Promise<void>;
+export async function appealRemovalAction(
+  formData: FormData,
+): Promise<ActionFailureEnvelope | void> {
+  const request = await readActionRequest();
+  if (!request.correlation.ok) {
+    return actionRefusal(request.correlation, request.rateLimit) ?? undefined;
+  }
+
+  const reference = fieldValue(formData, 'reference');
+  if (!isSubmissionReference(reference)) redirect('/');
+  const commentId = commentIdOf(formData);
+  if (commentId === null) redirect(recordPath(reference));
+
+  const member = await requireMember();
+  if (member.kind === 'signed-out') redirect(signInPath(reference));
+  if (member.kind === 'degraded') redirect(`${recordPath(reference)}?e=session`);
+
+  const reason = fieldValue(formData, 'reason');
+  const runtime = await getDetailRuntime();
+  const correlationId = request.correlation.correlationId;
+  const result = await inTransaction(runtime, (scope) =>
+    createAppealUseCase(
+      {
+        kind: 'member',
+        memberId: member.id,
+        ...(correlationId === undefined ? {} : { correlationId }),
+      },
+      buildModerationPorts(scope, runtime.platform, member.id, member.locale, correlationId),
+      { commentId, reason, idempotencyKey: idempotencyKeyOf(formData) },
+    ),
+  );
+
+  if (!result.ok) {
+    return returnWithEcho(runtime, reference, member.id, {
+      kind: 'appeal',
+      body: reason,
+      containsNamedEntity: false,
+      commentId,
+      fieldError: firstFieldReason(result.fields),
+      error: appealErrorToken(result),
+    });
+  }
+
+  redirect(`${recordPath(reference)}?st=appeal_sent`);
 }
 
 /** Writes the locale cookie so the record follows the choice (`C-001` Locale). */

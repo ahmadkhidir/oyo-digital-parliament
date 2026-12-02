@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from '@odp/platform';
 import { createFixedClock, createMemoryCache, validEnvironment } from '@odp/platform/testing';
 
-import { createSubmissionRateLimits } from './rate-limits';
+import { createDiscourseRateLimits, createSubmissionRateLimits } from './rate-limits';
 
 /** A runtime built from the schema defaults, with one explicit override when a case needs it. */
 function runtime(overrides: Readonly<Record<string, string>> = {}) {
@@ -105,6 +105,65 @@ describe('the configured publication caps (C-001, NFR-027)', () => {
     const keys = withCache.cache.keys();
     expect(keys).toHaveLength(1);
     expect(keys[0]).toMatch(/^odp:submission-limit:backing_create:[0-9a-f]{32}:\d+$/);
+    expect(keys[0]).not.toContain(MEMBER.value);
+  });
+});
+
+describe('the discourse and report caps (C-019, C-022, NFR-027)', () => {
+  it('applies the borrowed per-account cap to a comment (C-019)', async () => {
+    const limits = createDiscourseRateLimits(runtime({ RATE_LIMIT_BACKING_CREATE_PER_MEMBER: '2' }));
+
+    expect((await limits.consume({ bucket: 'comment_publish', subject: MEMBER })).allowed).toBe(
+      true,
+    );
+    expect((await limits.consume({ bucket: 'comment_publish', subject: MEMBER })).allowed).toBe(
+      true,
+    );
+    const refused = await limits.consume({ bucket: 'comment_publish', subject: MEMBER });
+    expect(refused.allowed).toBe(false);
+    expect(refused.retryAfterSeconds).toBeGreaterThan(0);
+  });
+
+  it('applies the borrowed per-ward cap to a comment (C-019)', async () => {
+    const limits = createDiscourseRateLimits(
+      runtime({ RATE_LIMIT_BACKING_CREATE_PER_WARD: '1' }),
+    );
+
+    expect(
+      (await limits.consume({ bucket: 'comment_publish_ward', subject: WARD })).allowed,
+    ).toBe(true);
+    expect(
+      (await limits.consume({ bucket: 'comment_publish_ward', subject: WARD })).allowed,
+    ).toBe(false);
+  });
+
+  it('applies the data-request cap to a report (C-022)', async () => {
+    const limits = createDiscourseRateLimits(runtime({ RATE_LIMIT_DATA_REQUEST_PER_MEMBER: '1' }));
+
+    expect((await limits.consume({ bucket: 'content_report', subject: MEMBER })).allowed).toBe(
+      true,
+    );
+    expect((await limits.consume({ bucket: 'content_report', subject: MEMBER })).allowed).toBe(
+      false,
+    );
+  });
+
+  it('refuses a bucket it does not map rather than leaving it unlimited (C-001)', async () => {
+    const limits = createDiscourseRateLimits(runtime());
+    await expect(
+      limits.consume({ bucket: 'appeal_submit', subject: MEMBER }),
+    ).rejects.toThrow(/no discourse or report cap/);
+  });
+
+  it('digests the subject in the discourse namespace (C-001)', async () => {
+    const withCache = runtime();
+    const limits = createDiscourseRateLimits(withCache);
+
+    await limits.consume({ bucket: 'comment_publish', subject: MEMBER });
+
+    const keys = withCache.cache.keys();
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(/^odp:discourse-limit:comment_publish:[0-9a-f]{32}:\d+$/);
     expect(keys[0]).not.toContain(MEMBER.value);
   });
 });
