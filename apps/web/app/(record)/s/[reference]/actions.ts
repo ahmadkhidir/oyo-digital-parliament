@@ -413,9 +413,9 @@ export async function postCommentAction(
 /**
  * `C-020`: withdraw the caller's own comment.
  *
- * `C-020` also defines a route handler at `DELETE /api/comments/{commentId}`; that handler is not
- * part of this task's owned paths and is reported to the coordinator, while this action carries the
- * same authority and failure codes so the screen itself is complete.
+ * `C-020` also defines a route handler at `DELETE /api/comments/{commentId}`, which now exists and
+ * carries the same authority and failure codes; this action remains the screen's plain-form path so
+ * the control works with scripting disabled.
  *
  * @param formData - The record's reference, the comment identifier and the render's idempotency key.
  */
