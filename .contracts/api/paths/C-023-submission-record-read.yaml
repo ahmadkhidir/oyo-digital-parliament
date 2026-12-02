@@ -2,8 +2,8 @@
 # HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
 
 x-contract-id: "C-023"
-x-contract-status: "frozen-revision-1"
-x-contract-entities: ["Submission", "Ward", "Decision", "Commitment", "Comment"]
+x-contract-status: "frozen-revision-2"
+x-contract-entities: ["Submission", "Ward", "Decision", "Commitment", "Comment", "Attachment"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Public"
 x-contract-spec:
@@ -11,6 +11,7 @@ x-contract-spec:
   - "FEAT-007"
   - "FEAT-008"
   - "FEAT-014"
+  - "FEAT-015"
   - "NFR-001"
   - "screens/07-submission-detail.md"
 get:
@@ -19,10 +20,10 @@ get:
   description: |-
       **Auth:** Public
       **Surface:** Route handler `GET /api/submissions/{reference}`
-      **Spec anchors:** FEAT-003, FEAT-007, FEAT-008, FEAT-014, NFR-001, `screens/07-submission-detail.md`
+      **Spec anchors:** FEAT-003, FEAT-007, FEAT-008, FEAT-014, FEAT-015, NFR-001, `screens/07-submission-detail.md`
       **Authority:** Reads the published record. Never returns `telephoneNumber`, `fullName`, `declaredAge`, `authorId` in a resolvable form, or any identifier of a member. The read is served from the primary store: this deployable exposes no page-cache producer for the record, so no rendered page is held to serve in its place, and a write outage does not affect the read.
 
-      `NOT_FOUND` when the reference is unknown. `SERVICE_DEGRADED` with `cause:"SUBMISSION_STORE_UNAVAILABLE"` when the primary store cannot be read; the call cannot be answered at all, so no page, stale or otherwise, is returned. A held or taken-down submission is returned `200` with `legalNote` populated and no body text.
+      `NOT_FOUND` when the reference is unknown. `SERVICE_DEGRADED` with `cause:"SUBMISSION_STORE_UNAVAILABLE"` when the primary store cannot be read; the call cannot be answered at all, so no page, stale or otherwise, is returned. A held or taken-down submission is returned `200` with `legalNote` populated, no body text and no attachments. A visible submission returns its attachments in `position` order, each with the author's description and the same-origin paths to its thumbnail, processed media and, for a video, its poster frame. The paths address the authorised media route; they are never an object-storage address, and a path is present only while the attachment is visible with its submission.
   tags:
     - "public"
   security: []
@@ -124,6 +125,48 @@ get:
                           - type: "null"
                       overdue:
                         type: "boolean"
+                      attachments:
+                        type: "array"
+                        description: "The submission's attachments in position order; empty when it carries none, or when it is withheld, taken down or out of area."
+                        items:
+                          type: "object"
+                          properties:
+                            id:
+                              $ref: "../../schemas/Attachment.json#/properties/id"
+                            kind:
+                              $ref: "../../schemas/Attachment.json#/properties/kind"
+                            contentType:
+                              $ref: "../../schemas/Attachment.json#/properties/contentType"
+                            width:
+                              $ref: "../../schemas/Attachment.json#/properties/width"
+                            height:
+                              $ref: "../../schemas/Attachment.json#/properties/height"
+                            durationSeconds:
+                              anyOf:
+                                - $ref: "../../schemas/Attachment.json#/properties/durationSeconds"
+                                - type: "null"
+                            altText:
+                              anyOf:
+                                - $ref: "../../schemas/Attachment.json#/properties/altText"
+                                - type: "null"
+                            caption:
+                              anyOf:
+                                - $ref: "../../schemas/Attachment.json#/properties/caption"
+                                - type: "null"
+                            position:
+                              $ref: "../../schemas/Attachment.json#/properties/position"
+                            thumbnailPath:
+                              type: "string"
+                              description: "Contract field: same-origin path to the thumbnail variant."
+                            mediaPath:
+                              type: "string"
+                              description: "Contract field: same-origin path to the processed media variant."
+                            posterPath:
+                              anyOf:
+                                - type: "string"
+                                - type: "null"
+                              description: "Contract field: same-origin path to a video's poster frame; null for an image."
+                          description: "Contract field: the attachment as the public record reports it, not the whole entity."
                       backing:
                         type: "object"
                         properties:
@@ -266,6 +309,19 @@ get:
                     submittedAt: "2026-11-18T09:40:00Z"
                     withdrawnAt: null
                     overdue: false
+                    attachments:
+                      - id: "att_01J9ZP1Q3R5S7T9V1W3X5Y7ZA"
+                        kind: "image"
+                        contentType: "image/jpeg"
+                        width: 2048
+                        height: 1536
+                        durationSeconds: null
+                        altText: "A dry standpipe beside the market stalls, with a bucket queue in the foreground."
+                        caption: null
+                        position: 1
+                        thumbnailPath: "/api/attachments/att_01J9ZP1Q3R5S7T9V1W3X5Y7ZA?variant=thumbnail"
+                        mediaPath: "/api/attachments/att_01J9ZP1Q3R5S7T9V1W3X5Y7ZA?variant=media"
+                        posterPath: null
                     backing:
                       backingCount: 55
                       checkedBackingCount: 22

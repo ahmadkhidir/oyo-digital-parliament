@@ -1,6 +1,6 @@
 ---
 id: C-076
-status: frozen
+status: frozen-revision-1
 surface: rpc
 entities: [Member]
 ---
@@ -13,9 +13,11 @@ entities: [Member]
 
 **Surface:** Internal RPC `notify.*`
 
-**Spec anchors:** FEAT-001, FEAT-007, FEAT-011, NFR-010, `operations.md` Registration code delivery failure
+**Spec anchors:** FEAT-001, FEAT-007, FEAT-011, FEAT-015, NFR-010, EVT-050, EVT-051, EVT-052, EVT-053, `operations.md` Registration code delivery failure
 
-**Authority:** Queues and delivers one-time codes, decision notices, appeal outcomes and session reminders. Holds a message when its channel is unavailable and retries with backoff. Never blocks the write that produced the notice.
+**Authority:** Queues and delivers one-time codes, decision notices, appeal outcomes, session reminders, data-request outcomes and the author notice for a submission carrying media. Holds a message when its channel is unavailable and retries with backoff. Never blocks the write that produced the notice.
+
+The media notice tells the author that a safety scan held the submission, or that a legal decision withheld, took down, restored or deleted its media. It carries the public reference and the outcome as enum tokens, never media content, a filename, a storage reference, alt text, a caption or a public note; the rendered copy is built from the outcome and the record.
 
 ## Request
 
@@ -24,13 +26,15 @@ entities: [Member]
   "operation": "enqueue | getDeliveryState | listHeld",
   "args": {
     "channel": "sms | in_product",
-    "template": "registration_code | decision_published | appeal_decided | session_reminder | data_request_outcome",
+    "template": "registration_code | decision_published | appeal_decided | session_reminder | data_request_outcome | media_decision",
     "recipientMemberId": "mbr_01J9Z6Q7D2V4B8N0M3X5C1Z9KA",
-    "payload": { "reference": "ODP-004821", "decisionType": "commit" },
-    "dedupeKey": "decision:dec_01J9ZB1C3D5E7F9G1H3J5K7LMP"
+    "payload": { "reference": "ODP-004821", "outcome": "withheld", "reasonCategory": "content_standards" },
+    "dedupeKey": "media:ODP-004821:withheld:2026-11-19"
   }
 }
 ```
+
+`media_decision` carries `reference`, `outcome` (`held`, `withheld`, `takedown`, `restored` or `deleted`) and, when a legal decision set one, `reasonCategory`; every other template keeps the payload keys its notice needs. The `dedupeKey` names the record and the outcome, never a person or a media item.
 
 ## Response 201
 
@@ -52,4 +56,4 @@ A `dedupeKey` already present returns the existing notification with `state` unc
 
 ## Failure codes
 
-`VALIDATION_FAILED` for an unknown template, channel or operation. `NOT_FOUND` when `recipientMemberId` is unknown or anonymised. `SERVICE_DEGRADED` with `cause:"SMS_CHANNEL_UNAVAILABLE"`; the notification is held, not lost, and the caller is told the notice is queued rather than failing its own write.
+`VALIDATION_FAILED` for an unknown template, channel or operation, or for a `media_decision` payload outside the declared keys. `NOT_FOUND` when `recipientMemberId` is unknown or anonymised. `SERVICE_DEGRADED` with `cause:"SMS_CHANNEL_UNAVAILABLE"`; the notification is held, not lost, and the caller is told the notice is queued rather than failing its own write.
