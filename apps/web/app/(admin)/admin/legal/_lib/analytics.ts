@@ -1,5 +1,5 @@
 /**
- * The legal module's analytics emitter (`C-089`, `EVT-043` to `EVT-045`).
+ * The legal module's analytics emitter (`C-089`, `EVT-043` to `EVT-045`, `EVT-051` to `EVT-053`).
  *
  * The domain hands over the event name, its taxonomy-checked properties and the subject the event is
  * filed under. This adapter supplies what only the deployable knows — the clock, the event and session
@@ -91,6 +91,15 @@ export function createLegalAnalytics(
           return;
         case 'takedown_published':
           await dispatcher.emit('takedown_published', event.properties);
+          return;
+        case 'media_withheld':
+          await dispatcher.emit('media_withheld', event.properties);
+          return;
+        case 'media_restored':
+          await dispatcher.emit('media_restored', event.properties);
+          return;
+        case 'media_deleted_under_legal_duty':
+          await dispatcher.emit('media_deleted_under_legal_duty', event.properties);
           return;
       }
     },

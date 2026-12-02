@@ -47,8 +47,14 @@ import { isIdentifier, utcTimestamp } from './columns.ts';
  */
 export const ANALYTICS_RETENTION_MONTHS = 26;
 
-/** A taxonomy property value: the three JSON scalars, and no object or array. */
-export type AnalyticsPropertyValue = string | number | boolean;
+/**
+ * A taxonomy property value: the three JSON scalars or a declared `null`, and no object or array.
+ *
+ * `null` is a value only where the taxonomy declares the property nullable - `EVT-049`'s
+ * `duration_seconds` on an image (`C-096`, `C-089`). The object-level check on the column still
+ * refuses a nested object or an array.
+ */
+export type AnalyticsPropertyValue = string | number | boolean | null;
 
 export const analyticsEvent = pgTable(
   'analytics_event',
