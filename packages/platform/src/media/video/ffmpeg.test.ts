@@ -5,11 +5,56 @@
  * run against real MP4 bytes rather than a hand-written header. A transcode is allowed more than
  * Vitest's default because it starts two child processes per assertion.
  */
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+
 import { describe, expect, it } from 'vitest';
 
 import { createFfmpegVideoProcessor } from './ffmpeg.ts';
 import { createTestVideo } from '../test-fixtures.ts';
 import { VIDEO_OUTPUT_WIDTH } from '../../ports/media-processor.ts';
+
+const require = createRequire(import.meta.url);
+
+/** Probe a transcoded body, so a "playable video" is asserted rather than assumed. */
+function probe(body: Uint8Array): Promise<{
+  formatName: string;
+  videoCodec: string | undefined;
+  audioCodec: string | undefined;
+  width: number | undefined;
+}> {
+  const ffprobePath = require('ffprobe-static') as { path: string };
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      ffprobePath.path,
+      ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', 'pipe:0'],
+      { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true },
+    );
+    const chunks: Buffer[] = [];
+    child.stdout.on('data', (chunk: Buffer) => chunks.push(chunk));
+    child.stderr.resume();
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (code !== 0) {
+        reject(new Error('the transcoded video could not be probed'));
+        return;
+      }
+      const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+        format?: { format_name?: string };
+        streams?: { codec_type?: string; codec_name?: string; width?: number }[];
+      };
+      const video = parsed.streams?.find((stream) => stream.codec_type === 'video');
+      const audio = parsed.streams?.find((stream) => stream.codec_type === 'audio');
+      resolve({
+        formatName: parsed.format?.format_name ?? '',
+        videoCodec: video?.codec_name,
+        audioCodec: audio?.codec_name,
+        width: video?.width,
+      });
+    });
+    child.stdin.end(Buffer.from(body));
+  });
+}
 
 const TWENTY_FIVE_MEGABYTES = 25 * 1024 * 1024;
 const THIRTY_SECONDS = 30;
@@ -39,6 +84,12 @@ describe('video processor', () => {
       expect(result.media.captionTrackAvailable).toBe(true);
       expect(result.media.originalRetained).toBe(false);
       expect(result.media.byteSize).toBe(result.media.body.byteLength);
+
+      const output = await probe(result.media.body);
+      expect(output.formatName.split(',')).toContain('mp4');
+      expect(output.videoCodec).toBe('h264');
+      expect(output.audioCodec).toBe('aac');
+      expect(output.width).toBe(VIDEO_OUTPUT_WIDTH);
     },
     TIMEOUT_MS,
   );
