@@ -288,12 +288,30 @@ export default async function DecisionQueuePage({ searchParams }: QueuePageProps
         </Notice>
       ) : null}
 
-      {/* Only shipped destinations are linked: the moderation log and legal review screens have not
-          landed in this slice, so a link here would answer 404. The ward review queue is response
-          staff's, not the operator's (`operations.md` least privilege). */}
-      {access.staff.role === 'response_staff' ? (
-        <nav aria-label={copy.links}>
-          <ul className="flex flex-wrap gap-md">
+      {/* Screen 15 declares the moderation log, the legal review queue and the ward review queue as
+          this screen's exit points, and each now reaches a shipped route rather than a 404. The ward
+          review queue reads a resident's own description and residence, so only response staff are
+          offered it; the operator holds no view of that member personal data (`operations.md` least
+          privilege). */}
+      <nav aria-label={copy.links}>
+        <ul className="flex flex-wrap gap-md">
+          <li>
+            <a
+              href="/admin/moderation"
+              className={`inline-flex min-h-button items-center text-small text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
+            >
+              {copy.moderationLink}
+            </a>
+          </li>
+          <li>
+            <a
+              href="/admin/legal"
+              className={`inline-flex min-h-button items-center text-small text-primary-500 underline underline-offset-2 ${focusRingClasses}`}
+            >
+              {copy.legalLink}
+            </a>
+          </li>
+          {access.staff.role === 'response_staff' ? (
             <li>
               <a
                 href="/admin/wards/review"
@@ -302,9 +320,9 @@ export default async function DecisionQueuePage({ searchParams }: QueuePageProps
                 {copy.wardReviewLink}
               </a>
             </li>
-          </ul>
-        </nav>
-      ) : null}
+          ) : null}
+        </ul>
+      </nav>
 
       {view.empty ? (
         <Notice role="status" tone="info">

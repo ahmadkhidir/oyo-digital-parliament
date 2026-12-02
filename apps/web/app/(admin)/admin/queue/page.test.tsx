@@ -320,6 +320,43 @@ describe('DecisionQueuePage', () => {
     expect(screen.queryByRole('link', { name: 'ODP-004821' })).not.toBeInTheDocument();
   });
 
+  it('opens the moderation log, legal review and ward review queues from the queue', async () => {
+    await renderPage();
+
+    // Screen 15 declares all three as this screen's exit points, and each now reaches a shipped
+    // route rather than answering 404.
+    expect(screen.getByRole('link', { name: copy.moderationLink })).toHaveAttribute(
+      'href',
+      '/admin/moderation',
+    );
+    expect(screen.getByRole('link', { name: copy.legalLink })).toHaveAttribute(
+      'href',
+      '/admin/legal',
+    );
+    expect(screen.getByRole('link', { name: copy.wardReviewLink })).toHaveAttribute(
+      'href',
+      '/admin/wards/review',
+    );
+  });
+
+  it('keeps the ward review queue off the operator links', async () => {
+    holder.access = {
+      kind: 'ready',
+      staff: { id: 'stf_09', role: 'operator', fullName: 'O. Bello' },
+    };
+    await renderPage();
+
+    expect(screen.getByRole('link', { name: copy.moderationLink })).toHaveAttribute(
+      'href',
+      '/admin/moderation',
+    );
+    expect(screen.getByRole('link', { name: copy.legalLink })).toHaveAttribute(
+      'href',
+      '/admin/legal',
+    );
+    expect(screen.queryByRole('link', { name: copy.wardReviewLink })).not.toBeInTheDocument();
+  });
+
   it('names the reference a publication returned with', async () => {
     await renderPage({ published: 'ODP-004821' });
 

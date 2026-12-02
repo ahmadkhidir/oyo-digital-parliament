@@ -53,6 +53,10 @@ function labelFor(key: AdminDestinationKey, messages: ReturnType<typeof getMessa
       return messages.staff.queue.title;
     case 'ward-review':
       return messages.staff.wards.title;
+    case 'moderation-log':
+      return messages.staff.moderation.title;
+    case 'legal-review':
+      return messages.staff.legal.title;
     case 'data-requests':
       return messages.staff.dataRequests.title;
     case 'staff-credentials':
