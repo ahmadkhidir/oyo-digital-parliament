@@ -1154,6 +1154,127 @@ export const enNG = {
         },
       },
     },
+    legal: {
+      title: 'Legal review',
+      heading: 'Legal review',
+      intro:
+        'Held submissions and comments, with the reason each one was raised. Every decision here needs a reason, and it stays on the record.',
+      asAt: 'As at {time}',
+      personalDataNotice:
+        'No member’s name, number or identifier appears here. You see the held text, the reason it was raised and the name the requester is shown by.',
+      countsLabel: 'Case counts',
+      openCountLabel: 'Open cases',
+      openCount: '{count} open',
+      openCountOne: '1 open',
+      filterLabel: 'Cases by state',
+      filters: {
+        open: 'Open',
+        cleared: 'Cleared',
+        withheld: 'Withheld',
+        takedown: 'Taken down',
+      },
+      statuses: {
+        open: 'Awaiting a decision',
+        cleared: 'Cleared',
+        withheld: 'Withheld',
+        takedown: 'Taken down',
+      },
+      caseTypes: {
+        submission: 'Submission',
+        comment: 'Comment',
+      },
+      caseListHeading: 'Cases',
+      caseHeading: 'This case',
+      statusLabel: 'Case state',
+      daysOpen: '{days} days open',
+      daysOpenOne: '1 day open',
+      daysOpenToday: 'Opened in the last day',
+      textPanelHeading: 'Held text',
+      reasonPanelHeading: 'Why it was raised',
+      reasonCategories: {
+        AUTHOR_DECLARED_NAMED_ENTITY:
+          'Held because the author’s own text names a person or a company.',
+        CLASSIFIED_NAMED_ALLEGATION:
+          'Held because the text makes an allegation against a named person or company.',
+      },
+      requesterLabel: 'Raised by',
+      requestedLabel: 'Raised',
+      empty: 'Nothing is held',
+      emptyDates: 'No case is held for review. {time}.',
+      emptyFilteredTitle: 'Nothing in this state',
+      emptyFiltered: 'No case is in this state.',
+      next: 'Next page',
+      links: 'Other staff work',
+      moderationLink: 'Moderation log',
+      reviewerUnavailableHeading: 'No legal reviewer is on duty',
+      reviewerUnavailableBody:
+        'The cases stay open and this delay is published. Nothing is cleared, withheld or taken down until a reviewer is available.',
+      states: {
+        cleared: {
+          heading: 'Cleared and published',
+          body: 'The item is published with a note that it was reviewed.',
+        },
+        withheld: {
+          heading: 'Withheld from public view',
+          body: 'The item stays out of public view with the public note recorded in the ledger. The author sees the outcome in their own record.',
+        },
+        takedown: {
+          heading: 'Taken down',
+          body: 'The item is out of public view and stays in the record with the reason and the public note. A takedown is never a delete.',
+        },
+        restored: {
+          heading: 'Restored',
+          body: 'The item returns with the note that it was removed and restored.',
+        },
+      },
+      decisionsHeading: 'Decide this case',
+      restoreHeading: 'Restore this item',
+      restoreHint:
+        'Restoring publishes the item again and records the reason you give. The earlier withhold or takedown stays in the log.',
+      decisionReasonLabel: 'Reason for the decision',
+      decisionReasonHint:
+        'Recorded with your name and the time. It stays on the record; the public note is what readers see.',
+      publicNoteLabel: 'Public note',
+      publicNoteHint:
+        'Required when you withhold or take down. State the category of the reason without repeating the allegation.',
+      clear: 'Clear and publish',
+      withhold: 'Withhold',
+      takedown: 'Take down',
+      restore: 'Restore',
+      deciding: 'Recording the decision',
+      validationHeading: 'Check this decision',
+      validationBody: 'Nothing was recorded. What you wrote is still here.',
+      errorHeading: 'The decision was not recorded',
+      degraded: 'Nothing changed. Try again in a moment.',
+      noteRepeatsAllegation:
+        'The public note repeats the allegation. State the category of the reason instead of the claim itself.',
+      directorApprovalRequired:
+        'This hold follows a defamation claim, so the campaign director has to approve its release first.',
+      alreadyDecided:
+        'That case has already been decided. Reload the queue to see the current state.',
+      notFound: 'That case could not be found, so nothing was recorded.',
+      roleRefused: 'Only the legal reviewer clears, withholds, takes down or restores a held item.',
+      noPermission:
+        'Legal review is worked by the legal reviewer. Your role does not open this screen.',
+      readErrorHeading: 'The legal queue could not be read',
+      readErrorBody: 'No case is shown without the reason it was raised. Try again in a moment.',
+      retry: 'Try again',
+      errors: {
+        generic: 'Check this field.',
+        status: {
+          REQUIRED: 'Choose clear, withhold or take down.',
+          ENUM_MISMATCH: 'Choose one of the three decisions.',
+        },
+        outcomeReason: {
+          REQUIRED: 'Say why you made this decision.',
+          TOO_LONG: 'The reason is longer than the 2,000-character limit.',
+        },
+        publicNote: {
+          REQUIRED: 'A withhold or takedown needs the public note readers will see.',
+          TOO_LONG: 'The public note is longer than the 500-character limit.',
+        },
+      },
+    },
     composer: {
       title: 'Record a decision',
       heading: 'Record a decision on {reference}',

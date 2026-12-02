@@ -1140,6 +1140,130 @@ export const yoNG: Messages = {
         },
       },
     },
+    legal: {
+      title: 'Ìṣàyẹ̀wò òfin',
+      heading: 'Ìṣàyẹ̀wò òfin',
+      intro:
+        'Àwọn ìfilọ́lẹ̀ àti ọ̀rọ̀ tí a dá dúró, pẹ̀lú ìdí tí a fi gbé ọ̀kọ̀ọ̀kan wá. Ìpinnu kọ̀ọ̀kan níbí nílò ìdí, yóò sì wà ní àkọsílẹ̀.',
+      asAt: 'Ní {time}',
+      personalDataNotice:
+        'Orúkọ, nọ́mbà tàbí àmì ẹnikẹ́ni kò hàn níbí. O ń rí ọ̀rọ̀ tí a dá dúró, ìdí tí a fi gbé e wá àti orúkọ tí a fi ń hàn fún ẹni tó béèrè.',
+      countsLabel: 'Ìṣirò àwọn ọ̀ràn',
+      openCountLabel: 'Àwọn ọ̀ràn tó ṣí',
+      openCount: '{count} ló ṣí',
+      openCountOne: '1 ló ṣí',
+      filterLabel: 'Àwọn ọ̀ràn nípa ipò',
+      filters: {
+        open: 'Ó ṣí',
+        cleared: 'A ti yẹ̀wò',
+        withheld: 'A dá dúró',
+        takedown: 'A yọ kúrò',
+      },
+      statuses: {
+        open: 'Ń dúró fún ìpinnu',
+        cleared: 'A ti yẹ̀wò',
+        withheld: 'A dá dúró',
+        takedown: 'A yọ kúrò',
+      },
+      caseTypes: {
+        submission: 'Ìfilọ́lẹ̀',
+        comment: 'Ọ̀rọ̀',
+      },
+      caseListHeading: 'Àwọn ọ̀ràn',
+      caseHeading: 'Ọ̀ràn yìí',
+      statusLabel: 'Ipò ọ̀ràn',
+      daysOpen: 'Ọjọ́ {days} ló ti ṣí',
+      daysOpenOne: 'Ọjọ́ kan ló ti ṣí',
+      daysOpenToday: 'A ṣí i láàárín ọjọ́ kan',
+      textPanelHeading: 'Ọ̀rọ̀ tí a dá dúró',
+      reasonPanelHeading: 'Ìdí tí a fi gbé e wá',
+      reasonCategories: {
+        AUTHOR_DECLARED_NAMED_ENTITY:
+          'A dá a dúró nítorí pé ọ̀rọ̀ olùkọ̀wé fúnra rẹ̀ dárúkọ ẹni tàbí ilé-iṣẹ́.',
+        CLASSIFIED_NAMED_ALLEGATION:
+          'A dá a dúró nítorí pé ọ̀rọ̀ náà sọ ẹ̀sùn kan ẹni tàbí ilé-iṣẹ́ tí a dárúkọ.',
+      },
+      requesterLabel: 'Ẹni tó gbé e wá',
+      requestedLabel: 'Àkókò tí a gbé e wá',
+      empty: 'Kò sí ohunkóhun tí a dá dúró',
+      emptyDates: 'Kò sí ọ̀ràn tí a dá dúró fún ìṣàyẹ̀wò. {time}.',
+      emptyFilteredTitle: 'Kò sí ohunkóhun ní ipò yìí',
+      emptyFiltered: 'Kò sí ọ̀ràn kankan ní ipò yìí.',
+      next: 'Ojú-ìwé tó kàn',
+      links: 'Iṣẹ́ òṣìṣẹ́ mìíràn',
+      moderationLink: 'Àkọsílẹ̀ ìṣàkóso ọ̀rọ̀',
+      reviewerUnavailableHeading: 'Kò sí olùṣàyẹ̀wò òfin tó wà níbi iṣẹ́',
+      reviewerUnavailableBody:
+        'Àwọn ọ̀ràn ṣì wà ní ṣíṣí, a sì fi ìdádúró yìí hàn. A kò ní yẹ̀wò, dá dúró tàbí yọ ohunkóhun kúrò títí olùṣàyẹ̀wò yóò fi wà.',
+      states: {
+        cleared: {
+          heading: 'A yẹ̀wò ó, a sì tẹ̀ ẹ́ jáde',
+          body: 'A tẹ ohun náà jáde pẹ̀lú àkọsílẹ̀ pé a ti yẹ̀wò rẹ̀.',
+        },
+        withheld: {
+          heading: 'A dá a dúró kúrò ní ojú gbogbo ènìyàn',
+          body: 'Ohun náà kò ní hàn ní ojú gbogbo ènìyàn, ìkọ̀sílẹ̀ gbogbogbò sì wà nínú àkọsílẹ̀. Olùkọ̀wé náà yóò rí ìpinnu náà nínú àkọsílẹ̀ tirẹ̀.',
+        },
+        takedown: {
+          heading: 'A yọ ọ́ kúrò',
+          body: 'Ohun náà kò sí ní ojú gbogbo ènìyàn, ó sì wà ní àkọsílẹ̀ pẹ̀lú ìdí àti ìkọ̀sílẹ̀ gbogbogbò. Yíyọ kúrò kì í ṣe píparẹ́.',
+        },
+        restored: {
+          heading: 'A dá a padà',
+          body: 'Ohun náà padà wá pẹ̀lú àkọsílẹ̀ pé a yọ ọ́ kúrò, a sì dá a padà.',
+        },
+      },
+      decisionsHeading: 'Pinnu lórí ọ̀ràn yìí',
+      restoreHeading: 'Dá ohun yìí padà',
+      restoreHint:
+        'Dídá a padà á tún tẹ̀ ẹ́ jáde, yóò sì kọ ìdí tí o fún. Ìdádúró tàbí yíyọ kúrò tẹ́lẹ̀ yóò wà nínú àkọsílẹ̀.',
+      decisionReasonLabel: 'Ìdí ìpinnu náà',
+      decisionReasonHint:
+        'A ó kọ ọ́ pẹ̀lú orúkọ rẹ àti àkókò. Yóò wà ní àkọsílẹ̀; ìkọ̀sílẹ̀ gbogbogbò ni àwọn olùkà yóò rí.',
+      publicNoteLabel: 'Ìkọ̀sílẹ̀ gbogbogbò',
+      publicNoteHint:
+        'Ó pọn dandan nígbà tí o bá dá a dúró tàbí yọ ọ́ kúrò. Sọ irú ìdí náà láìtún ẹ̀sùn náà sọ.',
+      clear: 'Yẹ̀wò, kí o sì tẹ̀ ẹ́ jáde',
+      withhold: 'Dá a dúró',
+      takedown: 'Yọ ọ́ kúrò',
+      restore: 'Dá a padà',
+      deciding: 'Ń kọ ìpinnu náà',
+      validationHeading: 'Yẹ̀wò ìpinnu yìí',
+      validationBody: 'A kò kọ ohunkóhun sílẹ̀. Ohun tí o kọ ṣì wà níbí.',
+      errorHeading: 'A kò kọ ìpinnu náà sílẹ̀',
+      degraded: 'Kò sí ohun tó yí padà. Gbìyànjú lẹ́ẹ̀kan sí i.',
+      noteRepeatsAllegation:
+        'Ìkọ̀sílẹ̀ gbogbogbò náà tún ẹ̀sùn náà sọ. Sọ irú ìdí náà dípò ẹ̀sùn náà fúnra rẹ̀.',
+      directorApprovalRequired:
+        'Ìdádúró yìí tẹ̀lé ẹ̀sùn ẹ̀tẹ́lẹ̀, nítorí náà olùdarí ìpolongo gbọ́dọ̀ fọwọ́ sí ìdásílẹ̀ rẹ̀ kí ó tó ṣẹlẹ̀.',
+      alreadyDecided:
+        'A ti pinnu ọ̀ràn yẹn. Gbé ìlà náà wò láti rí ipò tó wà.',
+      notFound: 'A kò rí ọ̀ràn yẹn, nítorí náà a kò kọ ohunkóhun sílẹ̀.',
+      roleRefused:
+        'Olùṣàyẹ̀wò òfin nìkan ni ó ń yẹ̀wò, dá dúró, yọ kúrò tàbí dá ohun tí a dá dúró padà.',
+      noPermission:
+        'Olùṣàyẹ̀wò òfin ni ó ń ṣe ìṣàyẹ̀wò òfin. Ipa rẹ kò ṣí ojú-ìwé yìí.',
+      readErrorHeading: 'A kò lè ka ìlà ìṣàyẹ̀wò òfin',
+      readErrorBody:
+        'A kò fi ọ̀ràn kankan hàn láìsí ìdí tí a fi gbé e wá. Gbìyànjú lẹ́ẹ̀kan sí i.',
+      retry: 'Gbìyànjú lẹ́ẹ̀kan sí i',
+      errors: {
+        generic: 'Yẹ̀wò ààyè yìí.',
+        status: {
+          REQUIRED: 'Yan yíyẹ̀wò, dídá dúró tàbí yíyọ kúrò.',
+          ENUM_MISMATCH: 'Yan ọ̀kan nínú àwọn ìpinnu mẹ́ta náà.',
+        },
+        outcomeReason: {
+          REQUIRED: 'Sọ ìdí tí o fi ṣe ìpinnu yìí.',
+          TOO_LONG: 'Ìdí náà gun ju 2,000 lẹ́tà lọ.',
+        },
+        publicNote: {
+          REQUIRED:
+            'Dídá dúró tàbí yíyọ kúrò nílò ìkọ̀sílẹ̀ gbogbogbò tí àwọn olùkà yóò rí.',
+          TOO_LONG: 'Ìkọ̀sílẹ̀ gbogbogbò náà gun ju 500 lẹ́tà lọ.',
+        },
+      },
+    },
     composer: {
       title: 'Kọ ìpinnu',
       heading: 'Kọ ìpinnu lórí {reference}',
