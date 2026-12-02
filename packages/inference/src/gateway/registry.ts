@@ -13,6 +13,7 @@ import {
   type CapabilityMetric,
   type PayloadRead,
 } from '../capabilities/definition.ts';
+import { moderationRoutingCapability } from '../capabilities/moderation_routing/index.ts';
 import { similarSubmissionCapability } from '../capabilities/similar_submission/index.ts';
 import { wardCandidateCapability } from '../capabilities/ward_candidate/index.ts';
 import type { AllowedValue } from '../deidentification/deidentify.ts';
@@ -55,6 +56,7 @@ function register<Payload, Result>(
 const REGISTERED: ReadonlyMap<CapabilityName, RegisteredCapability> = new Map([
   ['similar_submission', register(similarSubmissionCapability)],
   ['ward_candidate', register(wardCandidateCapability)],
+  ['moderation_routing', register(moderationRoutingCapability)],
 ]);
 
 /** The names this build can reach, for diagnostics that never print a payload. */

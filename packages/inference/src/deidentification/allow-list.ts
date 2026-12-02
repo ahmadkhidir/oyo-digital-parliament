@@ -38,6 +38,7 @@ export type DirectIdentifierField = (typeof DIRECT_IDENTIFIER_FIELDS)[number];
 export const CAPABILITY_ALLOW_LIST: Readonly<Partial<Record<CapabilityName, readonly string[]>>> = {
   similar_submission: ['draftBody', 'wardId', 'type', 'pillar', 'candidateLimit'],
   ward_candidate: ['description', 'localGovernmentArea', 'candidateLimit'],
+  moderation_routing: ['commentBody'],
 };
 
 /**
@@ -52,4 +53,5 @@ export const CAPABILITY_SUBSTITUTIONS: Readonly<
 > = {
   similar_submission: {},
   ward_candidate: {},
+  moderation_routing: {},
 };

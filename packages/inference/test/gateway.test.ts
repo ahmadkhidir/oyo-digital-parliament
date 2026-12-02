@@ -255,7 +255,7 @@ describe('inference gateway', () => {
 
     const unbuilt = await gateway.invoke({
       ...wardRequest({ description: 'Agbowo' }),
-      capability: 'moderation_routing',
+      capability: 'budget_line_extraction',
     });
     expect(unbuilt.ok).toBe(false);
     if (unbuilt.ok) return;

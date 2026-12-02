@@ -22,6 +22,7 @@
 import { createHttpModelAdapter } from '../adapters/http/adapter.ts';
 import { noneModelAdapter } from '../adapters/none/adapter.ts';
 import type { ModelAdapter, ModelAdapterResult, ModelUsage } from '../adapters/types.ts';
+import type { ModerationRoutingResult } from '../capabilities/moderation_routing/index.ts';
 import type { SimilarSubmissionResult } from '../capabilities/similar_submission/index.ts';
 import type { WardCandidateResult } from '../capabilities/ward_candidate/index.ts';
 import type { InferenceConfig } from '../config/index.ts';
@@ -76,7 +77,7 @@ export interface InferenceGateway {
 export interface CapabilityResultMap {
   readonly similar_submission: SimilarSubmissionResult;
   readonly ward_candidate: WardCandidateResult;
-  readonly moderation_routing: never;
+  readonly moderation_routing: ModerationRoutingResult;
   readonly budget_line_extraction: never;
 }
 
