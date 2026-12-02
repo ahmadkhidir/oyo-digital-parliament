@@ -1,0 +1,13 @@
+CREATE TYPE "public"."legal_reason_category" AS ENUM('named_allegation', 'content_standards', 'illegal_content', 'other');--> statement-breakpoint
+ALTER TABLE "legal_review" ADD COLUMN "reason_category" "legal_reason_category";--> statement-breakpoint
+ALTER TABLE "legal_review" ADD COLUMN "reported_attachment_ids" text[];--> statement-breakpoint
+ALTER TABLE "legal_review" ADD COLUMN "media_deleted_at" timestamp(0) with time zone;--> statement-breakpoint
+ALTER TABLE "legal_review" ADD CONSTRAINT "legal_review_reason_category_open" CHECK ("legal_review"."status" <> 'open' or "legal_review"."reason_category" is null);--> statement-breakpoint
+ALTER TABLE "legal_review" ADD CONSTRAINT "legal_review_reported_media_limit" CHECK (coalesce(cardinality("legal_review"."reported_attachment_ids"), 0) <= 6);--> statement-breakpoint
+ALTER TABLE "legal_review" ADD CONSTRAINT "legal_review_reported_media_submission" CHECK ("legal_review"."reported_attachment_ids" is null or "legal_review"."submission_id" is not null);--> statement-breakpoint
+ALTER TABLE "legal_review" ADD CONSTRAINT "legal_review_reported_media_format" CHECK (coalesce(cardinality("legal_review"."reported_attachment_ids"), 0) = 0 or array_to_string("legal_review"."reported_attachment_ids", ',') ~ '^att_[0-9A-Z]{4,26}(,att_[0-9A-Z]{4,26})*$');--> statement-breakpoint
+ALTER TABLE "legal_review" ADD CONSTRAINT "legal_review_media_deleted_target" CHECK ("legal_review"."media_deleted_at" is null or ("legal_review"."submission_id" is not null and "legal_review"."decided_at" is not null));--> statement-breakpoint
+ALTER TABLE "legal_review" ADD CONSTRAINT "legal_review_media_deleted_after_request" CHECK ("legal_review"."media_deleted_at" is null or "legal_review"."media_deleted_at" >= "legal_review"."requested_at");
+COMMENT ON COLUMN "legal_review"."reason_category" IS 'Not personal data. The category a legal decision publishes (named_allegation, content_standards, illegal_content or other); absent while the case is open, and it names the kind of exposure rather than the content itself (C-054, schema.md LegalReview).';
+COMMENT ON COLUMN "legal_review"."reported_attachment_ids" IS 'Not personal data. The C-022 contract field holding the attachment identifiers a report named, in the order it gave them. Identifiers only: never a description, a path, a storage reference or the media itself; null on a case raised by a declaration path.';
+COMMENT ON COLUMN "legal_review"."media_deleted_at" IS 'Not personal data. When the submission''s attached media was deleted because the law required it (C-054). The row, the submission and the ledger marker remain, and the media route answers NOT_FOUND afterwards; the removal is irreversible.';

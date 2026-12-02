@@ -15,6 +15,15 @@
  * Restoring a withheld or taken-down item is a `cleared` decision written over the adverse outcome, so
  * the earlier row stays readable in the audit trail rather than being replaced by a second insert.
  *
+ * The revision carries three facts beyond the original decision shape. `reason_category` is the
+ * category the reviewer publishes. `reported_attachment_ids` is the `C-022` contract field naming the
+ * media a report concerns, identifier by identifier. `media_deleted_at` records a legal-duty removal:
+ * the attachment rows are marked in the same transaction and stay behind, and the submission, its
+ * public note and the ledger marker are untouched. `media.listForSubmission` is the panel's read, and
+ * its projection stops at the five facts the panel needs - identifier, kind, description presence,
+ * scan state and the deletion marker - so no object key, filename, checksum or byte count leaves the
+ * repository.
+ *
  * `LegalReview.reviewAt` is stored in `review_at` (`#226`). `schema.md` still sets it thirty days after
  * the case is raised unless a reviewer brings it forward, so a read derives that date only while the
  * column is null: a date the reviewer recorded is a promise the queue and the legal-hold reads must
@@ -23,7 +32,7 @@
  * The read path this file serves is `legal_review_queue_idx`; `legal_review_submission_idx` and
  * `legal_review_comment_idx` serve the open-case lookup.
  */
-import { and, asc, desc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { legalReviewDateOf } from '@odp/domain';
 import type {
   LegalCaseRecord,
@@ -39,7 +48,14 @@ import type {
   LegalSubmissionPort,
   NewLegalReview,
 } from '@odp/domain';
-import { isTransactionScope, withTransaction, executorOf, type Executor } from '../../client.ts';
+import {
+  isTransactionScope,
+  withTransaction,
+  executorOf,
+  type Database,
+  type Executor,
+} from '../../client.ts';
+import { attachment } from '../../schema/attachment.ts';
 import { comment } from '../../schema/comment.ts';
 import { legalReview } from '../../schema/legal-review.ts';
 import { member } from '../../schema/member.ts';
@@ -50,6 +66,111 @@ import { submission } from '../../schema/submission.ts';
 const CURSOR_PREFIX = 'cur_';
 const CURSOR_PATTERN = /^cur_[0-9A-Z]{4,26}$/;
 
+/** The category a legal decision publishes (`schema.md` LegalReview, `C-054`). */
+export type LegalReasonCategory =
+  | 'named_allegation'
+  | 'content_standards'
+  | 'illegal_content'
+  | 'other';
+
+/** The attachment kind the media summary reports (`schema.md` Attachment, `C-094`). */
+export type LegalMediaKind = 'image' | 'video';
+
+/** The machine safety scan result the media summary reports (`schema.md` Attachment, `C-094`). */
+export type LegalMediaScanState = 'pending' | 'clean' | 'held';
+
+/**
+ * The review as the repository returns it, carrying the revision's fields.
+ *
+ * `reasonCategory`, `mediaDeletedAt` and `reportedAttachmentIds` are the `C-054` and `C-022` fields
+ * added after the original shape; each is absent when the record holds none.
+ */
+export interface LegalReviewRecord extends LegalReview {
+  readonly reasonCategory?: LegalReasonCategory;
+  readonly mediaDeletedAt?: string;
+  readonly reportedAttachmentIds?: readonly string[];
+}
+
+/** One new case, with the media a report named (`C-022`). */
+export interface NewLegalReviewRecord extends NewLegalReview {
+  readonly reportedAttachmentIds?: readonly string[];
+}
+
+/**
+ * One attachment as the legal panel reads it (`C-054`, `FEAT-015`).
+ *
+ * Deliberately narrow: the identifier, the kind, whether the author wrote a description, the scan
+ * state and whether the law required its removal. No storage reference, filename, checksum or byte
+ * count ever leaves this projection.
+ */
+export interface LegalSubmissionMediaRecord {
+  readonly attachmentId: string;
+  readonly kind: LegalMediaKind;
+  readonly hasDescription: boolean;
+  readonly scanState: LegalMediaScanState;
+  /** Present when the media was deleted under a legal duty; the row itself stays (`C-054`). */
+  readonly mediaDeletedAt?: string;
+}
+
+/** The submission's media as the legal panel and the report path read it. */
+export interface LegalMediaRecordsPort {
+  /** The media a submission carries, in position order. Identifiers and states only. */
+  listForSubmission(submissionId: string): Promise<LegalSubmissionMediaRecord[]>;
+}
+
+/** The `C-054` decision, with the reason category and the legal-duty deletion it may record. */
+export interface LegalDecisionInput extends LegalDecisionWriteInput {
+  /**
+   * The category the decision publishes (`C-054` requires one on every decision).
+   *
+   * Optional on the adapter so a caller built before the revision still satisfies the port; the
+   * decision use case always supplies it, and a decision that omits it stores no category rather than
+   * inventing one.
+   */
+  readonly reasonCategory?: LegalReasonCategory;
+  /**
+   * The legal-duty media deletion (`C-054`).
+   *
+   * `attachmentIds` names the submission's attachments whose stored media is removed; the rows
+   * themselves stay. Only a takedown for `illegal_content` may carry it, and the deletion is
+   * recorded with the decision in the same transaction.
+   */
+  readonly mediaDeletion?: {
+    readonly at: string;
+    readonly attachmentIds: readonly string[];
+  };
+}
+
+/** The decided review, the item state and the media counts the decision moved (`C-054`). */
+export interface LegalDecisionWriteRecord extends LegalDecisionWrite {
+  readonly review: LegalReviewRecord;
+  /** How many attachments the case's submission carries, and how many have lost their media. */
+  readonly media: {
+    readonly attachmentCount: number;
+    readonly deletedCount: number;
+  };
+}
+
+/** One queue case with the revision's review fields (`C-053`, `C-054`). */
+export interface LegalQueueCaseRecord extends Omit<LegalCaseRecord, 'review'> {
+  readonly review: LegalReviewRecord;
+}
+
+/** One page of the legal queue, carrying the revision's review fields. */
+export interface LegalQueuePageRecord extends Omit<LegalQueuePage, 'cases'> {
+  readonly cases: readonly LegalQueueCaseRecord[];
+}
+
+/** The legal review port with the revision's decision and media read. */
+export type LegalReviewRecordsPort = Omit<
+  LegalReviewPort,
+  'decide' | 'create' | 'readQueue'
+> & {
+  create(input: NewLegalReviewRecord): Promise<LegalReviewRecord>;
+  readQueue(query: LegalQueueQuery): Promise<LegalQueuePageRecord>;
+  decide(input: LegalDecisionInput): Promise<LegalDecisionWriteRecord>;
+};
+
 /**
  * The legal review bundle.
  *
@@ -57,16 +178,17 @@ const CURSOR_PATTERN = /^cur_[0-9A-Z]{4,26}$/;
  * a brought-forward date is a write rather than a success that drops the reviewer's change (`#226`).
  */
 export interface LegalReviewRepository {
-  readonly legalReviews: LegalReviewPort;
+  readonly legalReviews: LegalReviewRecordsPort;
   readonly submissions: LegalSubmissionPort;
   readonly comments: LegalCommentPort;
+  readonly media: LegalMediaRecordsPort;
 }
 
 /**
  * Maps a stored review row to the domain type, deriving the review date only while no column holds
  * one.
  */
-function toLegalReview(row: typeof legalReview.$inferSelect): LegalReview {
+function toLegalReview(row: typeof legalReview.$inferSelect): LegalReviewRecord {
   return {
     id: row.id,
     ...(row.submissionId === null ? {} : { submissionId: row.submissionId }),
@@ -74,9 +196,14 @@ function toLegalReview(row: typeof legalReview.$inferSelect): LegalReview {
     requestedById: row.requestedById,
     reason: row.reason,
     status: row.status,
+    ...(row.reasonCategory === null ? {} : { reasonCategory: row.reasonCategory }),
+    ...(row.reportedAttachmentIds === null
+      ? {}
+      : { reportedAttachmentIds: row.reportedAttachmentIds }),
     ...(row.reviewerId === null ? {} : { reviewerId: row.reviewerId }),
     ...(row.outcomeReason === null ? {} : { outcomeReason: row.outcomeReason }),
     ...(row.publicNote === null ? {} : { publicNote: row.publicNote }),
+    ...(row.mediaDeletedAt === null ? {} : { mediaDeletedAt: row.mediaDeletedAt }),
     requestedAt: row.requestedAt,
     reviewAt: row.reviewAt ?? legalReviewDateOf(row.requestedAt),
     ...(row.decidedAt === null ? {} : { decidedAt: row.decidedAt }),
@@ -113,6 +240,49 @@ function displayNameOf(
   if (row.memberDisplayName !== null) return row.memberDisplayName;
   if (row.staffName !== null) return row.staffName;
   return requestedById.startsWith('stf_') ? 'A staff member' : 'A resident';
+}
+
+/**
+ * Marks the named attachments of one submission as deleted under a legal duty (`C-054`).
+ *
+ * Every identifier must belong to the submission; a call that names a row from another submission is
+ * refused before any row changes, so a decision can never record a deletion against media it did not
+ * order. A row already marked is a replay and keeps its first timestamp. The rows themselves stay:
+ * the removal is the record.
+ *
+ * @throws when an identifier does not belong to the submission.
+ */
+async function deleteMediaUnderLegalDuty(
+  db: Database,
+  input: {
+    readonly submissionId: string;
+    readonly attachmentIds: readonly string[];
+    readonly at: string;
+  },
+): Promise<void> {
+  const ids = [...input.attachmentIds];
+  const targets = await db
+    .select({ id: attachment.id })
+    .from(attachment)
+    .where(and(eq(attachment.submissionId, input.submissionId), inArray(attachment.id, ids)));
+  const found = new Set(targets.map((row) => row.id));
+  const missing = ids.filter((id) => !found.has(id));
+  if (missing.length > 0) {
+    throw new Error(
+      'the legal-duty media deletion names an attachment that does not belong to the submission (C-054).',
+    );
+  }
+
+  await db
+    .update(attachment)
+    .set({ deletedAt: input.at })
+    .where(
+      and(
+        eq(attachment.submissionId, input.submissionId),
+        inArray(attachment.id, ids),
+        isNull(attachment.deletedAt),
+      ),
+    );
 }
 
 /**
@@ -155,7 +325,7 @@ export function createLegalReviewRepository(executor: Executor): LegalReviewRepo
         return row === undefined ? null : toLegalReview(row);
       },
 
-      async create(input: NewLegalReview) {
+      async create(input: NewLegalReviewRecord) {
         const inserted = await executorOf(executor)
           .insert(legalReview)
           .values({
@@ -165,9 +335,15 @@ export function createLegalReviewRepository(executor: Executor): LegalReviewRepo
             requestedById: input.requestedById,
             reason: input.reason,
             status: input.status,
+            reasonCategory: null,
+            reportedAttachmentIds:
+              input.reportedAttachmentIds === undefined
+                ? null
+                : [...input.reportedAttachmentIds],
             reviewerId: null,
             outcomeReason: null,
             publicNote: input.publicNote ?? null,
+            mediaDeletedAt: null,
             requestedAt: input.requestedAt,
             reviewAt: input.reviewAt,
             decidedAt: null,
@@ -178,7 +354,7 @@ export function createLegalReviewRepository(executor: Executor): LegalReviewRepo
         return toLegalReview(row);
       },
 
-      async readQueue(query: LegalQueueQuery): Promise<LegalQueuePage> {
+      async readQueue(query: LegalQueueQuery): Promise<LegalQueuePageRecord> {
         const db = executorOf(executor);
         const statusFilter = query.status ?? 'open';
 
@@ -224,7 +400,7 @@ export function createLegalReviewRepository(executor: Executor): LegalReviewRepo
           .from(legalReview)
           .where(eq(legalReview.status, 'open'));
 
-        const cases: LegalCaseRecord[] = page.map((row) => ({
+        const cases: LegalQueueCaseRecord[] = page.map((row) => ({
           review: toLegalReview(row.review),
           // The item exactly as written: the comment when the case concerns one, else the submission.
           heldText: row.commentBody ?? row.submissionBody ?? '',
@@ -239,9 +415,23 @@ export function createLegalReviewRepository(executor: Executor): LegalReviewRepo
         };
       },
 
-      async decide(input: LegalDecisionWriteInput): Promise<LegalDecisionWrite> {
-        const run = async (scope: Executor): Promise<LegalDecisionWrite> => {
+      async decide(input: LegalDecisionInput): Promise<LegalDecisionWriteRecord> {
+        const run = async (scope: Executor): Promise<LegalDecisionWriteRecord> => {
           const db = executorOf(scope);
+          const deletion = input.mediaDeletion;
+          if (deletion !== undefined) {
+            if (deletion.attachmentIds.length === 0) {
+              throw new Error(
+                'a legal-duty media deletion must name the attachments whose stored media it removes (C-054).',
+              );
+            }
+            if (input.status !== 'takedown' || input.reasonCategory !== 'illegal_content') {
+              throw new Error(
+                'media may be deleted under the legal duty only by a takedown for illegal content on a submission case (C-054).',
+              );
+            }
+          }
+
           // Restoring a withheld or taken-down item is the one decision a decided case accepts.
           const acceptable =
             input.status === 'cleared'
@@ -254,6 +444,7 @@ export function createLegalReviewRepository(executor: Executor): LegalReviewRepo
             .update(legalReview)
             .set({
               status: input.status,
+              reasonCategory: input.reasonCategory ?? null,
               reviewerId: input.reviewerId,
               outcomeReason: input.outcomeReason,
               publicNote: input.publicNote,
@@ -263,8 +454,11 @@ export function createLegalReviewRepository(executor: Executor): LegalReviewRepo
             .returning();
           const reviewRow = updated[0];
           if (reviewRow === undefined) throw new Error('the legal review is not open');
+          if (deletion !== undefined && reviewRow.commentId !== null) {
+            throw new Error('a comment case carries no media to delete (C-054).');
+          }
 
-          const review = toLegalReview(reviewRow);
+          let review = toLegalReview(reviewRow);
 
           let decidedSubmission: LegalSubmissionItem | null = null;
           if (input.submissionStatus !== undefined && review.submissionId !== undefined) {
@@ -298,7 +492,48 @@ export function createLegalReviewRepository(executor: Executor): LegalReviewRepo
             decidedComment = rows[0] ?? null;
           }
 
-          return { review, submission: decidedSubmission, comment: decidedComment };
+          let attachmentCount = 0;
+          let deletedCount = 0;
+          const submissionId = review.submissionId;
+          if (submissionId !== undefined) {
+            if (deletion !== undefined) {
+              await deleteMediaUnderLegalDuty(db, {
+                submissionId,
+                attachmentIds: deletion.attachmentIds,
+                at: deletion.at,
+              });
+              // The removal is recorded on the review in the same transaction as the media write, so
+              // the record can never claim a deletion that did not happen (`C-054`).
+              await db
+                .update(legalReview)
+                .set({ mediaDeletedAt: deletion.at })
+                .where(eq(legalReview.id, review.id));
+              const reread = await db
+                .select()
+                .from(legalReview)
+                .where(eq(legalReview.id, review.id))
+                .limit(1);
+              const row = reread[0];
+              if (row !== undefined) review = toLegalReview(row);
+            }
+
+            const counts = await db
+              .select({
+                total: sql<number>`count(*)::int`,
+                deleted: sql<number>`count(*) filter (where ${attachment.deletedAt} is not null)::int`,
+              })
+              .from(attachment)
+              .where(eq(attachment.submissionId, submissionId));
+            attachmentCount = Number(counts[0]?.total ?? 0);
+            deletedCount = Number(counts[0]?.deleted ?? 0);
+          }
+
+          return {
+            review,
+            submission: decidedSubmission,
+            comment: decidedComment,
+            media: { attachmentCount, deletedCount },
+          };
         };
 
         return isTransactionScope(executor) ? run(executor) : withTransaction(run, executor);
@@ -351,6 +586,32 @@ export function createLegalReviewRepository(executor: Executor): LegalReviewRepo
           .limit(1);
         const row = rows[0];
         return row === undefined ? null : row;
+      },
+    },
+
+    media: {
+      async listForSubmission(submissionId) {
+        // `C-054`/`FEAT-015`: the panel sees identifiers and states, never a storage reference, a
+        // filename, a checksum or a byte count. A deleted row stays listed so the removal is visible.
+        const rows = await executorOf(executor)
+          .select({
+            id: attachment.id,
+            kind: attachment.kind,
+            altText: attachment.altText,
+            caption: attachment.caption,
+            scanState: attachment.scanState,
+            deletedAt: attachment.deletedAt,
+          })
+          .from(attachment)
+          .where(eq(attachment.submissionId, submissionId))
+          .orderBy(asc(attachment.position), asc(attachment.id));
+        return rows.map((row) => ({
+          attachmentId: row.id,
+          kind: row.kind,
+          hasDescription: row.altText !== null || row.caption !== null,
+          scanState: row.scanState,
+          ...(row.deletedAt === null ? {} : { mediaDeletedAt: row.deletedAt }),
+        }));
       },
     },
   };
