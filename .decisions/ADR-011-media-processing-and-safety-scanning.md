@@ -35,10 +35,15 @@ build script and no other.
 
 **The safety scanner is an external HTTP boundary with a local substitute.** The adapter posts the
 media bytes to the configured endpoint with a bearer credential and a SHA-256 checksum header, and
-reads `{ "status": "clean" }` or `{ "status": "held", "matchClass": ... }`. Every other outcome -
-no configuration, timeout, transport error, refusal, malformed body or unknown class - is
-`unavailable`, never `clean`. The value is a gate on publication, not a moderation decision: a match
-holds the whole submission (`NFR-030`), and a person decides the outcome afterwards.
+reads `{ "status": "clean" }` or
+`{ "status": "held", "matchClass": "malware" | "known_illegal_imagery" }` - the contract's exact
+spellings, so EVT-050 receives `match_class` without a second vocabulary. Every other outcome - no
+configuration, timeout, transport error, refusal, malformed body or unknown class - is
+`unavailable`, never `clean`. `unavailable` is a job-stage outcome, not a stored scan state:
+`Attachment.scanState` remains exactly `pending`, `clean` or `held`, so the worker records
+`processingState:"failed"` with `failureCode:"SCAN_UNAVAILABLE"` and leaves the entity's `scanState`
+at `pending` (`C-096`). The value is a gate on publication, not a moderation decision: a match holds
+the whole submission (`NFR-030`), and a person decides the outcome afterwards.
 
 `MEDIA_SCANNER_PROVIDER=local` selects a development substitute that recognises the EICAR antivirus
 test string only. It exists so the committed stack can exercise the held path without a scanner

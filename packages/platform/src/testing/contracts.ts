@@ -279,7 +279,7 @@ export function describeContentSafetyScannerContract(
       const verdict = await scanner.scan(held);
       expect(verdict.status).toBe('held');
       if (verdict.status !== 'held') return;
-      expect(['malware', 'illegal_imagery']).toContain(verdict.matchClass);
+      expect(['malware', 'known_illegal_imagery']).toContain(verdict.matchClass);
     });
 
     it('answers unavailable, never clean, when it cannot answer', async () => {

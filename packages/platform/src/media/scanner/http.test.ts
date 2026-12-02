@@ -50,7 +50,7 @@ function contractTransport(): HttpClient {
     const checksum = request.headers?.['x-content-sha256'];
     if (checksum === 'clean-checksum') return { status: 200, body: '{"status":"clean"}' };
     if (checksum === 'held-checksum') {
-      return { status: 200, body: '{"status":"held","matchClass":"illegal_imagery"}' };
+      return { status: 200, body: '{"status":"held","matchClass":"known_illegal_imagery"}' };
     }
     return { status: 503, body: '{}' };
   });
@@ -91,6 +91,11 @@ describe('HTTP content safety scanner', () => {
       scriptedTransport(async () => ({ status: 401, body: '{}' })),
       scriptedTransport(async () => ({ status: 200, body: 'not json' })),
       scriptedTransport(async () => ({ status: 200, body: '{"status":"held"}' })),
+      // C-096 names the class `known_illegal_imagery`; the short spelling is not a declared class.
+      scriptedTransport(async () => ({
+        status: 200,
+        body: '{"status":"held","matchClass":"illegal_imagery"}',
+      })),
       scriptedTransport(async () => ({ status: 200, body: '{"status":"maybe"}' })),
     ];
 

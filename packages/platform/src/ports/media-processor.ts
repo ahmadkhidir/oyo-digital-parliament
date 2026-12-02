@@ -40,7 +40,13 @@ export interface MediaProcessInput {
   readonly declaredContentType?: string;
 }
 
-/** The stable reasons an upload is refused before anything is stored (`C-094`). */
+/**
+ * The stable reasons an upload is refused before anything is stored (`C-094`).
+ *
+ * These are finer than `C-096`'s terminal `failureCode` set, so the job can name the limit a form
+ * should state while still recording one of the contract's four failure codes (`CORRUPT_MEDIA`,
+ * `TRANSCODE_FAILED`, `SCAN_UNAVAILABLE`, `STORAGE_UNAVAILABLE`).
+ */
 export type MediaRefusalReason =
   | 'FORMAT_UNSUPPORTED'
   | 'IMAGE_TOO_LARGE_BYTES'

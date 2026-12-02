@@ -11,8 +11,13 @@
  * @module ports/content-safety-scanner
  */
 
-/** The two classes a scan matches (`FEAT-015`, `EVT-050`). */
-export const SCAN_MATCH_CLASSES = ['malware', 'illegal_imagery'] as const;
+/**
+ * The two classes a scan matches (`FEAT-015`, `EVT-050`, `C-096`).
+ *
+ * The spelling is the contract's, so the value can travel to EVT-050's `match_class` without a
+ * second vocabulary.
+ */
+export const SCAN_MATCH_CLASSES = ['malware', 'known_illegal_imagery'] as const;
 
 /** One scan match class. */
 export type ScanMatchClass = (typeof SCAN_MATCH_CLASSES)[number];
@@ -32,8 +37,10 @@ export interface ContentSafetyScanInput {
 /**
  * The scanner's answer.
  *
- * `held` holds the whole submission at publication (`NFR-030`). `unavailable` means the gate has not
- * answered; the caller retries or leaves the submission unpublished, and never reads it as clean.
+ * `held` holds the whole submission at publication (`NFR-030`). `unavailable` is a job-stage outcome,
+ * not a stored scan state: `Attachment.scanState` is exactly `pending`, `clean` or `held` (`C-096`),
+ * so the worker records `processingState:"failed"` with `failureCode:"SCAN_UNAVAILABLE"` and leaves
+ * the entity's `scanState` at `pending`. The caller never reads `unavailable` as clean.
  */
 export type ContentSafetyVerdict =
   | { readonly status: 'clean' }
