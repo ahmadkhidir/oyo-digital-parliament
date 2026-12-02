@@ -2,7 +2,7 @@
 # HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
 
 x-contract-id: "C-059"
-x-contract-status: "frozen-revision-1"
+x-contract-status: "frozen-revision-2"
 x-contract-entities: ["Member", "Consent", "Submission", "SubmissionDraft", "Ward", "Attachment"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Staff session (ward_organiser)"
@@ -20,7 +20,7 @@ post:
       **Spec anchors:** FEAT-004, FEAT-015, NFR-008, `screens/14-assisted-intake.md`
       **Authority:** Replays a batch of intakes queued on the device. Each item is idempotent on `clientRecordId`, preserves its original `submittedAt`, and creates at most one submission. A duplicate is reported as `replayed`, never created twice.
 
-      A capture queued with an intake is replayed with it: once the connection returns the device uploads the capture through `C-094` against that item's intake draft and names the draft in `draftId` and every capture it holds in `attachmentIds`. The submission then publishes with the media and the original `submittedAt`. An item that names a capture not yet stored, still processing, or awaiting its scan is answered `held` with its draft kept and `heldReason` set, and no reference is issued, so a submission never publishes without the photograph the resident handed over; the same `clientRecordId`, retried after the capture is ready, publishes it exactly once. A scan-held capture publishes the submission withheld, as `C-014` and `C-058` do, and the item is still `created`.
+      A capture queued with an intake is replayed with it: once the connection returns the device uploads the capture through `C-094` against that item's intake draft and names the draft in `draftId` and every capture it holds in `attachmentIds`. The item's intake draft is created or resumed through `C-095` before its captures upload; the same `clientRecordId` returns the one draft, so a retried reconnect never creates a second draft or a second submission. The submission then publishes with the media and the original `submittedAt`. An item that names a capture not yet stored, still processing, or awaiting its scan is answered `held` with its draft kept and `heldReason` set, and no reference is issued, so a submission never publishes without the photograph the resident handed over; the same `clientRecordId`, retried after the capture is ready, publishes it exactly once. A scan-held capture publishes the submission withheld, as `C-014` and `C-058` do, and the item is still `created`.
 
       One item's failure never fails the batch. A rejected item carries `outcome:"rejected"` and an `error` object with the same envelope as `C-001`.
 

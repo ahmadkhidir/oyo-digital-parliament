@@ -1,0 +1,1045 @@
+# C-095 — Assisted intake draft
+# HTTP/JSON contract: two Path Items, referenced by api/openapi.yaml.
+
+x-contract-id: "C-095"
+x-contract-status: "frozen"
+x-contract-entities: ["SubmissionDraft", "Member", "Ward", "Attachment"]
+x-contract-surface: "route-handler"
+x-contract-auth: "Staff session (ward_organiser)"
+x-contract-spec:
+  - "FEAT-004"
+  - "FEAT-015"
+  - "NFR-008"
+  - "NFR-027"
+  - "screens/14-assisted-intake.md"
+paths:
+  "/api/admin/intake/drafts":
+    post:
+      operationId: "reserveIntakeDraft"
+      summary: "Assisted intake draft create and resume"
+      description: |-
+          **Auth:** Staff session (ward_organiser)
+          **Surface:** Route handler `POST /api/admin/intake/drafts`
+          **Spec anchors:** FEAT-004, FEAT-015, NFR-008, NFR-027, `screens/14-assisted-intake.md`
+          **Authority:** Creates the private SubmissionDraft an assisted intake needs before a capture can be uploaded, or returns the live draft the same intake item already holds. The draft is attributed to the resident's Member: when `resident.memberId` names an account the draft is linked to it, and when it is null an organiser-attested Member is created in the Registered state exactly as `C-058` creates one, with `verificationMethod:"organiser_attestation"`, the organiser in `attestedById` and `attestedAt` set, so the resident is attributed from the draft onward and `C-058` attaches to that same Member rather than creating a second account. The draft is created `status:"draft"` with `wardStatus:"resolved"` for the organiser's ward. The intake screen calls it only after the consent statement has been read and the resident agreed; the assisted-recording consent itself is recorded by `C-058` before publication, and a draft with no recorded consent never publishes. The organiser is recorded as `recorderId`; the draft is owned by that organiser and reachable only through a staff session that holds its ward. The submission published from the draft keeps the Member as author and the organiser as recorder.
+
+          The draft is private: it never appears on the public record, in search, or in any read other than the organiser's own intake screen, no public reference is issued for it, and it is addressed only by its `sdr_` identifier. No resident name, telephone number or media content appears in a URL, a cache key, an analytics event or a log. Captures are uploaded against it through `C-094` under the same staff session; the draft's author and ward are the ownership check there. The draft expires thirty days after creation, and a draft past `expiresAt` is unknown to every interface and is discarded with each attachment it holds and each attachment's stored media and derived variants, on the rule `C-013` states for a discard. Discarding the draft never deletes the resident's account.
+
+          The call is idempotent on the intake item: the same `clientRecordId` returns the live draft with `meta.idempotentReplay:true` and never creates a second draft, so a retried or replayed reconnect leaves one draft per resident. The same `clientRecordId` carrying different resident details is refused rather than answered with the earlier draft, because it names a different person. A draft that has expired or been discarded is not returned; the intake is recorded again only under a new `clientRecordId`.
+
+          `VALIDATION_FAILED` with `fields` for `clientRecordId` (`REQUIRED`), `wardId` (`REQUIRED`), `resident.fullName` (`REQUIRED`, `TOO_LONG` at 160), `resident.telephoneNumber` (`REQUIRED`, `PATTERN_MISMATCH` outside E.164), `resident.displayName` (`REQUIRED`, `TOO_LONG` at 60), `resident.locale` (`ENUM_MISMATCH`), and `UNKNOWN_FIELD` for any other key. `POLICY_VIOLATION` with `cause:"WARD_NOT_AUTHORISED"` (the correct organiser's ward is named in `meta.authorisedWardIds`) or `cause:"TELEPHONE_NUMBER_REQUIRED"`. `NOT_FOUND` when `resident.memberId` or `wardId` does not exist. `CONFLICT_ALREADY_DECIDED` with `cause:"DUPLICATE_CLIENT_RECORD_ID"` when the item already holds a draft for a different resident. `UNAUTHENTICATED`, `FORBIDDEN_ROLE`, `RATE_LIMITED` and `SERVICE_DEGRADED` with `cause:"PRIMARY_WRITE_UNAVAILABLE"`, which leaves the intake queued on the device and retried with the same `clientRecordId`.
+      tags:
+        - "staff"
+      security:
+        - staffSession: []
+      parameters:
+        - in: "header"
+          name: "X-Correlation-Id"
+          required: false
+          schema:
+            type: "string"
+            pattern: "^req_[0-9A-Z]{4,32}$"
+          description: "Optional transport identifier; echoed unchanged and refused outside the pattern."
+        - in: "header"
+          name: "Idempotency-Key"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+          description: "Required on every state-changing call; a replay returns the recorded answer."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                clientRecordId:
+                  type: "string"
+                  description: "Contract field: the intake item's own identifier, scoped to the organiser, on which the draft is permanently idempotent."
+                wardId:
+                  $ref: "../../schemas/SubmissionDraft.json#/properties/wardId"
+                resident:
+                  type: "object"
+                  properties:
+                    fullName:
+                      $ref: "../../schemas/Member.json#/properties/fullName"
+                    telephoneNumber:
+                      $ref: "../../schemas/Member.json#/properties/telephoneNumber"
+                    displayName:
+                      $ref: "../../schemas/Member.json#/properties/displayName"
+                    locale:
+                      $ref: "../../schemas/Member.json#/properties/locale"
+                    memberId:
+                      anyOf:
+                        - $ref: "../../schemas/Member.json#/properties/id"
+                        - type: "null"
+                      description: "The resident's existing account; null when the resident has none and the organiser attests the account."
+                  required:
+                    - "fullName"
+                    - "telephoneNumber"
+                    - "displayName"
+                    - "locale"
+                  description: "Contract field: the resident the draft is attributed to, as the organiser captured it."
+              required:
+                - "clientRecordId"
+                - "wardId"
+                - "resident"
+              description: "The intake item and the resident it is recorded for."
+            examples:
+              request:
+                value:
+                  clientRecordId: "intake-2026-11-19-0042"
+                  wardId: "wrd_01J9Z5A1B2C3D4E5F6G7H8J9KM"
+                  resident:
+                    fullName: "Rukayat Bello"
+                    telephoneNumber: "+2348051234567"
+                    displayName: "Rukayat B."
+                    locale: "yo-NG"
+                    memberId: null
+      responses:
+        "201":
+          description: "Response 201"
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "object"
+                    properties:
+                      draft:
+                        type: "object"
+                        properties:
+                          id:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/id"
+                          status:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/status"
+                          wardId:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/wardId"
+                          authorId:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/authorId"
+                          recorderId:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/recorderId"
+                          createdAt:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/createdAt"
+                          expiresAt:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/expiresAt"
+                        description: "Contract field: the draft as this interface reports it, not the whole entity."
+                      account:
+                        type: "object"
+                        properties:
+                          created:
+                            type: "boolean"
+                            description: "Contract field: whether this call created the organiser-attested account."
+                          verificationMethod:
+                            $ref: "../../schemas/Member.json#/properties/verificationMethod"
+                        description: "Contract field: how the resident's account came to be, not the whole Member."
+                      resident:
+                        type: "object"
+                        properties:
+                          memberId:
+                            $ref: "../../schemas/Member.json#/properties/id"
+                          displayName:
+                            $ref: "../../schemas/Member.json#/properties/displayName"
+                          identityState:
+                            $ref: "../../schemas/Member.json#/properties/identityState"
+                        description: "Contract field: the resident summary the intake screen shows; never the real name or the number."
+                    description: "Response payload. Entity-defined properties are referenced from .contracts/schemas; other fields are this interface's own."
+                  meta:
+                    type: "object"
+                    properties:
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; this field is envelope, not entity data."
+                      asAt:
+                        type: "string"
+                        format: "date-time"
+                        description: "Transport-only; this field is envelope, not entity data."
+                      idempotentReplay:
+                        type: "boolean"
+                        description: "Transport-only; this field is envelope, not entity data."
+                    description: "Transport-only; this field is envelope, not entity data."
+              examples:
+                response1:
+                  value:
+                    data:
+                      draft:
+                        id: "sdr_01J9ZJ5P7Q9R1S3T5V7W9XY"
+                        status: "draft"
+                        wardId: "wrd_01J9Z5A1B2C3D4E5F6G7H8J9KM"
+                        authorId: "mbr_01J9ZJ3M5N7P9Q1R3S5T7V9WXY"
+                        recorderId: "stf_01J9Z4F2G4H6J8K1L3M5N7P9QR"
+                        createdAt: "2026-11-19T12:00:00Z"
+                        expiresAt: "2026-12-19T12:00:00Z"
+                      account:
+                        created: true
+                        verificationMethod: "organiser_attestation"
+                      resident:
+                        memberId: "mbr_01J9ZJ3M5N7P9Q1R3S5T7V9WXY"
+                        displayName: "Rukayat B."
+                        identityState: "registered"
+                    meta:
+                      correlationId: "req_01J9Z6M2V4"
+                      asAt: "2026-11-19T12:00:00Z"
+                      idempotentReplay: false
+        "200":
+          description: "The live draft this intake item already holds; a resume or a replay creates nothing."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  data:
+                    type: "object"
+                    properties:
+                      draft:
+                        type: "object"
+                        properties:
+                          id:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/id"
+                          status:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/status"
+                          wardId:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/wardId"
+                          authorId:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/authorId"
+                          recorderId:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/recorderId"
+                          createdAt:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/createdAt"
+                          expiresAt:
+                            $ref: "../../schemas/SubmissionDraft.json#/properties/expiresAt"
+                        description: "Contract field: the draft as this interface reports it, not the whole entity."
+                      account:
+                        type: "object"
+                        properties:
+                          created:
+                            type: "boolean"
+                            description: "Contract field: false on a resume, because this call created nothing."
+                          verificationMethod:
+                            $ref: "../../schemas/Member.json#/properties/verificationMethod"
+                        description: "Contract field: how the resident's account came to be, not the whole Member."
+                      resident:
+                        type: "object"
+                        properties:
+                          memberId:
+                            $ref: "../../schemas/Member.json#/properties/id"
+                          displayName:
+                            $ref: "../../schemas/Member.json#/properties/displayName"
+                          identityState:
+                            $ref: "../../schemas/Member.json#/properties/identityState"
+                        description: "Contract field: the resident summary the intake screen shows; never the real name or the number."
+                    description: "Response payload. Entity-defined properties are referenced from .contracts/schemas; other fields are this interface's own."
+                  meta:
+                    type: "object"
+                    properties:
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; this field is envelope, not entity data."
+                      asAt:
+                        type: "string"
+                        format: "date-time"
+                        description: "Transport-only; this field is envelope, not entity data."
+                      idempotentReplay:
+                        type: "boolean"
+                        description: "Transport-only; this field is envelope, not entity data."
+                    description: "Transport-only; this field is envelope, not entity data."
+              examples:
+                response1:
+                  value:
+                    data:
+                      draft:
+                        id: "sdr_01J9ZJ5P7Q9R1S3T5V7W9XY"
+                        status: "draft"
+                        wardId: "wrd_01J9Z5A1B2C3D4E5F6G7H8J9KM"
+                        authorId: "mbr_01J9ZJ3M5N7P9Q1R3S5T7V9WXY"
+                        recorderId: "stf_01J9Z4F2G4H6J8K1L3M5N7P9QR"
+                        createdAt: "2026-11-19T12:00:00Z"
+                        expiresAt: "2026-12-19T12:00:00Z"
+                      account:
+                        created: false
+                        verificationMethod: "organiser_attestation"
+                      resident:
+                        memberId: "mbr_01J9ZJ3M5N7P9Q1R3S5T7V9WXY"
+                        displayName: "Rukayat B."
+                        identityState: "registered"
+                    meta:
+                      correlationId: "req_01J9Z6M2V5"
+                      asAt: "2026-11-19T12:02:00Z"
+                      idempotentReplay: true
+        "400":
+          description: "VALIDATION_FAILED: The intake item or the resident details failed a stated rule; fields is populated."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+                properties:
+                  error:
+                    type: "object"
+                    properties:
+                      code:
+                        type: "string"
+                        enum:
+                          - "VALIDATION_FAILED"
+                      cause:
+                        type: "string"
+                        description: "Stable upper-snake token naming the specific reason."
+                      message:
+                        type: "string"
+                        description: "Human-readable explanation."
+                      fields:
+                        type: "object"
+                        description: "Present when validation is involved; maps a field path to a reason token."
+                        additionalProperties:
+                          type: "string"
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; C-001 correlation identifier."
+                      retryAfterSeconds:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on a refusal that carries a cooldown."
+                      attemptsRemaining:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on an attempt-limited refusal."
+                      meta:
+                        type: "object"
+                        additionalProperties: true
+                        description: "Transport-only; C-001 failure metadata."
+                    required:
+                      - "code"
+                required:
+                  - "error"
+        "401":
+          description: "UNAUTHENTICATED: No session, an expired session, or a second factor that lapsed."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+                properties:
+                  error:
+                    type: "object"
+                    properties:
+                      code:
+                        type: "string"
+                        enum:
+                          - "UNAUTHENTICATED"
+                      cause:
+                        type: "string"
+                        description: "Stable upper-snake token naming the specific reason."
+                      message:
+                        type: "string"
+                        description: "Human-readable explanation."
+                      fields:
+                        type: "object"
+                        description: "Present when validation is involved; maps a field path to a reason token."
+                        additionalProperties:
+                          type: "string"
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; C-001 correlation identifier."
+                      retryAfterSeconds:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on a refusal that carries a cooldown."
+                      attemptsRemaining:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on an attempt-limited refusal."
+                      meta:
+                        type: "object"
+                        additionalProperties: true
+                        description: "Transport-only; C-001 failure metadata."
+                    required:
+                      - "code"
+                required:
+                  - "error"
+        "403":
+          description: "FORBIDDEN_ROLE: The session role does not hold the permission this interface requires."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+                properties:
+                  error:
+                    type: "object"
+                    properties:
+                      code:
+                        type: "string"
+                        enum:
+                          - "FORBIDDEN_ROLE"
+                      cause:
+                        type: "string"
+                        description: "Stable upper-snake token naming the specific reason."
+                      message:
+                        type: "string"
+                        description: "Human-readable explanation."
+                      fields:
+                        type: "object"
+                        description: "Present when validation is involved; maps a field path to a reason token."
+                        additionalProperties:
+                          type: "string"
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; C-001 correlation identifier."
+                      retryAfterSeconds:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on a refusal that carries a cooldown."
+                      attemptsRemaining:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on an attempt-limited refusal."
+                      meta:
+                        type: "object"
+                        additionalProperties: true
+                        description: "Transport-only; C-001 failure metadata."
+                    required:
+                      - "code"
+                required:
+                  - "error"
+        "404":
+          description: "NOT_FOUND: The named ward or resident account does not exist."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+                properties:
+                  error:
+                    type: "object"
+                    properties:
+                      code:
+                        type: "string"
+                        enum:
+                          - "NOT_FOUND"
+                      cause:
+                        type: "string"
+                        description: "Stable upper-snake token naming the specific reason."
+                      message:
+                        type: "string"
+                        description: "Human-readable explanation."
+                      fields:
+                        type: "object"
+                        description: "Present when validation is involved; maps a field path to a reason token."
+                        additionalProperties:
+                          type: "string"
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; C-001 correlation identifier."
+                      retryAfterSeconds:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on a refusal that carries a cooldown."
+                      attemptsRemaining:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on an attempt-limited refusal."
+                      meta:
+                        type: "object"
+                        additionalProperties: true
+                        description: "Transport-only; C-001 failure metadata."
+                    required:
+                      - "code"
+                required:
+                  - "error"
+        "409":
+          description: "CONFLICT_ALREADY_DECIDED: The intake item already holds a draft for a different resident."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+                properties:
+                  error:
+                    type: "object"
+                    properties:
+                      code:
+                        type: "string"
+                        enum:
+                          - "CONFLICT_ALREADY_DECIDED"
+                      cause:
+                        type: "string"
+                        description: "Stable upper-snake token naming the specific reason."
+                      message:
+                        type: "string"
+                        description: "Human-readable explanation."
+                      fields:
+                        type: "object"
+                        description: "Present when validation is involved; maps a field path to a reason token."
+                        additionalProperties:
+                          type: "string"
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; C-001 correlation identifier."
+                      retryAfterSeconds:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on a refusal that carries a cooldown."
+                      attemptsRemaining:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on an attempt-limited refusal."
+                      meta:
+                        type: "object"
+                        additionalProperties: true
+                        description: "Transport-only; C-001 failure metadata."
+                    required:
+                      - "code"
+                required:
+                  - "error"
+        "422":
+          description: "POLICY_VIOLATION: The write is refused by product policy."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+                properties:
+                  error:
+                    type: "object"
+                    properties:
+                      code:
+                        type: "string"
+                        enum:
+                          - "POLICY_VIOLATION"
+                      cause:
+                        type: "string"
+                        description: "Stable upper-snake token naming the specific reason."
+                      message:
+                        type: "string"
+                        description: "Human-readable explanation."
+                      fields:
+                        type: "object"
+                        description: "Present when validation is involved; maps a field path to a reason token."
+                        additionalProperties:
+                          type: "string"
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; C-001 correlation identifier."
+                      retryAfterSeconds:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on a refusal that carries a cooldown."
+                      attemptsRemaining:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on an attempt-limited refusal."
+                      meta:
+                        type: "object"
+                        additionalProperties: true
+                        description: "Transport-only; C-001 failure metadata."
+                    required:
+                      - "code"
+                required:
+                  - "error"
+        "429":
+          description: "RATE_LIMITED: The caller reached the intake write cap; retryAfterSeconds is present."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+                properties:
+                  error:
+                    type: "object"
+                    properties:
+                      code:
+                        type: "string"
+                        enum:
+                          - "RATE_LIMITED"
+                      cause:
+                        type: "string"
+                        description: "Stable upper-snake token naming the specific reason."
+                      message:
+                        type: "string"
+                        description: "Human-readable explanation."
+                      fields:
+                        type: "object"
+                        description: "Present when validation is involved; maps a field path to a reason token."
+                        additionalProperties:
+                          type: "string"
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; C-001 correlation identifier."
+                      retryAfterSeconds:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on a refusal that carries a cooldown."
+                      attemptsRemaining:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on an attempt-limited refusal."
+                      meta:
+                        type: "object"
+                        additionalProperties: true
+                        description: "Transport-only; C-001 failure metadata."
+                    required:
+                      - "code"
+                required:
+                  - "error"
+        "503":
+          description: "SERVICE_DEGRADED: The primary store cannot take the draft; the intake stays queued on the device."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+                properties:
+                  error:
+                    type: "object"
+                    properties:
+                      code:
+                        type: "string"
+                        enum:
+                          - "SERVICE_DEGRADED"
+                      cause:
+                        type: "string"
+                        description: "Stable upper-snake token naming the specific reason."
+                      message:
+                        type: "string"
+                        description: "Human-readable explanation."
+                      fields:
+                        type: "object"
+                        description: "Present when validation is involved; maps a field path to a reason token."
+                        additionalProperties:
+                          type: "string"
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; C-001 correlation identifier."
+                      retryAfterSeconds:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on a refusal that carries a cooldown."
+                      attemptsRemaining:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on an attempt-limited refusal."
+                      meta:
+                        type: "object"
+                        additionalProperties: true
+                        description: "Transport-only; C-001 failure metadata."
+                    required:
+                      - "code"
+                required:
+                  - "error"
+  "/api/admin/intake/drafts/{draftId}":
+    delete:
+      operationId: "discardIntakeDraft"
+      summary: "Assisted intake draft discard"
+      description: |-
+          **Auth:** Staff session (ward_organiser)
+          **Surface:** Route handler `DELETE /api/admin/intake/drafts/{draftId}`
+          **Spec anchors:** FEAT-004, FEAT-015, `screens/14-assisted-intake.md`
+          **Authority:** Discards the organiser's own unpublished intake draft, for a resident who withdrew consent or one whose intake was abandoned before publication. The draft's attachments are discarded with it: each stored image or video and every derived variant is deleted, so an abandoned intake leaves no partial media behind and no attachment outlives its draft. Only an unpublished draft reaches here; media published with a submission is never discarded through this interface. The resident's account is not deleted.
+
+          The removal is idempotent: a repeat answers `204` and deletes nothing further. `NOT_FOUND` when the draft is unknown, expired, owned by another organiser, or aimed at a ward the organiser does not hold. `SERVICE_DEGRADED` with `cause:"MEDIA_STORAGE_UNAVAILABLE"` when the media store cannot complete the deletion; the draft and its attachments stay as they were and the discard is retried. `FORBIDDEN_ROLE` for a session without the ward organiser role.
+      tags:
+        - "staff"
+      security:
+        - staffSession: []
+      parameters:
+        - in: "path"
+          name: "draftId"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^sdr_[0-9A-Z]{4,26}$"
+          description: "The intake draft to discard; opaque, and never a resident's name or number."
+        - in: "header"
+          name: "X-Correlation-Id"
+          required: false
+          schema:
+            type: "string"
+            pattern: "^req_[0-9A-Z]{4,32}$"
+          description: "Optional transport identifier; echoed unchanged and refused outside the pattern."
+        - in: "header"
+          name: "Idempotency-Key"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+          description: "Required on every state-changing call; a replay returns the recorded answer."
+      responses:
+        "204":
+          description: "No body."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+        "401":
+          description: "UNAUTHENTICATED: No session, an expired session, or a second factor that lapsed."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+                properties:
+                  error:
+                    type: "object"
+                    properties:
+                      code:
+                        type: "string"
+                        enum:
+                          - "UNAUTHENTICATED"
+                      cause:
+                        type: "string"
+                        description: "Stable upper-snake token naming the specific reason."
+                      message:
+                        type: "string"
+                        description: "Human-readable explanation."
+                      fields:
+                        type: "object"
+                        description: "Present when validation is involved; maps a field path to a reason token."
+                        additionalProperties:
+                          type: "string"
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; C-001 correlation identifier."
+                      retryAfterSeconds:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on a refusal that carries a cooldown."
+                      attemptsRemaining:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on an attempt-limited refusal."
+                      meta:
+                        type: "object"
+                        additionalProperties: true
+                        description: "Transport-only; C-001 failure metadata."
+                    required:
+                      - "code"
+                required:
+                  - "error"
+        "403":
+          description: "FORBIDDEN_ROLE: The session role does not hold the permission this interface requires."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+                properties:
+                  error:
+                    type: "object"
+                    properties:
+                      code:
+                        type: "string"
+                        enum:
+                          - "FORBIDDEN_ROLE"
+                      cause:
+                        type: "string"
+                        description: "Stable upper-snake token naming the specific reason."
+                      message:
+                        type: "string"
+                        description: "Human-readable explanation."
+                      fields:
+                        type: "object"
+                        description: "Present when validation is involved; maps a field path to a reason token."
+                        additionalProperties:
+                          type: "string"
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; C-001 correlation identifier."
+                      retryAfterSeconds:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on a refusal that carries a cooldown."
+                      attemptsRemaining:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on an attempt-limited refusal."
+                      meta:
+                        type: "object"
+                        additionalProperties: true
+                        description: "Transport-only; C-001 failure metadata."
+                    required:
+                      - "code"
+                required:
+                  - "error"
+        "404":
+          description: "NOT_FOUND: The addressed draft does not exist for this caller."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+                properties:
+                  error:
+                    type: "object"
+                    properties:
+                      code:
+                        type: "string"
+                        enum:
+                          - "NOT_FOUND"
+                      cause:
+                        type: "string"
+                        description: "Stable upper-snake token naming the specific reason."
+                      message:
+                        type: "string"
+                        description: "Human-readable explanation."
+                      fields:
+                        type: "object"
+                        description: "Present when validation is involved; maps a field path to a reason token."
+                        additionalProperties:
+                          type: "string"
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; C-001 correlation identifier."
+                      retryAfterSeconds:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on a refusal that carries a cooldown."
+                      attemptsRemaining:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on an attempt-limited refusal."
+                      meta:
+                        type: "object"
+                        additionalProperties: true
+                        description: "Transport-only; C-001 failure metadata."
+                    required:
+                      - "code"
+                required:
+                  - "error"
+        "503":
+          description: "SERVICE_DEGRADED: The media store is unavailable and the discard did not complete."
+          headers:
+            RateLimit-Limit:
+              description: "The bucket cap for this caller."
+              schema:
+                type: "integer"
+            RateLimit-Remaining:
+              description: "Requests remaining in the window."
+              schema:
+                type: "integer"
+            RateLimit-Reset:
+              description: "Epoch seconds when the window resets."
+              schema:
+                type: "integer"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                description: "C-001 failure envelope. Transport-only structure; see .contracts/lib/C-001-shared-request-response-and-failure-conventions.md."
+                properties:
+                  error:
+                    type: "object"
+                    properties:
+                      code:
+                        type: "string"
+                        enum:
+                          - "SERVICE_DEGRADED"
+                      cause:
+                        type: "string"
+                        description: "Stable upper-snake token naming the specific reason."
+                      message:
+                        type: "string"
+                        description: "Human-readable explanation."
+                      fields:
+                        type: "object"
+                        description: "Present when validation is involved; maps a field path to a reason token."
+                        additionalProperties:
+                          type: "string"
+                      correlationId:
+                        type: "string"
+                        description: "Transport-only; C-001 correlation identifier."
+                      retryAfterSeconds:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on a refusal that carries a cooldown."
+                      attemptsRemaining:
+                        type: "integer"
+                        minimum: 0
+                        description: "Present on an attempt-limited refusal."
+                      meta:
+                        type: "object"
+                        additionalProperties: true
+                        description: "Transport-only; C-001 failure metadata."
+                    required:
+                      - "code"
+                required:
+                  - "error"
