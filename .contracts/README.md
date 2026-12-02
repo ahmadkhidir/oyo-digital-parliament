@@ -8,10 +8,10 @@ One interface, one file, named `C-###-<slug>.<ext>`. The format follows the surf
 3.1 for HTTP/JSON, structured markdown for a library or a CLI surface. `AGENTS.md` carries the profile
 rules, the status vocabulary, the lifecycle and the conformance commands.
 
-`schemas/<Entity>.json` holds the 32 entity schemas emitted from `docs/OyoDigitalParliament/schema.md`.
+`schemas/<Entity>.json` holds the 33 entity schemas emitted from `docs/OyoDigitalParliament/schema.md`.
 They are generated: regenerate with `scaffold.mjs entities --emit` and never edit one by hand.
 
-**Contract version:** 2.8.0
+**Contract version:** 2.9.0
 
 ## Version history
 
@@ -41,6 +41,7 @@ later correction is a new row rather than an edit to an older one.
 | 2.6.0 | Gives the decision queue its own state. `C-040` gains `awaiting` — every submission that still owes an answer, with due and overdue work together and decided, out-of-area, withdrawn and legally withheld submissions left out — and makes it the state the queue opens on, so a screen no longer has to reach for `all` and list decided work beside it. `all` keeps its meaning as the explicit history view. `C-040` carries `frozen-revision-1`. No other field, status code, error code or behaviour changed. |
 | 2.7.0 | States that search returns the submission's current status. `C-038` now guarantees a decision publication (`C-043`) or revision (`C-044`) refreshes the submission's search document inside its own transaction from the authoritative submission, so a decided submission never remains `awaiting_decision` in a result. Drops the `screens/08-commitment-register.md` anchor, which declares no search control, and keeps `screens/01-record-home.md`, which declares it. `C-038` carries `frozen-revision-1`. No field, status code, error code or behaviour changed. |
 | 2.8.0 | States the submission record's degraded read truthfully. `C-023` answers `SERVICE_DEGRADED` with `cause:"SUBMISSION_STORE_UNAVAILABLE"` when the primary store cannot be read, and drops the claim that the last rendered page is served from a `READ_CACHE` with its `asAt`: the deployable exposes no page-cache producer for the record read, so no stale page is held to serve. Names the primary store as the record's source and keeps the held or taken-down `200`. `C-023` carries `frozen-revision-1`. No other field, status code, error code or behaviour changed. |
+| 2.9.0 | Carries evidence attachments through the record and the legal boundaries. Adds `C-094` — upload, processing state, removal and the authorised media read — with the `att_` attachment identifier, the accepted formats and limits, idempotent upload, processing and scan states, and the refusal codes; `C-001` records the `att` prefix. `C-014` names the attachments on publication, refuses an undescribed, unprocessed or unscanned one, and creates a scan-held submission withheld; `C-023` returns the attachments and their same-origin media paths, and returns none for a withheld or taken-down submission; `C-054` withholds, takes down and restores the whole submission with its media and records a legal-duty media deletion in `mediaDeletedAt`; `C-067` copies media into an export, discards a member's draft media, and retains published media with the submission on deletion; `C-075` invalidates media and thumbnail entries; `C-076` carries the author's media notice; `C-089` names EVT-049 to EVT-053; `C-090` records media acceptance, the scan hold and the legal-duty deletion. `C-001`, `C-023`, `C-089` and `C-090` carry `frozen-revision-2`; `C-014`, `C-054`, `C-067`, `C-075` and `C-076` carry `frozen-revision-1`; `C-094` is frozen. No other field, status code, error code or behaviour changed. |
 
 ## Profiles in use
 
@@ -147,3 +148,4 @@ later correction is a new row rather than an edit to an older one.
 | C-090 | Audit event envelope | Internal RPC | AuditEvent | [C-090-audit-event-envelope.md](lib/C-090-audit-event-envelope.md) |
 | C-091 | Operational health probes | Operational probe | — | [C-091-operational-health-probes.yaml](api/paths/C-091-operational-health-probes.yaml) |
 | C-093 | Staff credential and second-factor reset | Staff session action | StaffUser, StaffCredential | [C-093-staff-credential-and-second-factor-reset.md](lib/C-093-staff-credential-and-second-factor-reset.md) |
+| C-094 | Evidence attachment upload and processing | Member, staff and public HTTP | Attachment, SubmissionDraft, Submission | [C-094-evidence-attachment-upload-and-processing.yaml](api/paths/C-094-evidence-attachment-upload-and-processing.yaml) |

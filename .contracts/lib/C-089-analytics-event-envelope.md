@@ -1,6 +1,6 @@
 ---
 id: C-089
-status: frozen-revision-1
+status: frozen-revision-2
 surface: rpc
 entities: []
 ---
@@ -13,7 +13,7 @@ entities: []
 
 **Surface:** Internal RPC `analytics.emit`
 
-**Spec anchors:** EVT-001–EVT-048, `analytics.md`, NFR-040, NFR-045
+**Spec anchors:** EVT-001–EVT-053, FEAT-015, `analytics.md`, NFR-040, NFR-045
 
 **Authority:** Carries product events to the analytics platform. No event carries a name, a telephone number, a ward description or any free text. `user_id` is pseudonymous and absent before registration. No optional analytics exists, so no event is consent-gated, and the privacy notice says so in those words. Raw events are retained 26 months and then aggregated; a deletion request replaces `user_id` with a non-reversible token so historical counts survive.
 
@@ -36,6 +36,8 @@ entities: []
 ```
 
 Common properties on every event are exactly `event_id`, `occurred_at`, `user_id`, `anonymous_id`, `session_id`, `platform`, `app_version`, `locale`, with `correlation_id` required on the four model events and on any failure event. Each `event_name` is one of the EVT-### names and carries only the key properties tabulated for it in `analytics.md`. Field names here are the `analytics.md` spelling in lower snake case throughout: `event_name`, `correlation_id`, `user_id`. `C-077`, the boundary that carries this envelope, accepts no other spelling and keeps no camel-case alias, so the tabulated name is the only name an emitter can send.
+
+EVT-049 to EVT-053 carry only the keys `analytics.md` tabulates for each: `attachment_kind`, `content_type`, `byte_size_band`, `duration_seconds`, `position`, `match_class`, `reason_category`, `case_type` and `days_withheld`. `match_class`, `reason_category` and `case_type` are enum tokens, not prose. No media event carries media content, a filename, a storage reference, alt text, a caption, a checksum or a public note.
 
 A scheduled run has no member or staff identity. Its envelope carries `user_id: null` and sets `anonymous_id` to the run's opaque `sys_` subject, which names no person, joins no member and is never a member or staff identifier. `C-001` records the `sys_` prefix.
 

@@ -1,6 +1,6 @@
 ---
 id: C-001
-status: frozen-revision-1
+status: frozen-revision-2
 surface: cross-cutting
 entities: []
 ---
@@ -71,8 +71,9 @@ This table is the complete record. Every kind that carries an identifier appears
 | `ntc` | PublicNotice | `cus` | Custodian | `usr` | Analytics user |
 | `tok` | Pseudonym token | `qwr` | Queued write | `cur` | Pagination cursor |
 | `req` | Request correlation identifier | `scd` | StaffCredential | `sys` | System actor |
+| `att` | Attachment | | | | |
 
-`evt_` names an emitted analytics event (`C-089`), `qwr_` a durably queued write (`C-001`), `cur_` a page cursor, `req_` a request correlation identifier, and `sys_` the system actor a scheduled job acts as and the opaque subject a system event is filed under (`C-089`, `C-090`), so those five are identifier kinds rather than stored record entities; every other row names a record. A cursor, a queued-write identifier and an event identifier carry bodies of the same form as a record identifier and are equally opaque. A `sys_` identifier names no person, and no member or staff identifier may use that prefix.
+`att_` names an Attachment, whether it is held with an unpublished draft or published with its submission. `evt_` names an emitted analytics event (`C-089`), `qwr_` a durably queued write (`C-001`), `cur_` a page cursor, `req_` a request correlation identifier, and `sys_` the system actor a scheduled job acts as and the opaque subject a system event is filed under (`C-089`, `C-090`), so those five are identifier kinds rather than stored record entities; every other row names a record. A cursor, a queued-write identifier and an event identifier carry bodies of the same form as a record identifier and are equally opaque. A `sys_` identifier names no person, and no member or staff identifier may use that prefix.
 
 ## Response 200 (read envelope)
 

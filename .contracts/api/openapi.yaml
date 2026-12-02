@@ -40,6 +40,12 @@ paths:
     $ref: "./paths/C-010-ward-candidate-suggestion.yaml"
   "/api/submission-drafts/{draftId}":
     $ref: "./paths/C-013-submission-draft-discard.yaml"
+  "/api/submission-drafts/{draftId}/attachments":
+    $ref: "./paths/C-094-evidence-attachment-upload-and-processing.yaml#/paths/~1api~1submission-drafts~1{draftId}~1attachments"
+  "/api/submission-drafts/{draftId}/attachments/{attachmentId}":
+    $ref: "./paths/C-094-evidence-attachment-upload-and-processing.yaml#/paths/~1api~1submission-drafts~1{draftId}~1attachments~1{attachmentId}"
+  "/api/attachments/{attachmentId}":
+    $ref: "./paths/C-094-evidence-attachment-upload-and-processing.yaml#/paths/~1api~1attachments~1{attachmentId}"
   "/api/submissions/similar":
     $ref: "./paths/C-016-similar-submission-suggestion.yaml"
   "/api/submissions/{reference}/backing":
