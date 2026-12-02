@@ -319,6 +319,7 @@ describe('the discussion (screens/07-submission-detail.md)', () => {
     expect(view.empty).toBe(true);
     expect(view.locked).toBe(true);
     expect(view.moreHref).toBeNull();
+    expect(view.relationFailed).toBe(false);
   });
 
   it('renders a comment with its author and date', () => {
@@ -345,6 +346,135 @@ describe('the discussion (screens/07-submission-detail.md)', () => {
     );
     expect(view.comments[0]?.body).toContain('our street');
     expect(view.comments[0]?.byline).toContain('Bola T.');
+    expect(view.comments[0]?.state).toBe('published');
+    expect(view.comments[0]?.note).toBeNull();
     expect(view.moreHref).toBe('/s/ODP-004821?c=cur_01J9Z');
+  });
+
+  it('marks a restored comment with the removed-and-restored note', () => {
+    const view = discussionView(
+      COPY,
+      'en-NG',
+      {
+        ...record(),
+        discussion: {
+          locked: false,
+          comments: [
+            {
+              id: 'cmt_restored',
+              body: 'The tender was never advertised.',
+              authorDisplayName: 'Bola T.',
+              status: 'restored',
+              createdAt: '2026-11-19T08:00:00Z',
+            },
+          ],
+          nextCursor: null,
+        },
+      },
+      null,
+    );
+    expect(view.comments[0]?.state).toBe('restored');
+    expect(view.comments[0]?.note).toBe(COPY.discussion.notes.restored);
+  });
+
+  it('offers withdrawal only on the viewer’s own published comment', () => {
+    const relation = { own: new Set(['cmt_01']), hidden: [] };
+    const view = discussionView(
+      COPY,
+      'en-NG',
+      {
+        ...record(),
+        discussion: {
+          locked: false,
+          comments: [
+            {
+              id: 'cmt_01',
+              body: 'The same is true on our street.',
+              authorDisplayName: 'Bola T.',
+              status: 'published',
+              createdAt: '2026-11-19T08:00:00Z',
+            },
+          ],
+          nextCursor: null,
+        },
+      },
+      null,
+      relation,
+    );
+    expect(view.comments[0]?.own).toBe(true);
+    expect(view.comments[0]?.withdrawable).toBe(true);
+    expect(view.comments[0]?.appealable).toBe(false);
+  });
+
+  it('merges the author’s removed, held and withdrawn comments by their instant', () => {
+    const view = discussionView(
+      COPY,
+      'en-NG',
+      {
+        ...record(),
+        discussion: {
+          locked: false,
+          comments: [
+            {
+              id: 'cmt_public',
+              body: 'A public comment.',
+              authorDisplayName: 'Bola T.',
+              status: 'published',
+              createdAt: '2026-11-20T08:00:00Z',
+            },
+          ],
+          nextCursor: null,
+        },
+      },
+      null,
+      {
+        own: new Set(['cmt_public']),
+        hidden: [
+          {
+            id: 'cmt_removed',
+            body: 'A removed comment.',
+            createdAt: '2026-11-19T08:00:00Z',
+            status: 'removed',
+            removal: { code: 'R-02', text: 'No named allegations.', reason: 'Names a person.' },
+          },
+          {
+            id: 'cmt_held',
+            body: 'A held comment.',
+            createdAt: '2026-11-21T08:00:00Z',
+            status: 'held_for_legal',
+            removal: null,
+          },
+          {
+            id: 'cmt_withdrawn',
+            body: 'A withdrawn comment.',
+            createdAt: '2026-11-18T08:00:00Z',
+            status: 'withdrawn',
+            removal: null,
+          },
+        ],
+      },
+    );
+
+    expect(view.comments.map((comment) => comment.state)).toEqual([
+      'held',
+      'published',
+      'removed',
+      'withdrawn',
+    ]);
+    const removed = view.comments.find((comment) => comment.id === 'cmt_removed');
+    expect(removed?.appealable).toBe(true);
+    expect(removed?.removal?.code).toBe('R-02');
+    expect(view.comments.find((comment) => comment.id === 'cmt_held')?.note).toBe(
+      COPY.discussion.notes.held,
+    );
+    expect(view.comments.find((comment) => comment.id === 'cmt_withdrawn')?.note).toBe(
+      COPY.discussion.notes.withdrawn,
+    );
+  });
+
+  it('says the viewer’s own state could not be read rather than pretending it is empty', () => {
+    const view = discussionView(COPY, 'en-NG', record(), null, null);
+    expect(view.relationFailed).toBe(true);
+    expect(view.empty).toBe(true);
   });
 });

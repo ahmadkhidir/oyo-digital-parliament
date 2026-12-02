@@ -632,10 +632,83 @@ export const yoNG: Messages = {
     },
     discussion: {
       heading: 'Ìjíròrò',
+      intro:
+        'Àwọn òfin tí a tẹ̀ jáde ni ó ń ṣàkóso ìjíròrò. A gbà àtakò sí ìpolongo àti àwọn ìpinnu rẹ̀; a kò gbà ìfipá, ìhalẹ̀ àti ẹ̀sùn tí a kò jẹ́rìí rẹ̀ sí àwọn ènìyàn tí a dárúkọ.',
       empty: 'Kò tíì sí ọ̀rọ̀ tí a gbé kalẹ̀ lórí ìfilọ́lẹ̀ yìí.',
       locked: 'A ti ti ìjíròrò lórí ìfilọ́lẹ̀ yìí.',
       byline: '{name} ní {date}',
+      bylineSelf: 'Ìwọ ní {date}',
       more: 'Ọ̀rọ̀ mìíràn',
+      relationFailed:
+        'A kò lè gbé àwọn ọ̀rọ̀ rẹ wá ní báyìí. Ìjíròrò gbogbo ènìyàn ni a fi hàn ní ìsàlẹ̀.',
+      heldHeading: 'A dá a dúró fún ìṣàyẹ̀wò òfin',
+      notes: {
+        restored: 'A yọ ọ̀rọ̀ yìí kúrò, a sì ti dá a padà.',
+        held: 'A dá ọ̀rọ̀ yìí dúró fún ìṣàyẹ̀wò òfin. Kò ní farahàn sí ẹlòmíràn títí ìṣàyẹ̀wò náà yóò fi pinnu.',
+        withdrawn: 'O fa ọ̀rọ̀ yìí lẹ́yìn. Àwọn ìdáhùn tó wà lábẹ́ rẹ̀ ṣì wà ní kíkà.',
+      },
+      form: {
+        label: 'Dáhùn',
+        hint: 'Jẹ́ kí ó dá lórí ọ̀ràn náà. Àwọn ọ̀rọ̀ tí ó dárúkọ ènìyàn tàbí ilé-iṣẹ́ nínú ẹ̀sùn ni a máa dá dúró fún ìṣàyẹ̀wò òfin kí wọ́n tó farahàn.',
+        submit: 'Gbé ọ̀rọ̀ kalẹ̀',
+        namedEntityLabel: 'Ọ̀rọ̀ yìí dárúkọ ènìyàn tàbí ilé-iṣẹ́',
+        namedEntityHint: 'Bí ó bá rí bẹ́ẹ̀, a máa dá ọ̀rọ̀ náà dúró fún ìṣàyẹ̀wò òfin kí ó tó farahàn.',
+      },
+      withdraw: {
+        control: 'Fa ọ̀rọ̀ náà lẹ́yìn',
+        hint: 'Ọ̀rọ̀ náà máa wà nínú ìwé ìṣirò, a ó sì fi hàn pé o ti fagi lé e. Àwọn ìdáhùn rẹ̀ ṣì wà ní kíkà.',
+      },
+      removal: {
+        heading: 'A yọ ọ̀rọ̀ yìí kúrò',
+        rule: 'Òfin {code}: {text}',
+        noRule: 'A kò tọ́ka òfin kankan fún ìyọkúrò yìí, nítorí náà a ti rán an lọ fún àyẹ̀wò.',
+        reason: 'Ìdí olùṣàkóso: {reason}',
+      },
+      report: {
+        control: 'Ṣe ìròyìn',
+        submissionControl: 'Ṣe ìròyìn ìfilọ́lẹ̀ yìí',
+        commentControl: 'Ṣe ìròyìn ọ̀rọ̀ yìí',
+        hint: 'Ìròyìn máa ń béèrè lọ́wọ́ olùṣàyẹ̀wò òfin láti wo èyí. Kò yí ìfilọ́lẹ̀ náà, ipò rẹ̀ tàbí ìkàwé rẹ̀ padà.',
+        reasonLabel: 'Kí ló fà á tí èyí fi nílò àyẹ̀wò òfin?',
+        reasonHint: 'Sọ ohun tó jẹ́ ìṣòro. Má ṣe tún orúkọ tàbí ẹ̀sùn tí o ń ròyìn sọ.',
+        submit: 'Fi ìròyìn ránṣẹ́',
+        errors: {
+          invalid: 'Yẹ ìròyìn náà wò kí o tó fi ránṣẹ́.',
+          hold: 'Ẹjọ́ òfin ti ṣí fún nkan yìí. A máa wo ó ní {date}.',
+          holdUnknown: 'Ẹjọ́ òfin ti ṣí fún nkan yìí.',
+          limited: 'Ọ̀pọ̀ ìròyìn lónìí. Gbìyànjú lẹ́ẹ̀kan sí i ní {wait}.',
+          failed: 'A kò fi ìròyìn rẹ ránṣẹ́. Kò sí ohun tó yí padà; gbìyànjú lẹ́ẹ̀kan sí i.',
+        },
+      },
+      appeal: {
+        control: 'Ẹjọ́ ìyọkúrò yìí',
+        hint: 'Olùṣàyẹ̀wò òde máa pinnu láàárín ọjọ́ márùn-ún. Ìpolongo kò lè yí ìdápadà padà.',
+        reasonLabel: 'Kí ló fà á tí a fi gbọdọ̀ dá ọ̀rọ̀ yìí padà?',
+        reasonHint: 'Tọ́ka sí òfin tàbí apá ọ̀rọ̀ rẹ tí ìyọkúrò náà ṣe àṣìṣe lórí.',
+        submit: 'Fi ẹjọ́ ránṣẹ́',
+        errors: {
+          invalid: 'Yẹ ẹjọ́ náà wò kí o tó fi ránṣẹ́.',
+          forbidden: 'Olùkọ̀wé nìkan ló lè ṣe ẹjọ́ ìyọkúrò yìí.',
+          notRemoved: 'A kò yọ ọ̀rọ̀ yìí kúrò, nítorí náà kò sí ohun tí a lè ṣe ẹjọ́ lé lórí.',
+          open: 'Ẹjọ́ rẹ ti wà lọ́wọ́ olùṣàyẹ̀wò.',
+          decided: 'A ti ṣe ẹjọ́ ìyọkúrò yìí tẹ́lẹ̀.',
+          failed: 'A kò fi ẹjọ́ rẹ ránṣẹ́. Kò sí ohun tó yí padà; gbìyànjú lẹ́ẹ̀kan sí i.',
+        },
+      },
+      errors: {
+        invalid: 'A kò gbé ọ̀rọ̀ rẹ kalẹ̀. Yẹ àpótí tó wà nísàlẹ̀ wò.',
+        locked: 'A ti ti ìjíròrò yìí, nítorí náà a kò lè gbé ọ̀rọ̀ tuntun kalẹ̀.',
+        submissionWithdrawn: 'Olùkọ̀wé fagi lé ìfilọ́lẹ̀ yìí, nítorí náà a ti ti ìjíròrò rẹ̀.',
+        limited: 'Ọ̀pọ̀ ọ̀rọ̀ lónìí. Gbìyànjú lẹ́ẹ̀kan sí i ní {wait}.',
+        failed: 'A kò gbé ọ̀rọ̀ rẹ kalẹ̀. Kò sí ohun tó yí padà; gbìyànjú lẹ́ẹ̀kan sí i.',
+        withdrawForbidden: 'Olùkọ̀wé nìkan ló lè fa ọ̀rọ̀ yìí lẹ́yìn.',
+        withdrawRemoved:
+          'Ọ̀rọ̀ tí a yọ kúrò ni a máa ṣe ẹjọ́ lé lórí fún olùṣàyẹ̀wò òde; a kò lè fagi lé e.',
+        withdrawAlready: 'A ti fa ọ̀rọ̀ yẹn lẹ́yìn tẹ́lẹ̀.',
+        withdrawHold:
+          'Ọ̀rọ̀ yìí wà lábẹ́ ìṣàyẹ̀wò òfin. A lè fagi lé e nígbà tí a bá pinnu, ní {date}.',
+        withdrawFailed: 'A kò fa ọ̀rọ̀ rẹ lẹ́yìn. Kò sí ohun tó yí padà; gbìyànjú lẹ́ẹ̀kan sí i.',
+      },
     },
     withdrawSubmission: {
       heading: 'Fa ìfilọ́lẹ̀ yìí lẹ́yìn',
@@ -648,6 +721,13 @@ export const yoNG: Messages = {
       backingWithdrawn: 'A ti yọ àtìlẹ́yìn rẹ. Ìkàwé náà ti dín kù ní ọ̀kan.',
       submissionWithdrawn:
         'A ti fagi lé ìfilọ́lẹ̀ náà. Àwọn àtìlẹ́yìn rẹ̀ àti ìlérí kankan ṣì wà nínú ìwé ìṣirò.',
+      commentPosted: 'A ti gbé ọ̀rọ̀ rẹ kalẹ̀.',
+      commentHeld:
+        'A dá ọ̀rọ̀ rẹ dúró fún ìṣàyẹ̀wò òfin. Kò ní farahàn sí ẹlòmíràn títí ìṣàyẹ̀wò náà yóò fi pinnu.',
+      commentQueued: 'A ti fi ọ̀rọ̀ rẹ pamọ́, yóò sì farahàn lọ́nà àìpẹ́. Kò sí ohun tí o kọ tí ó sọnù.',
+      commentWithdrawn: 'A ti fa ọ̀rọ̀ rẹ lẹ́yìn. Àwọn ìdáhùn rẹ̀ ṣì wà ní kíkà.',
+      reportSent: 'A ti fi ìròyìn rẹ ránṣẹ́. Olùṣàyẹ̀wò òfin yóò rí i.',
+      appealSent: 'A ti fi ẹjọ́ rẹ ránṣẹ́. Olùṣàyẹ̀wò òde máa pinnu láàárín ọjọ́ márùn-ún.',
     },
     errors: {
       session: 'Ìpàdé rẹ ti parí. Wọlé lẹ́ẹ̀kan sí i kí o tó lè kópa.',
@@ -667,10 +747,17 @@ export const yoNG: Messages = {
       withdrawHold:
         'Ìfilọ́lẹ̀ yìí wà lábẹ́ ìṣàyẹ̀wò òfin. A lè fagi lé e nígbà tí a bá pinnu, ní {date}.',
       withdrawFailed: 'A kò fagi lé ìfilọ́lẹ̀ náà. Kò sí ohun tó yí padà; gbìyànjú lẹ́ẹ̀kan sí i.',
+      fields: {
+        required: 'Kọ ohun kan kí o tó fi ránṣẹ́.',
+        tooShort: 'Kọ sí i díẹ̀ sí i.',
+        tooLong: 'Èyí gùn ju bí àpótí náà ṣe gbà lọ.',
+        check: 'Yẹ àpótí yìí wò.',
+      },
     },
     signIn: {
       heading: 'Wọlé kí o tó kópa',
       backThis: 'Wọlé kí o tó ṣe àtìlẹ́yìn fún ìfilọ́lẹ̀ yìí.',
+      discussion: 'Wọlé kí o tó gbé ọ̀rọ̀ kalẹ̀ tàbí ṣe ìròyìn.',
       continue: 'Tẹ̀síwájú láti wọlé',
       dismiss: 'Padà sí kíkà',
     },

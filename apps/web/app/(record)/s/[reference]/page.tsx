@@ -1,7 +1,8 @@
 /**
  * Submission Detail - `docs/OyoDigitalParliament/screens/07-submission-detail.md`, wired to
- * `C-023` (the public record read), `C-015` (withdrawal), `C-017` (backing) and `C-018` (backing
- * withdrawal).
+ * `C-023` (the public record read), `C-015` (withdrawal), `C-017` (backing), `C-018` (backing
+ * withdrawal), `C-019` (comment publication), `C-020` (comment withdrawal), `C-021` (appeal) and
+ * `C-022` (content report).
  *
  * The screen states resolve on the server wherever a datum decides them:
  *
@@ -15,9 +16,21 @@
  * - **Withheld** - the legal note and no body text; the record stays in the ledger.
  * - **Withdrawn** - the withdrawal note and the backings the submission gathered.
  * - **Thread locked / No comments yet** - the discussion's own states.
- * - **Signed out** - the discussion stays readable; Back this opens the sign-in prompt.
+ * - **Discussion** - the public thread, plus the author's own removed, held and withdrawn comments,
+ *   because `FEAT-006` makes a removal visible in the author's view and `FEAT-014` keeps a held
+ *   comment there. A removed comment cites its rule and offers the appeal; a restored comment says
+ *   it was removed and restored.
+ * - **Signed out** - the discussion stays readable; Back this, Post comment and Report open the
+ *   sign-in prompt.
  * - **Error** - a read that could not answer renders a retry, never a decision without its
  *   submission.
+ *
+ * `C-020` also defines a route handler at `DELETE /api/comments/{commentId}`. That handler is not
+ * part of this task's owned paths and is reported to the coordinator; the screen's withdrawal action
+ * carries the same authority and failure codes so the screen itself is complete. The moderation
+ * routing capability (`C-081`) is not wired into this page; a comment is held through the author's
+ * own declaration, which `C-019` names, and the model's advisory label stays off until its
+ * evaluation passes.
  *
  * The screen files' Loading state is deliberately not a route `loading.tsx`: a streamed segment
  * delivers the record inside a hidden boundary that only scripting reveals, and this public record
@@ -27,9 +40,9 @@
  * The absence of the boundaried skeleton is reported to the coordinator against the screen's state
  * table.
  *
- * The public record is read through `C-023`; the viewer's own relation - author, or backing state -
- * is read through the member's own `C-032`, because the public contract carries neither. No member
- * identifier, name or ward description enters the address.
+ * The public record is read through `C-023`; the viewer's own relation - author, backing state and
+ * own comments - is read through the member's own `C-032`, because the public contract carries
+ * neither. No member identifier, name or ward description enters the address.
  */
 import { randomUUID } from 'node:crypto';
 import type { Metadata } from 'next';
@@ -40,11 +53,21 @@ import { interpolate } from '../../../../lib/i18n/format';
 import { resolveLocale } from '../../../../lib/i18n/locale';
 import { getMessages, type LaunchLocale } from '../../../../messages';
 import { presentedMemberSessionToken } from '../../../../lib/session/session-cookies';
-import { backSubmissionAction, withdrawBackingAction, withdrawSubmissionAction } from './actions';
+import {
+  appealRemovalAction,
+  backSubmissionAction,
+  postCommentAction,
+  reportContentAction,
+  withdrawBackingAction,
+  withdrawCommentAction,
+  withdrawSubmissionAction,
+} from './actions';
+import { isEchoKey, readEcho } from './_lib/echo';
 import { noticeForOutcome } from './_lib/outcome';
 import {
   getDetailRuntime,
   readDetailRecord,
+  readDiscussionRelation,
   readViewerState,
   readWardNames,
   resolveDetailSession,
@@ -149,6 +172,25 @@ export default async function SubmissionDetailPage({
   const moreHref =
     nextCursor === null ? null : `/s/${reference}?c=${encodeURIComponent(nextCursor)}`;
 
+  // `C-023` carries neither the viewer's authorship nor the author-only comment states; the
+  // relation is read beside it and never widens the public contract. A failed read leaves the
+  // public thread intact and says so.
+  const relation =
+    session.kind === 'member'
+      ? await readDiscussionRelation(
+          runtime,
+          session.member.id,
+          record.submission.id,
+          record.discussion.comments.map((comment) => comment.id),
+        )
+      : undefined;
+
+  const echoKey = queryValue(query, 'ce');
+  const echo =
+    session.kind === 'member' && isEchoKey(echoKey)
+      ? await readEcho(runtime.platform.cache, echoKey, session.member.id)
+      : null;
+
   const rawReview = queryValue(query, 'r');
   const reviewDate =
     rawReview !== null && INSTANT.test(rawReview) ? formatRecordDate(locale, rawReview) : null;
@@ -165,20 +207,47 @@ export default async function SubmissionDetailPage({
     session.member.wardStatus === 'resolved' &&
     session.member.wardId !== undefined;
 
+  const view = buildDetailView(messages, locale, record, wardNames, moreHref, relation);
+
+  // One key per form instance: a shared key would be refused as a reused payload when two comments
+  // on the same page are reported with different reasons (`C-001`).
+  const report = new Map<string, string>();
+  const appeal = new Map<string, string>();
+  const withdrawComment = new Map<string, string>();
+  for (const comment of view.discussion.comments) {
+    if (comment.reportable) report.set(comment.id, randomUUID());
+    if (comment.appealable) appeal.set(comment.id, randomUUID());
+    if (comment.withdrawable) withdrawComment.set(comment.id, randomUUID());
+  }
+
   return (
     <SubmissionDetailScreen
       messages={messages}
-      view={buildDetailView(messages, locale, record, wardNames, moreHref)}
+      view={view}
       actions={{
         back: backSubmissionAction,
         unback: withdrawBackingAction,
         withdrawSubmission: withdrawSubmissionAction,
+        postComment: postCommentAction,
+        withdrawComment: withdrawCommentAction,
+        reportContent: reportContentAction,
+        appealRemoval: appealRemovalAction,
       }}
       notice={notice}
       signedIn={signedIn}
       wardResolved={wardResolved}
       viewer={viewer}
-      idempotency={{ back: randomUUID(), unback: randomUUID(), withdraw: randomUUID() }}
+      echo={echo}
+      idempotency={{
+        back: randomUUID(),
+        unback: randomUUID(),
+        withdraw: randomUUID(),
+        comment: randomUUID(),
+        reportSubmission: randomUUID(),
+        report,
+        appeal,
+        withdrawComment,
+      }}
     />
   );
 }

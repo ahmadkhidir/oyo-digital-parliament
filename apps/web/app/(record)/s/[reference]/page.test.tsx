@@ -36,6 +36,15 @@ vi.mock('./actions', () => ({
   backSubmissionAction: async () => {},
   withdrawBackingAction: async () => {},
   withdrawSubmissionAction: async () => {},
+  postCommentAction: async () => {},
+  withdrawCommentAction: async () => {},
+  reportContentAction: async () => {},
+  appealRemovalAction: async () => {},
+}));
+
+vi.mock('./_lib/echo', () => ({
+  isEchoKey: (value: string | null): boolean => value !== null,
+  readEcho: async () => holder.echo,
 }));
 
 const holder = vi.hoisted(() => ({
@@ -44,6 +53,8 @@ const holder = vi.hoisted(() => ({
   page: { nextCursor: null as string | null, hasMore: false },
   viewer: null as unknown,
   wardNames: new Map<string, string>(),
+  relation: { own: new Set<string>(), hidden: [] } as unknown,
+  echo: null as unknown,
   notFound: false,
 }));
 
@@ -61,6 +72,7 @@ vi.mock('./_lib/runtime', () => ({
         }
       : { ok: true, record: holder.record, page: holder.page },
   readViewerState: async () => holder.viewer,
+  readDiscussionRelation: async () => holder.relation,
   readWardNames: async () => holder.wardNames,
   readDetailWardName: async () => null,
 }));
@@ -96,6 +108,20 @@ function decision(overrides: Partial<SubmissionRecordDecision> = {}): Submission
     reason: 'The borehole is on the 2027 water programme.',
     signatoryDisplayName: 'A. Balogun',
     publishedAt: '2026-11-25T12:00:00Z',
+    ...overrides,
+  };
+}
+
+/** One public comment in the shape `C-023` returns. */
+function comment(
+  overrides: Partial<SubmissionRecord['discussion']['comments'][number]> = {},
+): SubmissionRecord['discussion']['comments'][number] {
+  return {
+    id: 'cmt_01',
+    body: 'The same is true on our street.',
+    authorDisplayName: 'Bola T.',
+    status: 'published',
+    createdAt: '2026-11-19T08:00:00Z',
     ...overrides,
   };
 }
@@ -152,6 +178,8 @@ describe('SubmissionDetailPage (screens/07-submission-detail.md)', () => {
     holder.page = { nextCursor: null, hasMore: false };
     holder.viewer = null;
     holder.wardNames = new Map([['wrd_01', 'Ward IV, Agbowo']]);
+    holder.relation = { own: new Set<string>(), hidden: [] };
+    holder.echo = null;
     holder.notFound = false;
   });
 
@@ -274,12 +302,16 @@ describe('SubmissionDetailPage (screens/07-submission-detail.md)', () => {
   it('opens the sign-in prompt on Back this when signed out', async () => {
     await renderPage();
 
-    expect(screen.getByText(COPY.signIn.heading)).toBeInTheDocument();
+    expect(screen.getAllByText(COPY.signIn.heading).length).toBeGreaterThan(0);
     expect(screen.getByText(COPY.signIn.backThis)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: COPY.signIn.continue })).toHaveAttribute(
-      'href',
-      `/sign-in?returnTo=${encodeURIComponent(`/s/${REFERENCE}`)}`,
-    );
+    const links = screen.getAllByRole('link', { name: COPY.signIn.continue });
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link).toHaveAttribute(
+        'href',
+        `/sign-in?returnTo=${encodeURIComponent(`/s/${REFERENCE}`)}`,
+      );
+    }
   });
 
   it('shows the author as author and offers withdrawal', async () => {
@@ -371,5 +403,175 @@ describe('SubmissionDetailPage (screens/07-submission-detail.md)', () => {
         searchParams: Promise.resolve({}),
       }),
     ).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('renders a loaded discussion with its comments and the reply form', async () => {
+    holder.session = member();
+    holder.viewer = { isAuthor: false, backing: null };
+    holder.record = {
+      ...record(),
+      discussion: {
+        locked: false,
+        comments: [comment()],
+        nextCursor: null,
+      },
+    };
+    await renderPage();
+
+    expect(screen.getByText('The same is true on our street.')).toBeInTheDocument();
+    expect(screen.getByText(/Bola T\./)).toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', { name: COPY.discussion.form.label }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: COPY.discussion.form.submit }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(COPY.discussion.report.submissionControl)).toBeInTheDocument();
+  });
+
+  it('states that no comment has been posted yet', async () => {
+    holder.session = member();
+    holder.viewer = { isAuthor: false, backing: null };
+    await renderPage();
+
+    expect(screen.getByText(COPY.discussion.empty)).toBeInTheDocument();
+  });
+
+  it('renders the author’s own held comment and the held notice', async () => {
+    holder.session = member();
+    holder.relation = {
+      own: new Set<string>(),
+      hidden: [
+        {
+          id: 'cmt_held',
+          body: 'The contractor named here was never chosen openly.',
+          createdAt: '2026-11-20T09:00:00Z',
+          status: 'held_for_legal',
+          removal: null,
+        },
+      ],
+    };
+    await renderPage({ st: 'comment_held' });
+
+    expect(screen.getByText(COPY.discussion.notes.held)).toBeInTheDocument();
+    expect(screen.getByText(COPY.notices.commentHeld)).toBeInTheDocument();
+    expect(
+      screen.getByText('The contractor named here was never chosen openly.'),
+    ).toBeInTheDocument();
+  });
+
+  it('renders the author’s own removed comment with its rule and the appeal route', async () => {
+    holder.session = member();
+    holder.relation = {
+      own: new Set<string>(),
+      hidden: [
+        {
+          id: 'cmt_removed',
+          body: 'That contractor took the money and did nothing.',
+          createdAt: '2026-11-20T09:00:00Z',
+          status: 'removed',
+          removal: {
+            code: 'R-02',
+            text: 'Do not name a private person in an allegation.',
+            reason: 'Names a private person.',
+          },
+        },
+      ],
+    };
+    await renderPage();
+
+    expect(screen.getByText(COPY.discussion.removal.heading)).toBeInTheDocument();
+    expect(screen.getByText(/R-02/)).toBeInTheDocument();
+    expect(screen.getByText(/Do not name a private person/)).toBeInTheDocument();
+    expect(screen.getByText(/Names a private person/)).toBeInTheDocument();
+    expect(screen.getByText(COPY.discussion.appeal.control)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: COPY.discussion.appeal.submit }),
+    ).toBeInTheDocument();
+  });
+
+  it('marks a restored comment as removed and restored', async () => {
+    holder.record = {
+      ...record(),
+      discussion: {
+        locked: false,
+        comments: [comment({ id: 'cmt_restored', status: 'restored' })],
+        nextCursor: null,
+      },
+    };
+    await renderPage();
+
+    expect(screen.getByText(COPY.discussion.notes.restored)).toBeInTheDocument();
+    expect(COPY.discussion.notes.restored.toLowerCase()).toContain('removed');
+    expect(COPY.discussion.notes.restored.toLowerCase()).toContain('restored');
+  });
+
+  it('keeps the public thread readable when the viewer’s own state cannot be read', async () => {
+    holder.session = member();
+    holder.relation = null;
+    holder.record = {
+      ...record(),
+      discussion: { locked: false, comments: [comment()], nextCursor: null },
+    };
+    await renderPage();
+
+    expect(screen.getByText(COPY.discussion.relationFailed)).toBeInTheDocument();
+    expect(screen.getByText('The same is true on our street.')).toBeInTheDocument();
+  });
+
+  it('offers withdrawal on the viewer’s own published comment', async () => {
+    holder.session = member();
+    holder.viewer = { isAuthor: false, backing: null };
+    holder.relation = { own: new Set(['cmt_01']), hidden: [] };
+    holder.record = {
+      ...record(),
+      discussion: { locked: false, comments: [comment()], nextCursor: null },
+    };
+    await renderPage();
+
+    expect(
+      screen.getByRole('button', { name: COPY.discussion.withdraw.control }),
+    ).toBeInTheDocument();
+  });
+
+  it('asks a signed-out visitor to sign in before commenting or reporting', async () => {
+    await renderPage();
+
+    expect(screen.queryByRole('textbox', { name: COPY.discussion.form.label })).toBeNull();
+    expect(screen.getByText(COPY.signIn.discussion)).toBeInTheDocument();
+    expect(screen.queryByText(COPY.discussion.report.submissionControl)).toBeNull();
+    expect(screen.queryByText(COPY.discussion.report.commentControl)).toBeNull();
+  });
+
+  it('confirms a sent report and a sent appeal', async () => {
+    await renderPage({ st: 'report_sent' });
+    expect(screen.getByText(COPY.notices.reportSent)).toBeInTheDocument();
+  });
+
+  it('confirms an appeal with the reviewer’s five-day window', async () => {
+    await renderPage({ st: 'appeal_sent' });
+    expect(screen.getByText(COPY.notices.appealSent)).toBeInTheDocument();
+  });
+
+  it('returns the refused comment to its field with the reason', async () => {
+    holder.session = member();
+    holder.viewer = { isAuthor: false, backing: null };
+    holder.echo = {
+      kind: 'comment',
+      body: 'A half-written comment',
+      containsNamedEntity: true,
+      commentId: null,
+      fieldError: 'TOO_SHORT',
+    };
+    await renderPage({ e: 'comment_invalid', ce: 'opaque-key' });
+
+    expect(
+      screen.getByRole('textbox', { name: COPY.discussion.form.label }),
+    ).toHaveValue('A half-written comment');
+    expect(screen.getByText(COPY.errors.fields.tooShort)).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(COPY.discussion.form.namedEntityLabel),
+    ).toBeChecked();
+    expect(screen.getByText(COPY.discussion.errors.invalid)).toBeInTheDocument();
   });
 });

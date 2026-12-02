@@ -81,19 +81,71 @@ export interface CommentView {
   readonly id: string;
   readonly body: string;
   readonly byline: string;
+  /** The comment's instant in `C-001` form; the list is ordered by it and it is not rendered twice. */
+  readonly createdAt: string;
+  /**
+   * The comment's state (`C-073`, `FEAT-006`).
+   *
+   * `published` and `restored` are the public states; `removed`, `held` and `withdrawn` are the
+   * author's own view of a comment the public thread omits.
+   */
+  readonly state: CommentState;
+  /** Whether the viewer wrote it; only then are withdrawal and appeal offered. */
+  readonly own: boolean;
+  /** The rule a removal cited, in full; absent for every other state. */
+  readonly removal: RemovalView | null;
+  /** The state's own note: restored, withdrawn or held; absent for published and removed comments. */
+  readonly note: string | null;
+  readonly withdrawable: boolean;
+  readonly appealable: boolean;
+  readonly reportable: boolean;
 }
 
-/** The discussion, including the two states a datum decides: empty and locked. */
+/** The five states one comment can be shown in (`FEAT-006`, `FEAT-014`). */
+export type CommentState = 'published' | 'restored' | 'removed' | 'held' | 'withdrawn';
+
+/** The rule and reason a removal cites, exactly as the moderation log records them (`C-073`). */
+export interface RemovalView {
+  /** The rule code the removal cited, or `null` when it cited none. */
+  readonly code: string | null;
+  /** The rule's full text, or `null` when it cited none. */
+  readonly text: string | null;
+  /** The moderator's stated reason, in full. */
+  readonly reason: string;
+}
+
+/** One comment the viewer wrote that the public read omits (`FEAT-006`, `FEAT-014`). */
+export interface OwnComment {
+  readonly id: string;
+  readonly body: string;
+  readonly createdAt: string;
+  readonly status: 'removed' | 'held_for_legal' | 'withdrawn';
+  readonly removal: RemovalView | null;
+}
+
+/** The viewer's own relation to the discussion, read beside the public record. */
+export interface DiscussionRelation {
+  /** The ids of the public comments the viewer wrote. */
+  readonly own: ReadonlySet<string>;
+  /** The viewer's own comments the public read omits. */
+  readonly hidden: readonly OwnComment[];
+}
+
+/** The discussion, including the states a datum decides: empty, locked and the author's own view. */
 export interface DiscussionView {
   readonly locked: boolean;
   readonly empty: boolean;
   readonly comments: readonly CommentView[];
   readonly moreHref: string | null;
+  /** The viewer's own relation could not be read; the public thread still renders. */
+  readonly relationFailed: boolean;
 }
 
 /** Everything the page renders from the record, already translated. */
 export interface DetailView {
   readonly reference: string;
+  /** The submission's internal identifier; the report and appeal forms carry it, never the URL. */
+  readonly submissionId: string;
   /** The h1: the submission's own words, or the withheld heading when they cannot be shown. */
   readonly heading: string;
   readonly body: string | null;
@@ -291,25 +343,105 @@ export function backingView(
   };
 }
 
-/** The discussion list, with the empty and locked states the record carries. */
+/** The note a comment's own state carries, or `null` when its body speaks for itself. */
+function commentNote(copy: DetailCopy, state: CommentState): string | null {
+  switch (state) {
+    case 'restored':
+      return copy.discussion.notes.restored;
+    case 'held':
+      return copy.discussion.notes.held;
+    case 'withdrawn':
+      return copy.discussion.notes.withdrawn;
+    case 'removed':
+    case 'published':
+      return null;
+  }
+}
+
+/** One public comment as the author-aware list renders it. */
+function publicCommentView(
+  copy: DetailCopy,
+  locale: LaunchLocale,
+  comment: SubmissionRecord['discussion']['comments'][number],
+  own: ReadonlySet<string>,
+): CommentView {
+  const state: CommentState = comment.status === 'restored' ? 'restored' : 'published';
+  const isOwn = own.has(comment.id);
+  return {
+    id: comment.id,
+    body: comment.body,
+    byline: interpolate(copy.discussion.byline, {
+      name: comment.authorDisplayName,
+      date: formatRecordDate(locale, comment.createdAt),
+    }),
+    createdAt: comment.createdAt,
+    state,
+    own: isOwn,
+    removal: null,
+    note: commentNote(copy, state),
+    withdrawable: isOwn && (state === 'published' || state === 'restored'),
+    appealable: false,
+    reportable: true,
+  };
+}
+
+/** One of the viewer's own comments the public thread omits. */
+function ownCommentView(copy: DetailCopy, locale: LaunchLocale, comment: OwnComment): CommentView {
+  const state: CommentState =
+    comment.status === 'removed'
+      ? 'removed'
+      : comment.status === 'held_for_legal'
+        ? 'held'
+        : 'withdrawn';
+  return {
+    id: comment.id,
+    body: comment.body,
+    byline: interpolate(copy.discussion.bylineSelf, {
+      date: formatRecordDate(locale, comment.createdAt),
+    }),
+    createdAt: comment.createdAt,
+    state,
+    own: true,
+    removal: comment.removal,
+    note: commentNote(copy, state),
+    withdrawable: false,
+    appealable: state === 'removed',
+    reportable: false,
+  };
+}
+
+/**
+ * The discussion list, with the empty and locked states and the author's own view.
+ *
+ * `C-023` returns only published and restored comments. `FEAT-006` requires a removal to be visible
+ * in the author's view and `FEAT-014` keeps a held comment there too, so the viewer's own hidden
+ * comments are merged in by their instant. A relation that could not be read leaves the public
+ * thread intact and says so, rather than pretending the viewer wrote nothing.
+ */
 export function discussionView(
   copy: DetailCopy,
   locale: LaunchLocale,
   record: SubmissionRecord,
   moreHref: string | null,
+  relation?: DiscussionRelation | null,
 ): DiscussionView {
+  const own = relation?.own ?? new Set<string>();
+  const publicIds = new Set(record.discussion.comments.map((comment) => comment.id));
+  const comments: CommentView[] = [
+    ...record.discussion.comments.map((comment) =>
+      publicCommentView(copy, locale, comment, own),
+    ),
+    ...(relation?.hidden ?? [])
+      .filter((comment) => !publicIds.has(comment.id))
+      .map((comment) => ownCommentView(copy, locale, comment)),
+  ].sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+
   return {
     locked: record.discussion.locked,
-    empty: record.discussion.comments.length === 0,
-    comments: record.discussion.comments.map((comment) => ({
-      id: comment.id,
-      body: comment.body,
-      byline: interpolate(copy.discussion.byline, {
-        name: comment.authorDisplayName,
-        date: formatRecordDate(locale, comment.createdAt),
-      }),
-    })),
+    empty: comments.length === 0,
+    comments,
     moreHref,
+    relationFailed: relation === null,
   };
 }
 
@@ -326,6 +458,8 @@ function costBandLabel(messages: Messages, costBand: CostBand | undefined): stri
  * @param record - The `C-023` record.
  * @param wardNames - The resolved names of the wards in the backing spread.
  * @param moreHref - The next page of comments, when the record has one.
+ * @param relation - The viewer's own relation to the discussion; `null` when the read failed and
+ *   absent when there is no session.
  */
 export function buildDetailView(
   messages: Messages,
@@ -333,6 +467,7 @@ export function buildDetailView(
   record: SubmissionRecord,
   wardNames: ReadonlyMap<string, string>,
   moreHref: string | null,
+  relation?: DiscussionRelation | null,
 ): DetailView {
   const copy = messages.submissionDetail;
   const submission = record.submission;
@@ -342,6 +477,7 @@ export function buildDetailView(
 
   return {
     reference: submission.reference,
+    submissionId: submission.id,
     heading: submission.body.length > 0 ? submission.body : copy.withheld.heading,
     body: submission.body.length > 0 ? submission.body : null,
     typeLabel,
@@ -373,7 +509,7 @@ export function buildDetailView(
         ? null
         : commitmentView(copy, messages, locale, submission.reference, record.commitment),
     backing: backingView(copy, locale, submission.backing, wardNames),
-    discussion: discussionView(copy, locale, record, moreHref),
+    discussion: discussionView(copy, locale, record, moreHref, relation),
     withheld: submission.status === 'withheld',
     withdrawn: submission.status === 'withdrawn',
     outOfArea: submission.status === 'out_of_area',

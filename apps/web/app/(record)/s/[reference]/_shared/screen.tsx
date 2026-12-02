@@ -1,28 +1,43 @@
 /**
  * The Submission Detail screen, in every state (`screens/07-submission-detail.md`).
  *
- * The page owns the session, the record and the viewer's own relation to it; this component renders
- * them and decides nothing. The screen file's order is kept: the submission, its status, the
- * decision (the visual focus), the commitment it created, the backing summary and the discussion.
+ * The page owns the session, the record, the viewer's own relation and the form echoes; this
+ * component renders them and decides nothing. The screen file's order is kept: the submission, its
+ * status, the decision (the visual focus), the commitment it created, the backing summary and the
+ * discussion.
  *
  * Every sentence arrives from the catalogue. Where a state is carried by a datum - overdue,
  * out of area, withheld, withdrawn, thread locked, no comments - the state renders in place rather
  * than at a route boundary, because only the page can tell them apart.
+ *
+ * The discussion's report and appeal are composed as native disclosures rather than a modal dialog
+ * and a bottom sheet: a dialog cannot open without scripting, and the public record's controls must
+ * work in the first response. The disclosure keeps the same title, form and confirmation, and the
+ * composition choice is reported in the pull request.
  */
 import type { ReactNode } from 'react';
-import type { SubmissionPillar } from '@odp/domain';
+import {
+  APPEAL_REASON_MAX_LENGTH,
+  COMMENT_BODY_MAX_LENGTH,
+  LEGAL_REASON_MAX_LENGTH,
+  type SubmissionPillar,
+} from '@odp/domain';
 import {
   Button,
   CommitmentRow,
   DecisionReasonBlock,
+  Disclosure,
+  FieldError,
+  FieldLabel,
   Notice,
   StatusLabel,
   focusRingClasses,
 } from '@odp/ui';
 import type { Messages } from '../../../../../messages';
 import { interpolate } from '../../../../../lib/i18n/format';
-import type { DetailNotice } from '../_lib/outcome';
-import type { BackingView, DetailStatus, DetailView } from '../_lib/view';
+import type { EchoReading } from '../_lib/echo';
+import { fieldReasonMessage, type DetailNotice } from '../_lib/outcome';
+import type { BackingView, CommentView, DetailStatus, DetailView, RemovalView } from '../_lib/view';
 
 /** The pillar glyph each pillar binds (`.assets/ASSETS.md` A-011 to A-017). */
 const PILLAR_ICONS: Record<SubmissionPillar, string> = {
@@ -35,11 +50,32 @@ const PILLAR_ICONS: Record<SubmissionPillar, string> = {
   security: '/icons/pillars/security.svg',
 };
 
-/** The three writes the screen posts. */
+/** The shared control classes, matching the text-input primitive's default state. */
+const CONTROL_CLASSES =
+  'w-full rounded-md border border-border bg-surface px-sm py-sm text-body text-text-primary placeholder:text-text-secondary';
+const INVALID_CLASSES = 'border-error-500';
+
+/** The seven writes the screen posts. */
 export interface DetailActions {
   readonly back: (formData: FormData) => void | Promise<void>;
   readonly unback: (formData: FormData) => void | Promise<void>;
   readonly withdrawSubmission: (formData: FormData) => void | Promise<void>;
+  readonly postComment: (formData: FormData) => void | Promise<void>;
+  readonly withdrawComment: (formData: FormData) => void | Promise<void>;
+  readonly reportContent: (formData: FormData) => void | Promise<void>;
+  readonly appealRemoval: (formData: FormData) => void | Promise<void>;
+}
+
+/** One idempotency key per form instance, minted for this render (`C-001`). */
+export interface DetailIdempotency {
+  readonly back: string;
+  readonly unback: string;
+  readonly withdraw: string;
+  readonly comment: string;
+  readonly reportSubmission: string;
+  readonly report: ReadonlyMap<string, string>;
+  readonly appeal: ReadonlyMap<string, string>;
+  readonly withdrawComment: ReadonlyMap<string, string>;
 }
 
 /** Everything the screen renders, already resolved by the page. */
@@ -59,11 +95,9 @@ export interface SubmissionDetailScreenProps {
     readonly backing: 'active' | 'withdrawn' | 'voided' | null;
   } | null;
   /** One idempotency key per form, minted for this render (`C-001`). */
-  readonly idempotency: {
-    readonly back: string;
-    readonly unback: string;
-    readonly withdraw: string;
-  };
+  readonly idempotency: DetailIdempotency;
+  /** The text a refused form returned, when one was written. */
+  readonly echo: EchoReading | null;
 }
 
 /** The badge: a word, then the token's own shape and colour; no shape for out of area. */
@@ -119,12 +153,14 @@ function OutcomeNotice({ notice }: { readonly notice: DetailNotice }): ReactNode
   );
 }
 
-/** The signed-out prompt: the action named, Continue, and a way back to reading. */
+/** The signed-out prompt: the actions named, Continue, and a way back to reading. */
 function SignInGate({
   copy,
+  message,
   returnPath,
 }: {
   readonly copy: Messages['submissionDetail'];
+  readonly message: string;
   readonly returnPath: string;
 }): ReactNode {
   return (
@@ -148,44 +184,420 @@ function SignInGate({
         </div>
       }
     >
-      {copy.signIn.backThis}
+      {message}
     </Notice>
   );
 }
 
-/** The comment list, its empty state and its locked state. */
-function Discussion({
+/** The draft a refused form returns, when it belongs to the form being rendered. */
+function draftFor(
+  echo: EchoReading | null,
+  kind: EchoReading['kind'],
+  commentId: string | null,
+): EchoReading | null {
+  if (echo === null || echo.kind !== kind) return null;
+  if (commentId !== null && echo.commentId !== commentId) return null;
+  return echo;
+}
+
+/** One labelled free-text control with its hint and failure. */
+function LabelledTextArea({
+  id,
+  name,
+  label,
+  hint,
+  error,
+  value,
+  maxLength,
+  rows,
+}: {
+  readonly id: string;
+  readonly name: string;
+  readonly label: string;
+  readonly hint: string;
+  readonly error: string | null;
+  readonly value: string;
+  readonly maxLength: number;
+  readonly rows: number;
+}): ReactNode {
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  return (
+    <div className="flex flex-col gap-xs">
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <p id={hintId} className="text-small text-text-secondary">
+        {hint}
+      </p>
+      <textarea
+        id={id}
+        name={name}
+        defaultValue={value}
+        maxLength={maxLength}
+        rows={rows}
+        required
+        aria-invalid={error === null ? undefined : true}
+        aria-describedby={error === null ? hintId : `${hintId} ${errorId}`}
+        className={`${CONTROL_CLASSES} ${error === null ? '' : INVALID_CLASSES} ${focusRingClasses}`}
+      />
+      {error === null ? null : <FieldError id={errorId}>{error}</FieldError>}
+    </div>
+  );
+}
+
+/** The reply form: the member's own words and the named-entity declaration (`C-019`). */
+function CommentForm({
   copy,
-  view,
+  messages,
+  reference,
+  action,
+  idempotencyKey,
+  draft,
 }: {
   readonly copy: Messages['submissionDetail'];
-  readonly view: DetailView;
+  readonly messages: Messages;
+  readonly reference: string;
+  readonly action: DetailActions['postComment'];
+  readonly idempotencyKey: string;
+  readonly draft: EchoReading | null;
 }): ReactNode {
+  const error = fieldReasonMessage(messages, draft?.fieldError ?? null);
   return (
-    <section aria-labelledby="discussion-heading" className="flex flex-col gap-md">
-      <h2 id="discussion-heading" className="font-display text-h2 text-text-primary">
-        {copy.discussion.heading}
-      </h2>
+    <form action={action} className="flex flex-col gap-sm rounded-md border border-border p-md">
+      <input type="hidden" name="reference" value={reference} readOnly />
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} readOnly />
+      <LabelledTextArea
+        id="comment-body"
+        name="body"
+        label={copy.discussion.form.label}
+        hint={copy.discussion.form.hint}
+        error={error}
+        value={draft?.body ?? ''}
+        maxLength={COMMENT_BODY_MAX_LENGTH}
+        rows={4}
+      />
+      <div className="flex items-start gap-sm">
+        <input
+          id="comment-named-entity"
+          name="containsNamedEntity"
+          type="checkbox"
+          defaultChecked={draft?.containsNamedEntity ?? false}
+          aria-describedby="comment-named-entity-hint"
+          className={`mt-xs size-icon rounded-sm border-border ${focusRingClasses}`}
+        />
+        <div className="flex flex-col gap-xs">
+          <label htmlFor="comment-named-entity" className="text-body text-text-primary">
+            {copy.discussion.form.namedEntityLabel}
+          </label>
+          <p id="comment-named-entity-hint" className="text-small text-text-secondary">
+            {copy.discussion.form.namedEntityHint}
+          </p>
+        </div>
+      </div>
+      <Button type="submit" variant="secondary" className="w-fit">
+        {copy.discussion.form.submit}
+      </Button>
+    </form>
+  );
+}
+
+/** The report form: one item, a reason and the legal reviewer (`C-022`). */
+function ReportForm({
+  copy,
+  messages,
+  reference,
+  action,
+  idempotencyKey,
+  submissionId,
+  commentId,
+  draft,
+}: {
+  readonly copy: Messages['submissionDetail'];
+  readonly messages: Messages;
+  readonly reference: string;
+  readonly action: DetailActions['reportContent'];
+  readonly idempotencyKey: string;
+  readonly submissionId: string | null;
+  readonly commentId: string | null;
+  readonly draft: EchoReading | null;
+}): ReactNode {
+  const id = `report-${commentId ?? 'submission'}`;
+  const error = fieldReasonMessage(messages, draft?.fieldError ?? null);
+  return (
+    <form action={action} className="flex flex-col gap-sm">
+      <input type="hidden" name="reference" value={reference} readOnly />
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} readOnly />
+      {submissionId === null ? null : (
+        <input type="hidden" name="submissionId" value={submissionId} readOnly />
+      )}
+      {commentId === null ? null : (
+        <input type="hidden" name="commentId" value={commentId} readOnly />
+      )}
+      <LabelledTextArea
+        id={id}
+        name="reason"
+        label={copy.discussion.report.reasonLabel}
+        hint={copy.discussion.report.reasonHint}
+        error={error}
+        value={draft?.body ?? ''}
+        maxLength={LEGAL_REASON_MAX_LENGTH}
+        rows={3}
+      />
+      <Button type="submit" variant="outline" className="w-fit">
+        {copy.discussion.report.submit}
+      </Button>
+    </form>
+  );
+}
+
+/** The appeal form: the author's reason, sent to the external reviewer (`C-021`). */
+function AppealForm({
+  copy,
+  messages,
+  reference,
+  action,
+  idempotencyKey,
+  commentId,
+  draft,
+}: {
+  readonly copy: Messages['submissionDetail'];
+  readonly messages: Messages;
+  readonly reference: string;
+  readonly action: DetailActions['appealRemoval'];
+  readonly idempotencyKey: string;
+  readonly commentId: string;
+  readonly draft: EchoReading | null;
+}): ReactNode {
+  const id = `appeal-${commentId}`;
+  const error = fieldReasonMessage(messages, draft?.fieldError ?? null);
+  return (
+    <form action={action} className="flex flex-col gap-sm">
+      <input type="hidden" name="reference" value={reference} readOnly />
+      <input type="hidden" name="commentId" value={commentId} readOnly />
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} readOnly />
+      <LabelledTextArea
+        id={id}
+        name="reason"
+        label={copy.discussion.appeal.reasonLabel}
+        hint={copy.discussion.appeal.reasonHint}
+        error={error}
+        value={draft?.body ?? ''}
+        maxLength={APPEAL_REASON_MAX_LENGTH}
+        rows={3}
+      />
+      <Button type="submit" variant="outline" className="w-fit">
+        {copy.discussion.appeal.submit}
+      </Button>
+    </form>
+  );
+}
+
+/** The removal notice: the rule applied, the moderator's reason and the appeal route (`C-073`). */
+function RemovalNotice({
+  copy,
+  messages,
+  removal,
+  reference,
+  commentId,
+  action,
+  idempotencyKey,
+  draft,
+}: {
+  readonly copy: Messages['submissionDetail'];
+  readonly messages: Messages;
+  readonly removal: RemovalView;
+  readonly reference: string;
+  readonly commentId: string;
+  readonly action: DetailActions['appealRemoval'];
+  readonly idempotencyKey: string;
+  readonly draft: EchoReading | null;
+}): ReactNode {
+  const rule =
+    removal.code === null || removal.text === null
+      ? copy.discussion.removal.noRule
+      : interpolate(copy.discussion.removal.rule, {
+          code: removal.code,
+          text: removal.text,
+        });
+  return (
+    <Notice tone="warning" role="status" title={copy.discussion.removal.heading}>
+      <p>{rule}</p>
+      <p className="mt-xs">
+        {interpolate(copy.discussion.removal.reason, { reason: removal.reason })}
+      </p>
+      <Disclosure title={copy.discussion.appeal.control} className="mt-sm border-0 p-0">
+        <p className="mb-sm text-small">{copy.discussion.appeal.hint}</p>
+        <AppealForm
+          copy={copy}
+          messages={messages}
+          reference={reference}
+          action={action}
+          idempotencyKey={idempotencyKey}
+          commentId={commentId}
+          draft={draft}
+        />
+      </Disclosure>
+    </Notice>
+  );
+}
+
+/** One comment: its body, its state and the controls the viewer may use. */
+function CommentItem({
+  copy,
+  messages,
+  comment,
+  reference,
+  signedIn,
+  actions,
+  idempotency,
+  echo,
+}: {
+  readonly copy: Messages['submissionDetail'];
+  readonly messages: Messages;
+  readonly comment: CommentView;
+  readonly reference: string;
+  readonly signedIn: boolean;
+  readonly actions: DetailActions;
+  readonly idempotency: DetailIdempotency;
+  readonly echo: EchoReading | null;
+}): ReactNode {
+  const appealKey = idempotency.appeal.get(comment.id);
+  const reportKey = idempotency.report.get(comment.id);
+  return (
+    <li className="flex flex-col gap-sm rounded-md border border-border bg-surface p-md">
+      <p className="whitespace-pre-line text-body text-text-primary">{comment.body}</p>
+      <p className="text-caption text-text-secondary">{comment.byline}</p>
+      {comment.note === null ? null : (
+        <p className="text-small text-text-secondary">{comment.note}</p>
+      )}
+      {comment.removal === null ? null : (
+        <RemovalNotice
+          copy={copy}
+          messages={messages}
+          removal={comment.removal}
+          reference={reference}
+          commentId={comment.id}
+          action={actions.appealRemoval}
+          idempotencyKey={appealKey ?? ''}
+          draft={draftFor(echo, 'appeal', comment.id)}
+        />
+      )}
+      {comment.withdrawable ? (
+        <form action={actions.withdrawComment} className="flex flex-col gap-xs">
+          <input type="hidden" name="reference" value={reference} readOnly />
+          <input type="hidden" name="commentId" value={comment.id} readOnly />
+          <input
+            type="hidden"
+            name="idempotencyKey"
+            value={idempotency.withdrawComment.get(comment.id) ?? ''}
+            readOnly
+          />
+          <Button type="submit" variant="ghost" className="w-fit">
+            {copy.discussion.withdraw.control}
+          </Button>
+          <p className="text-small text-text-secondary">{copy.discussion.withdraw.hint}</p>
+        </form>
+      ) : null}
+      {comment.reportable && signedIn && reportKey !== undefined ? (
+        <Disclosure title={copy.discussion.report.commentControl} className="border-0 p-0">
+          <ReportForm
+            copy={copy}
+            messages={messages}
+            reference={reference}
+            action={actions.reportContent}
+            idempotencyKey={reportKey}
+            submissionId={null}
+            commentId={comment.id}
+            draft={draftFor(echo, 'report', comment.id)}
+          />
+        </Disclosure>
+      ) : null}
+    </li>
+  );
+}
+
+/** The discussion: the reply, the list, its states and the report control. */
+function Discussion({
+  copy,
+  messages,
+  view,
+  reference,
+  submissionId,
+  signedIn,
+  actions,
+  idempotency,
+  echo,
+}: {
+  readonly copy: Messages['submissionDetail'];
+  readonly messages: Messages;
+  readonly view: DetailView;
+  readonly reference: string;
+  readonly submissionId: string;
+  readonly signedIn: boolean;
+  readonly actions: DetailActions;
+  readonly idempotency: DetailIdempotency;
+  readonly echo: EchoReading | null;
+}): ReactNode {
+  const open = !view.discussion.locked && !view.withdrawn;
+  return (
+    <section aria-labelledby="discussion-heading" className="flex flex-col gap-lg">
+      <div className="flex flex-col gap-xs">
+        <h2 id="discussion-heading" className="font-display text-h2 text-text-primary">
+          {copy.discussion.heading}
+        </h2>
+        <p className="max-w-prose text-body text-text-secondary">{copy.discussion.intro}</p>
+      </div>
+
       {view.discussion.locked ? (
         <Notice tone="neutral" role="status">
           {copy.discussion.locked}
         </Notice>
       ) : null}
+
+      {view.discussion.relationFailed ? (
+        <Notice tone="info" role="status">
+          {copy.discussion.relationFailed}
+        </Notice>
+      ) : null}
+
+      {open && signedIn ? (
+        <CommentForm
+          copy={copy}
+          messages={messages}
+          reference={reference}
+          action={actions.postComment}
+          idempotencyKey={idempotency.comment}
+          draft={draftFor(echo, 'comment', null)}
+        />
+      ) : null}
+
+      {open && !signedIn ? (
+        <SignInGate
+          copy={copy}
+          message={copy.signIn.discussion}
+          returnPath={`/s/${reference}`}
+        />
+      ) : null}
+
       {view.discussion.empty ? (
         <p className="max-w-prose text-body text-text-secondary">{copy.discussion.empty}</p>
       ) : (
         <ol className="flex flex-col gap-md">
           {view.discussion.comments.map((comment) => (
-            <li
+            <CommentItem
               key={comment.id}
-              className="flex flex-col gap-xs rounded-md border border-border bg-surface p-md"
-            >
-              <p className="whitespace-pre-line text-body text-text-primary">{comment.body}</p>
-              <p className="text-caption text-text-secondary">{comment.byline}</p>
-            </li>
+              copy={copy}
+              messages={messages}
+              comment={comment}
+              reference={reference}
+              signedIn={signedIn}
+              actions={actions}
+              idempotency={idempotency}
+              echo={echo}
+            />
           ))}
         </ol>
       )}
+
       {view.discussion.moreHref === null ? null : (
         <a
           href={view.discussion.moreHref}
@@ -194,6 +606,22 @@ function Discussion({
           {copy.discussion.more}
         </a>
       )}
+
+      {signedIn ? (
+        <Disclosure title={copy.discussion.report.submissionControl} className="border-0 p-0">
+          <p className="mb-sm text-small">{copy.discussion.report.hint}</p>
+          <ReportForm
+            copy={copy}
+            messages={messages}
+            reference={reference}
+            action={actions.reportContent}
+            idempotencyKey={idempotency.reportSubmission}
+            submissionId={submissionId}
+            commentId={null}
+            draft={draftFor(echo, 'report', null)}
+          />
+        </Disclosure>
+      ) : null}
     </section>
   );
 }
@@ -216,7 +644,7 @@ function BackingSection({
   readonly wardResolved: boolean;
   readonly viewer: SubmissionDetailScreenProps['viewer'];
   readonly actions: DetailActions;
-  readonly idempotency: SubmissionDetailScreenProps['idempotency'];
+  readonly idempotency: DetailIdempotency;
 }): ReactNode {
   const returnPath = `/s/${view.reference}`;
   const backingState = viewer?.backing ?? null;
@@ -259,7 +687,7 @@ function BackingSection({
       ) : signedIn && viewer?.isAuthor === true ? (
         <p className="max-w-prose text-body text-text-secondary">{copy.backing.authorNote}</p>
       ) : !signedIn ? (
-        <SignInGate copy={copy} returnPath={returnPath} />
+        <SignInGate copy={copy} message={copy.signIn.backThis} returnPath={returnPath} />
       ) : !wardResolved ? (
         <Notice
           tone="warning"
@@ -306,6 +734,7 @@ export function SubmissionDetailScreen({
   wardResolved,
   viewer,
   idempotency,
+  echo,
 }: SubmissionDetailScreenProps): ReactNode {
   const copy = messages.submissionDetail;
 
@@ -524,7 +953,17 @@ export function SubmissionDetailScreen({
           </section>
         ) : null}
 
-        <Discussion copy={copy} view={view} />
+        <Discussion
+          copy={copy}
+          messages={messages}
+          view={view}
+          reference={view.reference}
+          submissionId={view.submissionId}
+          signedIn={signedIn}
+          actions={actions}
+          idempotency={idempotency}
+          echo={echo}
+        />
       </div>
     </article>
   );

@@ -1,8 +1,9 @@
 /**
- * The Submission Detail's runtime seam (`C-023`, `C-015`, `C-017`, `C-018`).
+ * The Submission Detail's runtime seam (`C-023`, `C-015`, `C-017`, `C-018`, `C-019`, `C-020`,
+ * `C-021`, `C-022`).
  *
  * The page composes what it needs once per process and hands each read to the domain's own use
- * case; nothing here opens a hand-written query or decides a rule. Three reads feed the screen:
+ * case; nothing here opens a hand-written query or decides a rule. Four reads feed the screen:
  *
  * - the public record, through `readSubmissionRecord` and a ports bundle whose write ports refuse,
  *   because a read that reached one would be a defect rather than a silent write;
@@ -13,11 +14,20 @@
  *   it. The public contract deliberately carries neither `authorId` nor a per-viewer backing, so
  *   this is the narrowest read that can answer the screen without widening `C-023`, and it reads no
  *   personal field. Both values stay server-side; only two booleans reach the screen.
+ * - the viewer's own comments, because `C-023` shows the public thread only and `FEAT-006` says a
+ *   removal is visible in the author's view. The same read marks which public comments the viewer
+ *   wrote, so the screen offers withdrawal on exactly those.
  *
  * A store that cannot answer leaves the public record readable: the viewer state is then unknown and
  * the screen falls back to the action's own refusal, which names the same rule.
  */
-import { createBackingRepository, createSubmissionRepository, type Executor } from '@odp/db';
+import {
+  createBackingRepository,
+  createDiscourseRepository,
+  createModerationRepository,
+  createSubmissionRepository,
+  type Executor,
+} from '@odp/db';
 import {
   readSubmissionRecord,
   type BackingState,
@@ -31,6 +41,7 @@ import {
   readWardName,
   type MyRecordRuntime,
 } from '../../../me/_lib/runtime';
+import type { DiscussionRelation, OwnComment, RemovalView } from './view';
 
 /** The screen's process-wide bundle, which is the identity bundle's own objects. */
 export type DetailRuntime = MyRecordRuntime;
@@ -177,4 +188,110 @@ export async function readWardNames(
     }),
   );
   return names;
+}
+
+/** The statuses the public read omits but the author's own view shows (`FEAT-006`, `FEAT-014`). */
+const AUTHOR_ONLY_STATUSES: ReadonlySet<string> = new Set([
+  'removed',
+  'held_for_legal',
+  'withdrawn',
+]);
+
+/**
+ * How many pages of a thread the author's own-comment scan walks.
+ *
+ * A submission's discussion is small (2,000 members, 600 submissions at launch), and the author's
+ * own comment is almost always near the top. The bound keeps one page render from walking a thread
+ * that grew without limit; a comment older than this window is not restored, and the bound is
+ * stated here rather than pretending the scan is complete.
+ */
+const OWN_COMMENT_SCAN_PAGES = 10;
+
+/** The page size the scan asks for; `C-001` caps a comment page at fifty. */
+const OWN_COMMENT_SCAN_LIMIT = 50;
+
+/** The latest removal on a comment and the rule it cited, worded for the notice. */
+async function readRemoval(
+  moderation: ReturnType<typeof createModerationRepository>,
+  commentId: string,
+): Promise<RemovalView | null> {
+  const actions = await moderation.moderationActions.listForComment(commentId);
+  const removal = [...actions].reverse().find((action) => action.action === 'remove');
+  if (removal === undefined) return null;
+  if (removal.ruleId === undefined) {
+    // A removal with no cited rule is invalid; the notice says so rather than inventing one.
+    return { code: null, text: null, reason: removal.reason };
+  }
+  const rule = await moderation.rules.findById(removal.ruleId);
+  return {
+    code: rule?.code ?? null,
+    text: rule?.text ?? null,
+    reason: removal.reason,
+  };
+}
+
+/**
+ * Reads the viewer's own relation to the discussion (`FEAT-006`, `FEAT-014`).
+ *
+ * The public record carries neither `authorId` nor the hidden comment states, so this is the
+ * narrowest read that answers two questions the screen must not guess:
+ *
+ * - which public comments the viewer wrote, so withdrawal is offered on exactly those;
+ * - which of the viewer's comments are removed, held or withdrawn, so the author sees the removal,
+ *   its rule and the appeal route the public list deliberately omits.
+ *
+ * Nothing here reads a member row: a comment names its author by identifier, and only the boolean
+ * "this one is yours" and the comment's own words reach the screen.
+ *
+ * @param runtime - The process-wide bundle.
+ * @param memberId - The session's member identifier; compared here and never rendered.
+ * @param submissionId - The submission the discussion hangs under.
+ * @param publicCommentIds - The comments the public page returned.
+ * @returns The relation, or `null` when a store could not answer.
+ */
+export async function readDiscussionRelation(
+  runtime: DetailRuntime,
+  memberId: string,
+  submissionId: string,
+  publicCommentIds: readonly string[],
+): Promise<DiscussionRelation | null> {
+  try {
+    const discourse = createDiscourseRepository(runtime.database.db);
+    const moderation = createModerationRepository(runtime.database.db);
+    const own = new Set<string>();
+
+    await Promise.all(
+      publicCommentIds.map(async (commentId) => {
+        const comment = await discourse.comments.findById(commentId);
+        if (comment !== null && comment.authorId === memberId) own.add(commentId);
+      }),
+    );
+
+    const hidden: OwnComment[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < OWN_COMMENT_SCAN_PAGES; page += 1) {
+      const read = await discourse.comments.listForSubmission({
+        submissionId,
+        ...(cursor === undefined ? {} : { cursor }),
+        limit: OWN_COMMENT_SCAN_LIMIT,
+      });
+      for (const comment of read.comments) {
+        if (comment.authorId !== memberId) continue;
+        if (!AUTHOR_ONLY_STATUSES.has(comment.status)) continue;
+        hidden.push({
+          id: comment.id,
+          body: comment.body,
+          createdAt: comment.createdAt,
+          status: comment.status as OwnComment['status'],
+          removal: comment.status === 'removed' ? await readRemoval(moderation, comment.id) : null,
+        });
+      }
+      if (read.nextCursor === null) break;
+      cursor = read.nextCursor;
+    }
+
+    return { own, hidden };
+  } catch {
+    return null;
+  }
 }
