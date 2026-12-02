@@ -21,6 +21,7 @@ import type {
   LegalCaseType,
   LegalCommentItem,
   LegalDecisionStatus,
+  LegalReasonCategory,
   LegalReview,
   LegalReviewStatus,
   LegalSubmissionItem,
@@ -38,6 +39,8 @@ export interface NewLegalReview {
   readonly reviewAt: string;
   /** The note a declared submission carries while the case is open; absent for a report. */
   readonly publicNote?: string;
+  /** The media a report named, in order; absent or `[]` for a report about the text alone (`C-022`). */
+  readonly reportedAttachmentIds?: readonly string[];
 }
 
 /** One case as the queue port joins it: the review, the held text and the requester's display name. */
@@ -70,6 +73,13 @@ export interface LegalQueueQuery {
 export interface LegalDecisionWriteInput {
   readonly reviewId: string;
   readonly status: Exclude<LegalReviewStatus, 'open'>;
+  /**
+   * The category the decision publishes (`C-054`).
+   *
+   * Optional on the port so an adapter built before the revision still satisfies the signature; the
+   * decision use case always supplies it, and every decision it writes carries one.
+   */
+  readonly reasonCategory?: LegalReasonCategory;
   readonly reviewerId: string;
   readonly outcomeReason: string;
   readonly publicNote: string;
@@ -78,6 +88,17 @@ export interface LegalDecisionWriteInput {
   readonly submissionStatus?: SubmissionStatus;
   /** Present when the case concerns a comment; the status the item moves to in the same write. */
   readonly commentStatus?: CommentStatus;
+  /**
+   * The legal-duty media deletion, when the reviewer recorded one (`C-054`).
+   *
+   * The adapter deletes the stored media and every derived variant and records `mediaDeletedAt` inside
+   * the same write, so the review can never claim a deletion that did not happen. `attachmentIds` names
+   * the rows whose stored media is removed; the rows themselves stay, because the removal is the record.
+   */
+  readonly mediaDeletion?: {
+    readonly at: string;
+    readonly attachmentIds: readonly string[];
+  };
 }
 
 /** The review and item state a decision produced. */
@@ -85,6 +106,11 @@ export interface LegalDecisionWrite {
   readonly review: LegalReview;
   readonly submission: LegalSubmissionItem | null;
   readonly comment: LegalCommentItem | null;
+  /** The media the write moved: how many attachments the parent carries and how many lost their media. */
+  readonly media?: {
+    readonly attachmentCount: number;
+    readonly deletedCount: number;
+  };
 }
 
 /**
@@ -121,6 +147,30 @@ export interface LegalReviewPort {
 /** The held submission, as a report checks it exists (`schema.md` Submission). */
 export interface LegalSubmissionPort {
   findById(submissionId: string): Promise<LegalSubmissionItem | null>;
+}
+
+/** One attachment a submission carries, as the legal decision and a report see it (`C-022`, `C-054`). */
+export interface LegalSubmissionMedia {
+  readonly attachmentId: string;
+  /** Set once the law required the media itself removed (`C-054`). */
+  readonly mediaDeletedAt?: string;
+}
+
+/**
+ * The media a submission carries (`FEAT-015`, `C-022`, `C-054`, `C-075`).
+ *
+ * `invalidateForSubmission` is the `C-075` media invalidation: every cached variant of every attachment
+ * must be unreachable before a decision returns, so a cached thumbnail never outlives a takedown. The
+ * adapter throws when it cannot confirm the removal; the decision then does not answer success.
+ */
+export interface LegalMediaPort {
+  listForSubmission(submissionId: string): Promise<readonly LegalSubmissionMedia[]>;
+
+  /** Confirms every cached variant of these attachments is unreachable. @throws when it cannot. */
+  invalidateForSubmission(input: {
+    readonly submissionId: string;
+    readonly attachmentIds: readonly string[];
+  }): Promise<void>;
 }
 
 /** The held comment, as a report checks it exists (`schema.md` Comment). */
@@ -204,6 +254,14 @@ export interface LegalPorts {
   readonly rateLimits: LegalRateLimitPort;
   readonly notices: LegalNoticePort;
   readonly idempotency: LegalIdempotencyPort;
+  /**
+   * The media a submission carries (`FEAT-015`, `C-022`, `C-054`).
+   *
+   * Optional because a composition root that predates media still serves the queue and comment cases;
+   * absent, a report cannot name media and a legal-duty deletion is answered `SERVICE_DEGRADED` rather
+   * than recorded without an effect.
+   */
+  readonly media?: LegalMediaPort;
   /**
    * The read cache a decision clears (`C-075`).
    *

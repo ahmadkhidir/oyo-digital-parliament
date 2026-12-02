@@ -19,6 +19,7 @@ import {
   type LegalReview,
   type ReportContentResult,
 } from '../entities.ts';
+import { ATTACHMENT_ID_PATTERN } from '../../attachment/entities.ts';
 import {
   LEGAL_REASON_MAX_LENGTH,
   isCommentId,
@@ -42,6 +43,8 @@ import {
 export interface ReportContentInput {
   readonly submissionId?: string | null;
   readonly commentId?: string | null;
+  /** The media the report is about, in order (`C-022`, `FEAT-015`). */
+  readonly attachmentIds?: readonly string[] | null;
   readonly reason: string;
   /** The transport's `Idempotency-Key`, which `C-001` requires on a state-changing call. */
   readonly idempotencyKey?: string;
@@ -53,6 +56,7 @@ type ParsedReport =
       readonly ok: true;
       readonly submissionId?: string;
       readonly commentId?: string;
+      readonly attachmentIds: readonly string[];
       readonly reason: string;
     }
   | { readonly ok: false; readonly fields: Readonly<Record<string, LegalFieldReason>> };
@@ -108,6 +112,7 @@ export async function reportContent(
     caller.memberId,
     parsed.submissionId ?? null,
     parsed.commentId ?? null,
+    parsed.attachmentIds.join(','),
     parsed.reason,
   ]);
   if (input.idempotencyKey !== undefined) {
@@ -118,6 +123,9 @@ export async function reportContent(
 
   const target = await readTarget(deps, parsed);
   if (!target.ok) return target.failure;
+
+  const refusedMedia = await verifyReportedMedia(deps, parsed);
+  if (refusedMedia !== null) return refusedMedia;
 
   const limit = await consumeReportLimit(deps, caller.memberId);
   if (limit !== null) return limit;
@@ -169,6 +177,9 @@ export async function reportContent(
       status: 'open',
       requestedAt: now,
       reviewAt: legalReviewDateOf(now),
+      ...(parsed.attachmentIds.length === 0
+        ? {}
+        : { reportedAttachmentIds: parsed.attachmentIds }),
     });
   } catch {
     return legalFailure(
@@ -228,9 +239,16 @@ function readReport(input: ReportContentInput): ParsedReport {
   const reason = readRequiredText(input.reason, 'reason', LEGAL_REASON_MAX_LENGTH);
   if (!reason.ok) fields[reason.field] = reason.reason;
 
+  const attachmentIds = readReportedAttachmentIds(input.attachmentIds);
+  if (!attachmentIds.ok) {
+    fields['attachmentIds'] = attachmentIds.reason;
+  } else if (hasComment && attachmentIds.value.length > 0) {
+    fields['attachmentIds'] = 'ENUM_MISMATCH';
+  }
+
   if (Object.keys(fields).length > 0) return { ok: false, fields };
-  if (!reason.ok) {
-    // Unreachable: a missing reason populated `fields` above.
+  if (!reason.ok || !attachmentIds.ok) {
+    // Unreachable: a missing reason or a bad list populated `fields` above.
     return { ok: false, fields };
   }
   return {
@@ -239,8 +257,79 @@ function readReport(input: ReportContentInput): ParsedReport {
       ? { submissionId: input.submissionId }
       : {}),
     ...(hasComment && typeof input.commentId === 'string' ? { commentId: input.commentId } : {}),
+    attachmentIds: attachmentIds.value,
     reason: reason.value,
   };
+}
+
+/** Reads the reported media identifiers: at most six, each in the `att_` form (`C-022`). */
+function readReportedAttachmentIds(
+  value: unknown,
+): { readonly ok: true; readonly value: readonly string[] } | {
+  readonly ok: false;
+  readonly reason: LegalFieldReason;
+} {
+  if (value === undefined || value === null) return { ok: true, value: [] };
+  if (!Array.isArray(value)) return { ok: false, reason: 'PATTERN_MISMATCH' };
+  if (value.length > 6) return { ok: false, reason: 'OUT_OF_BAND' };
+  const ids: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string' || !ATTACHMENT_ID_PATTERN.test(item)) {
+      return { ok: false, reason: 'PATTERN_MISMATCH' };
+    }
+    ids.push(item);
+  }
+  return { ok: true, value: ids };
+}
+
+/**
+ * Confirms every reported identifier belongs to the named submission (`C-022`).
+ *
+ * A report about media opens the same submission-level case, and the case names the media by identifier
+ * rather than carrying them. An identifier that belongs to another submission, or is still held with a
+ * draft, is refused rather than filed against the wrong item.
+ */
+async function verifyReportedMedia(
+  deps: LegalPorts,
+  parsed: Extract<ParsedReport, { ok: true }>,
+): Promise<LegalFailure | null> {
+  if (parsed.attachmentIds.length === 0) return null;
+  if (parsed.submissionId === undefined) {
+    return legalFailure(
+      'VALIDATION_FAILED',
+      'CONTENT_REPORT_INVALID',
+      'Only a submission carries media a report can name.',
+      { attachmentIds: 'ENUM_MISMATCH' },
+    );
+  }
+  if (deps.media === undefined) {
+    return legalFailure(
+      'SERVICE_DEGRADED',
+      'MEDIA_STORE_UNAVAILABLE',
+      'The submission’s media could not be read, so no report was recorded.',
+    );
+  }
+
+  let media: Awaited<ReturnType<NonNullable<LegalPorts['media']>['listForSubmission']>>;
+  try {
+    media = await deps.media.listForSubmission(parsed.submissionId);
+  } catch {
+    return legalFailure(
+      'SERVICE_DEGRADED',
+      'MEDIA_STORE_UNAVAILABLE',
+      'The submission’s media could not be read, so no report was recorded.',
+    );
+  }
+  const carried = new Set(media.map((row) => row.attachmentId));
+  const foreign = parsed.attachmentIds.find((id) => !carried.has(id));
+  if (foreign !== undefined) {
+    return legalFailure(
+      'POLICY_VIOLATION',
+      'ATTACHMENT_NOT_ON_SUBMISSION',
+      'One of the media you named does not belong to this submission.',
+    );
+  }
+  return null;
 }
 
 /** Confirms the reported item exists, answering `NOT_FOUND` when it does not (`C-022`). */
@@ -343,6 +432,7 @@ function projectReported(review: LegalReview): ContentReported['legalReview'] {
     commentId: review.commentId ?? null,
     requestedById: review.requestedById,
     reason: review.reason,
+    reportedAttachmentIds: review.reportedAttachmentIds ?? [],
     status: 'open',
     requestedAt: review.requestedAt,
   };

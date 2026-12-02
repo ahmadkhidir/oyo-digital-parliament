@@ -68,6 +68,7 @@ describe('decideLegalReview: submission outcomes', () => {
 
     const result = await decideLegalReview(reviewer, fakes.ports, {
       legalReviewId: 'lrv_0001',
+      reasonCategory: 'content_standards',
       status: 'withheld',
       outcomeReason,
       publicNote,
@@ -134,6 +135,7 @@ describe('decideLegalReview: submission outcomes', () => {
 
     const result = await decideLegalReview(reviewer, fakes.ports, {
       legalReviewId: 'lrv_0001',
+      reasonCategory: 'content_standards',
       status: 'takedown',
       outcomeReason,
       publicNote,
@@ -169,6 +171,7 @@ describe('decideLegalReview: submission outcomes', () => {
 
     const result = await decideLegalReview(reviewer, fakes.ports, {
       legalReviewId: 'lrv_0001',
+      reasonCategory: 'content_standards',
       status: 'cleared',
       outcomeReason,
     });
@@ -201,6 +204,7 @@ describe('decideLegalReview: submission outcomes', () => {
     expect(
       await decideLegalReview(reviewer, fakes.ports, {
         legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
         status: 'cleared',
         outcomeReason,
       }),
@@ -216,6 +220,7 @@ describe('decideLegalReview: submission outcomes', () => {
 
     const result = await decideLegalReview(reviewer, fakes.ports, {
       legalReviewId: 'lrv_0003',
+      reasonCategory: 'content_standards',
       status: 'cleared',
       outcomeReason,
     });
@@ -253,6 +258,7 @@ describe('decideLegalReview: submission outcomes', () => {
 
     const result = await decideLegalReview(reviewer, fakes.ports, {
       legalReviewId: 'lrv_0003',
+      reasonCategory: 'content_standards',
       status: 'cleared',
       outcomeReason,
     });
@@ -277,6 +283,7 @@ describe('decideLegalReview: comment outcomes', () => {
 
     const result = await decideLegalReview(reviewer, fakes.ports, {
       legalReviewId: 'lrv_0002',
+      reasonCategory: 'content_standards',
       status: 'withheld',
       outcomeReason,
       publicNote,
@@ -307,6 +314,7 @@ describe('decideLegalReview: comment outcomes', () => {
 
     const result = await decideLegalReview(reviewer, fakes.ports, {
       legalReviewId: 'lrv_0002',
+      reasonCategory: 'content_standards',
       status: 'takedown',
       outcomeReason,
       publicNote,
@@ -331,6 +339,7 @@ describe('decideLegalReview: comment outcomes', () => {
     expect(
       await decideLegalReview(reviewer, fakes.ports, {
         legalReviewId: 'lrv_0002',
+        reasonCategory: 'content_standards',
         status: 'cleared',
         outcomeReason,
       }),
@@ -349,6 +358,7 @@ describe('decideLegalReview: refusals', () => {
     expect(
       await decideLegalReview(reviewer, fakes.ports, {
         legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
         status: 'withheld',
         outcomeReason: '  ',
         publicNote,
@@ -361,6 +371,7 @@ describe('decideLegalReview: refusals', () => {
     expect(
       await decideLegalReview(reviewer, fakes.ports, {
         legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
         status: 'withheld',
         outcomeReason,
       }),
@@ -368,6 +379,7 @@ describe('decideLegalReview: refusals', () => {
     expect(
       await decideLegalReview(reviewer, fakes.ports, {
         legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
         status: 'open',
         outcomeReason,
       }),
@@ -375,6 +387,7 @@ describe('decideLegalReview: refusals', () => {
     expect(
       await decideLegalReview(reviewer, fakes.ports, {
         legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
         status: 'takedown',
         outcomeReason,
         publicNote: 'x'.repeat(501),
@@ -389,6 +402,7 @@ describe('decideLegalReview: refusals', () => {
     expect(
       await decideLegalReview(reviewer, fakes.ports, {
         legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
         status: 'withheld',
         outcomeReason,
         publicNote:
@@ -413,6 +427,7 @@ describe('decideLegalReview: refusals', () => {
     expect(
       await decideLegalReview(reviewer, fakes.ports, {
         legalReviewId: 'lrv_0003',
+        reasonCategory: 'content_standards',
         status: 'takedown',
         outcomeReason,
         publicNote,
@@ -434,6 +449,7 @@ describe('decideLegalReview: refusals', () => {
     expect(
       await decideLegalReview(reviewer, refused.ports, {
         legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
         status: 'cleared',
         outcomeReason,
       }),
@@ -454,6 +470,7 @@ describe('decideLegalReview: refusals', () => {
     expect(
       await decideLegalReview(reviewer, approved.ports, {
         legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
         status: 'cleared',
         outcomeReason,
       }),
@@ -466,6 +483,7 @@ describe('decideLegalReview: refusals', () => {
     expect(
       await decideLegalReview({ kind: 'public' }, fakes.ports, {
         legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
         status: 'cleared',
         outcomeReason,
       }),
@@ -493,6 +511,7 @@ describe('decideLegalReview: refusals', () => {
     expect(
       await decideLegalReview(reviewer, fakes.ports, {
         legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
         status: 'cleared',
         outcomeReason,
       }),
@@ -508,6 +527,7 @@ describe('decideLegalReview: refusals', () => {
     expect(
       await decideLegalReview(reviewer, analyticsDown.ports, {
         legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
         status: 'cleared',
         outcomeReason,
       }),
@@ -521,6 +541,7 @@ describe('decideLegalReview: refusals', () => {
     expect(
       await decideLegalReview(reviewer, cacheDown.ports, {
         legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
         status: 'cleared',
         outcomeReason,
       }),
@@ -534,6 +555,7 @@ describe('decideLegalReview: refusals', () => {
     expect(
       await decideLegalReview(reviewer, noticeDown.ports, {
         legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
         status: 'cleared',
         outcomeReason,
       }),
@@ -547,6 +569,7 @@ describe('decideLegalReview: replay', () => {
     const idempotencyKey = '7a1b2c3d-4e5f-4a6b-8c9d-0e1f2a3b4c5d';
     const input = {
       legalReviewId: 'lrv_0001',
+      reasonCategory: 'content_standards',
       status: 'withheld',
       outcomeReason,
       publicNote,
@@ -569,5 +592,160 @@ describe('decideLegalReview: replay', () => {
       code: 'VALIDATION_FAILED',
       fields: { 'Idempotency-Key': 'REUSED_WITH_DIFFERENT_PAYLOAD' },
     });
+  });
+});
+
+describe('decideLegalReview: media moves with its submission', () => {
+  const twoAttachments = [
+    { submissionId: 'sub_0001', attachmentId: 'att_0001' },
+    { submissionId: 'sub_0001', attachmentId: 'att_0002' },
+  ];
+
+  it('withholds the submission and every one of its media together', async () => {
+    const fakes = createLegalHarness({
+      legalReviews: [openReview],
+      submissions: [submission],
+      media: twoAttachments,
+    });
+
+    const result = await decideLegalReview(reviewer, fakes.ports, {
+      legalReviewId: 'lrv_0001',
+      reasonCategory: 'content_standards',
+      status: 'withheld',
+      outcomeReason,
+      publicNote,
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      media: { visibility: 'private', attachmentCount: 2, deletedCount: 0 },
+    });
+    expect(fakes.mediaInvalidations).toEqual(['sub_0001']);
+  });
+
+  it('restores the whole submission and its media after a false scan match', async () => {
+    const fakes = createLegalHarness({
+      legalReviews: [decidedReview({ status: 'withheld' })],
+      submissions: [submission],
+      media: twoAttachments,
+    });
+
+    const result = await decideLegalReview(reviewer, fakes.ports, {
+      legalReviewId: 'lrv_0003',
+      reasonCategory: 'content_standards',
+      status: 'cleared',
+      outcomeReason,
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      restoredFrom: 'withheld',
+      media: { visibility: 'public', attachmentCount: 2, deletedCount: 0 },
+    });
+    expect(fakes.submissions[0]?.status).toBe('awaiting_decision');
+    expect(fakes.mediaInvalidations).toEqual(['sub_0001']);
+  });
+
+  it('records a legal-duty deletion after the status change and keeps the rows', async () => {
+    const fakes = createLegalHarness({
+      legalReviews: [openReview],
+      submissions: [submission],
+      media: twoAttachments,
+    });
+
+    const result = await decideLegalReview(reviewer, fakes.ports, {
+      legalReviewId: 'lrv_0001',
+      reasonCategory: 'illegal_content',
+      status: 'takedown',
+      outcomeReason,
+      publicNote,
+      deleteMediaUnderLegalDuty: true,
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      legalReview: {
+        status: 'takedown',
+        mediaDeletedAt: '2026-11-18T09:00:00Z',
+      },
+      submission: { status: 'withheld', ledgerEligible: true },
+      media: { visibility: 'deleted', attachmentCount: 2, deletedCount: 2 },
+    });
+    expect(fakes.reviews[0]?.mediaDeletedAt).toBe('2026-11-18T09:00:00Z');
+    expect(fakes.media.every((row) => row.mediaDeletedAt !== undefined)).toBe(true);
+    expect(fakes.audit[0]).toMatchObject({ action: 'legal.takedown' });
+  });
+
+  it('refuses a deletion without a takedown of illegal content, and on a comment case', async () => {
+    const fakes = createLegalHarness({
+      legalReviews: [openReview],
+      submissions: [submission],
+      media: twoAttachments,
+    });
+    expect(
+      await decideLegalReview(reviewer, fakes.ports, {
+        legalReviewId: 'lrv_0001',
+        reasonCategory: 'illegal_content',
+        status: 'withheld',
+        outcomeReason,
+        publicNote,
+        deleteMediaUnderLegalDuty: true,
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: 'POLICY_VIOLATION',
+      cause: 'MEDIA_DELETION_NOT_PERMITTED',
+    });
+
+    const commentCase = createLegalHarness({
+      legalReviews: [openCommentReview],
+      submissions: [submission],
+      comments: [comment],
+    });
+    expect(
+      await decideLegalReview(reviewer, commentCase.ports, {
+        legalReviewId: 'lrv_0002',
+        reasonCategory: 'illegal_content',
+        status: 'takedown',
+        outcomeReason,
+        publicNote,
+        deleteMediaUnderLegalDuty: true,
+      }),
+    ).toMatchObject({ ok: false, code: 'POLICY_VIOLATION', cause: 'COMMENT_HAS_NO_MEDIA' });
+  });
+
+  it('does not answer success when the media cache cannot be cleared', async () => {
+    const fakes = createLegalHarness({
+      legalReviews: [openReview],
+      submissions: [submission],
+      media: twoAttachments,
+      mediaInvalidationUnavailable: true,
+    });
+
+    expect(
+      await decideLegalReview(reviewer, fakes.ports, {
+        legalReviewId: 'lrv_0001',
+        reasonCategory: 'content_standards',
+        status: 'withheld',
+        outcomeReason,
+        publicNote,
+      }),
+    ).toMatchObject({
+      ok: false,
+      code: 'SERVICE_DEGRADED',
+      cause: 'MEDIA_INVALIDATION_FAILED',
+    });
+  });
+
+  it('requires the reason category on every decision', async () => {
+    const fakes = createLegalHarness({ legalReviews: [openReview], submissions: [submission] });
+    expect(
+      await decideLegalReview(reviewer, fakes.ports, {
+        legalReviewId: 'lrv_0001',
+        status: 'withheld',
+        outcomeReason,
+        publicNote,
+      }),
+    ).toMatchObject({ ok: false, code: 'VALIDATION_FAILED', fields: { reasonCategory: 'REQUIRED' } });
   });
 });

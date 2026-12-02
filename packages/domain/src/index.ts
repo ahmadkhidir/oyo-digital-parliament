@@ -6,6 +6,7 @@
  * their issues land, and nothing is reachable from the package root that is not deliberately exported.
  */
 export * from './analytics/index.ts';
+export * from './attachment/index.ts';
 export * from './audit/index.ts';
 export * from './commitment/index.ts';
 export * from './decision/index.ts';

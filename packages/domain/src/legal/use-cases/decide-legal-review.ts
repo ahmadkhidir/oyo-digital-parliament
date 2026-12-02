@@ -26,6 +26,7 @@ import {
   type LegalDecisionStatus,
   type LegalFailure,
   type LegalFieldReason,
+  type LegalReasonCategory,
   type LegalReview,
   type LegalReviewStatus,
   type LegalSubmissionItem,
@@ -37,7 +38,9 @@ import {
   commentStatusForDecision,
   daysOpenOf,
   isLegalDecisionStatus,
+  isLegalReasonCategory,
   isLegalReviewId,
+  mediaVisibilityForDecision,
   publicNoteForDecision,
   publicNoteRepeatsAllegation,
   readOptionalText,
@@ -45,7 +48,12 @@ import {
   restoredFromOf,
   submissionStatusForDecision,
 } from '../policies.ts';
-import type { LegalDecisionWrite, LegalPorts } from '../ports.ts';
+import { mediaDeletionIsPermitted } from '../../attachment/policies.ts';
+import type {
+  LegalDecisionWrite,
+  LegalPorts,
+  LegalSubmissionMedia,
+} from '../ports.ts';
 import {
   appendLegalAudit,
   emitLegalAnalytics,
@@ -62,9 +70,13 @@ import {
 export interface DecideLegalReviewInput {
   readonly legalReviewId: string;
   readonly status: string;
+  /** The category the decision publishes; required on every decision (`C-054`). */
+  readonly reasonCategory?: string | null;
   readonly outcomeReason: string;
   /** Required for `withheld` and `takedown`; the note the ledger publishes. */
   readonly publicNote?: string | null;
+  /** Whether the law requires the submission's media itself removed (`C-054`). */
+  readonly deleteMediaUnderLegalDuty?: boolean | null;
   /** The transport's `Idempotency-Key`, which `C-001` requires on a state-changing call. */
   readonly idempotencyKey?: string;
 }
@@ -74,8 +86,10 @@ type ParsedDecision =
   | {
       readonly ok: true;
       readonly status: LegalDecisionStatus;
+      readonly reasonCategory: LegalReasonCategory;
       readonly outcomeReason: string;
       readonly publicNote?: string;
+      readonly deleteMediaUnderLegalDuty: boolean;
     }
   | { readonly ok: false; readonly fields: Readonly<Record<string, LegalFieldReason>> };
 
@@ -130,8 +144,10 @@ export async function decideLegalReview(
     caller.staffId,
     input.legalReviewId,
     parsed.status,
+    parsed.reasonCategory,
     parsed.outcomeReason,
     parsed.publicNote ?? null,
+    parsed.deleteMediaUnderLegalDuty,
   ]);
   if (input.idempotencyKey !== undefined) {
     const replay = await lookupReplay(
@@ -189,12 +205,48 @@ export async function decideLegalReview(
   const refusedApproval = await requireDirectorApproval(deps, review, parsed.status);
   if (refusedApproval !== null) return refusedApproval;
 
+  const caseType = item.comment === null ? 'submission' : 'comment';
+  const mediaRows = await readSubmissionMedia(deps, item, parsed.deleteMediaUnderLegalDuty);
+  if ('failure' in mediaRows) return mediaRows.failure;
+  const attachmentIds = mediaRows.rows.map((row) => row.attachmentId);
+
+  if (parsed.deleteMediaUnderLegalDuty) {
+    if (caseType === 'comment') {
+      return legalFailure(
+        'POLICY_VIOLATION',
+        'COMMENT_HAS_NO_MEDIA',
+        'A comment carries no media, so no media deletion can be recorded against this case.',
+      );
+    }
+    if (
+      !mediaDeletionIsPermitted({
+        status: parsed.status,
+        reasonCategory: parsed.reasonCategory,
+        caseType,
+      })
+    ) {
+      return legalFailure(
+        'POLICY_VIOLATION',
+        'MEDIA_DELETION_NOT_PERMITTED',
+        'Media is deleted only when a takedown records illegal content on a submission case.',
+      );
+    }
+    if (deps.media === undefined) {
+      return legalFailure(
+        'SERVICE_DEGRADED',
+        'MEDIA_DELETION_FAILED',
+        'The media store is unavailable, so no deletion was recorded.',
+      );
+    }
+  }
+
   const now = nowIso(deps);
   let written: LegalDecisionWrite;
   try {
     written = await deps.legalReviews.decide({
       reviewId: review.id,
       status: parsed.status,
+      reasonCategory: parsed.reasonCategory,
       reviewerId: caller.staffId,
       outcomeReason: parsed.outcomeReason,
       publicNote: note,
@@ -207,13 +259,22 @@ export async function decideLegalReview(
       ...(item.comment === null
         ? {}
         : { commentStatus: commentStatusForDecision(parsed.status, item.comment.status) }),
+      ...(parsed.deleteMediaUnderLegalDuty
+        ? { mediaDeletion: { at: now, attachmentIds } }
+        : {}),
     });
   } catch {
-    return legalFailure(
-      'SERVICE_DEGRADED',
-      'LEGAL_DECISION_UNAVAILABLE',
-      'The decision could not be recorded. Try again in a moment.',
-    );
+    return parsed.deleteMediaUnderLegalDuty
+      ? legalFailure(
+          'SERVICE_DEGRADED',
+          'MEDIA_DELETION_FAILED',
+          'The media could not be deleted, so no deletion was recorded. Try again.',
+        )
+      : legalFailure(
+          'SERVICE_DEGRADED',
+          'LEGAL_DECISION_UNAVAILABLE',
+          'The decision could not be recorded. Try again in a moment.',
+        );
   }
 
   const refusedAudit = await appendLegalAudit(deps, {
@@ -228,6 +289,14 @@ export async function decideLegalReview(
   });
   if (refusedAudit !== null) return refusedAudit;
 
+  if (parsed.deleteMediaUnderLegalDuty && written.media === undefined) {
+    return legalFailure(
+      'SERVICE_DEGRADED',
+      'MEDIA_DELETION_FAILED',
+      'The media store did not confirm the deletion, so the decision is not complete. Try again.',
+    );
+  }
+
   const cachedReference =
     item.submission !== null
       ? item.submission.reference
@@ -238,6 +307,21 @@ export async function decideLegalReview(
     ...(cachedReference === undefined ? {} : { reference: cachedReference }),
     families: item.submission === null ? [] : ['public_ledger', 'search_results'],
   });
+
+  if (item.submission !== null && attachmentIds.length > 0 && deps.media !== undefined) {
+    try {
+      await deps.media.invalidateForSubmission({
+        submissionId: item.submission.id,
+        attachmentIds,
+      });
+    } catch {
+      return legalFailure(
+        'SERVICE_DEGRADED',
+        'MEDIA_INVALIDATION_FAILED',
+        'The media cache could not be cleared, so the decision is not complete. Try again.',
+      );
+    }
+  }
 
   const notice = await queueAuthorNotice(deps, {
     reviewId: review.id,
@@ -267,6 +351,7 @@ export async function decideLegalReview(
 
   const answer = decisionResult(written, {
     status: parsed.status,
+    reasonCategory: parsed.reasonCategory,
     reviewerId: caller.staffId,
     outcomeReason: parsed.outcomeReason,
     publicNote: note,
@@ -274,6 +359,15 @@ export async function decideLegalReview(
     restoredFrom,
     noticeChannel: notice.channel,
     noticeQueued: notice.queued,
+    mediaVisibility: mediaVisibilityForDecision({
+      decision: parsed.status,
+      ...(item.submission === null ? {} : { current: item.submission.status }),
+      caseType,
+      mediaDeleted: parsed.deleteMediaUnderLegalDuty,
+    }),
+    attachmentCount: written.media?.attachmentCount ?? attachmentIds.length,
+    deletedCount: written.media?.deletedCount ?? 0,
+    mediaDeletedAt: written.review.mediaDeletedAt ?? null,
   });
   if (input.idempotencyKey !== undefined) {
     await recordAnswer(deps, input.idempotencyKey, fingerprint, answer, now);
@@ -297,6 +391,19 @@ function readDecision(input: DecideLegalReviewInput): ParsedDecision {
     fields['status'] = 'ENUM_MISMATCH';
   }
 
+  const reasonCategory = isLegalReasonCategory(input.reasonCategory)
+    ? input.reasonCategory
+    : null;
+  if (
+    input.reasonCategory === undefined ||
+    input.reasonCategory === null ||
+    input.reasonCategory === ''
+  ) {
+    fields['reasonCategory'] = 'REQUIRED';
+  } else if (reasonCategory === null) {
+    fields['reasonCategory'] = 'ENUM_MISMATCH';
+  }
+
   const outcomeReason = readRequiredText(
     input.outcomeReason,
     'outcomeReason',
@@ -310,16 +417,27 @@ function readDecision(input: DecideLegalReviewInput): ParsedDecision {
     fields['publicNote'] = 'REQUIRED';
   }
 
+  const deleteMediaUnderLegalDuty = input.deleteMediaUnderLegalDuty ?? false;
+  if (
+    input.deleteMediaUnderLegalDuty !== undefined &&
+    input.deleteMediaUnderLegalDuty !== null &&
+    typeof input.deleteMediaUnderLegalDuty !== 'boolean'
+  ) {
+    fields['deleteMediaUnderLegalDuty'] = 'ENUM_MISMATCH';
+  }
+
   if (Object.keys(fields).length > 0) return { ok: false, fields };
-  if (status === null || !outcomeReason.ok || !publicNote.ok) {
+  if (status === null || reasonCategory === null || !outcomeReason.ok || !publicNote.ok) {
     // Unreachable: a missing field populated `fields` above.
     return { ok: false, fields };
   }
   return {
     ok: true,
     status,
+    reasonCategory,
     outcomeReason: outcomeReason.value,
     ...(publicNote.value === undefined ? {} : { publicNote: publicNote.value }),
+    deleteMediaUnderLegalDuty,
   };
 }
 
@@ -526,11 +644,43 @@ function auditReasonFor(
   }
 }
 
+/**
+ * Reads the submission's media, and separates a refusal from a submission that carries none.
+ *
+ * A comment carries no media, so its answer is an empty list rather than a store read. A store that
+ * cannot answer refuses the whole decision when a deletion was asked for, because a deletion recorded
+ * without a known target would be a false record.
+ */
+async function readSubmissionMedia(
+  deps: LegalPorts,
+  item: { readonly submission: LegalSubmissionItem | null },
+  deleting: boolean,
+): Promise<
+  | { readonly rows: readonly LegalSubmissionMedia[] }
+  | { readonly failure: DecideLegalReviewResult }
+> {
+  if (item.submission === null || deps.media === undefined) return { rows: [] };
+  try {
+    return { rows: await deps.media.listForSubmission(item.submission.id) };
+  } catch {
+    return {
+      failure: legalFailure(
+        'SERVICE_DEGRADED',
+        deleting ? 'MEDIA_DELETION_FAILED' : 'MEDIA_STORE_UNAVAILABLE',
+        deleting
+          ? 'The media could not be read, so no deletion was recorded.'
+          : 'The submission’s media could not be read, so nothing was decided.',
+      ),
+    };
+  }
+}
+
 /** Narrows the written decision back into the `C-054` answer. */
 function decisionResult(
   write: LegalDecisionWrite,
   decision: {
     readonly status: LegalDecisionStatus;
+    readonly reasonCategory: LegalReasonCategory;
     readonly reviewerId: string;
     readonly outcomeReason: string;
     readonly publicNote: string;
@@ -538,6 +688,10 @@ function decisionResult(
     readonly restoredFrom: Exclude<LegalReviewStatus, 'open' | 'cleared'> | null;
     readonly noticeQueued: boolean;
     readonly noticeChannel: 'sms' | 'in_product';
+    readonly mediaVisibility: 'public' | 'private' | 'deleted';
+    readonly attachmentCount: number;
+    readonly deletedCount: number;
+    readonly mediaDeletedAt: string | null;
   },
 ): LegalDecisionResult {
   return {
@@ -545,9 +699,11 @@ function decisionResult(
     legalReview: {
       id: write.review.id,
       status: decision.status,
+      reasonCategory: decision.reasonCategory,
       reviewerId: decision.reviewerId,
       outcomeReason: decision.outcomeReason,
       publicNote: decision.publicNote,
+      mediaDeletedAt: decision.mediaDeletedAt,
       decidedAt: decision.decidedAt,
     },
     submission:
@@ -559,6 +715,11 @@ function decisionResult(
             ledgerEligible: true,
           },
     comment: write.comment === null ? null : { id: write.comment.id, status: write.comment.status },
+    media: {
+      visibility: decision.mediaVisibility,
+      attachmentCount: decision.attachmentCount,
+      deletedCount: decision.deletedCount,
+    },
     notice: { queued: decision.noticeQueued, channel: decision.noticeChannel },
     ...(decision.restoredFrom === null ? {} : { restoredFrom: decision.restoredFrom }),
   };

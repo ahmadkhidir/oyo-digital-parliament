@@ -8,10 +8,12 @@
  */
 import type { CommentStatus } from '../discourse/entities.ts';
 import type { SubmissionStatus } from '../submissions/entities.ts';
+import { mediaVisibilityForSubmissionStatus } from '../attachment/policies.ts';
 import type {
   LegalCaseType,
   LegalDecisionStatus,
   LegalFieldReason,
+  LegalReasonCategory,
   LegalReview,
   LegalReviewStatus,
 } from './entities.ts';
@@ -82,6 +84,36 @@ export function isLegalReviewStatus(value: unknown): value is LegalReviewStatus 
 /** Whether a value is one of the three decisions a reviewer records (`C-054`). */
 export function isLegalDecisionStatus(value: unknown): value is LegalDecisionStatus {
   return value === 'cleared' || value === 'withheld' || value === 'takedown';
+}
+
+/** Whether a value is one of the four reason categories a decision publishes (`C-054`). */
+export function isLegalReasonCategory(value: unknown): value is LegalReasonCategory {
+  return (
+    value === 'named_allegation' ||
+    value === 'content_standards' ||
+    value === 'illegal_content' ||
+    value === 'other'
+  );
+}
+
+/**
+ * The visibility a decision gives a submission's media (`C-054`, `FEAT-015`).
+ *
+ * Media leaves and returns with its submission: a withhold or takedown makes it private, a clear or
+ * restore makes it public again, and a legal-duty deletion makes it gone. A comment carries no media, so
+ * its answer is `public` with a zero count; the deletion flag is refused before this runs.
+ */
+export function mediaVisibilityForDecision(input: {
+  readonly decision: LegalDecisionStatus;
+  readonly current?: SubmissionStatus;
+  readonly caseType: LegalCaseType | null;
+  readonly mediaDeleted: boolean;
+}): 'public' | 'private' | 'deleted' {
+  if (input.caseType !== 'submission') return 'public';
+  if (input.mediaDeleted) return 'deleted';
+  return mediaVisibilityForSubmissionStatus(
+    submissionStatusForDecision(input.decision, input.current),
+  );
 }
 
 /** Whether a review is still open. */
