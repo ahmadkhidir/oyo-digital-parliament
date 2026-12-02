@@ -2,12 +2,13 @@
 # HTTP/JSON contract: one Path Item, referenced by api/openapi.yaml.
 
 x-contract-id: "C-059"
-x-contract-status: "frozen"
-x-contract-entities: ["Member", "Consent", "Submission", "SubmissionDraft", "Ward"]
+x-contract-status: "frozen-revision-1"
+x-contract-entities: ["Member", "Consent", "Submission", "SubmissionDraft", "Ward", "Attachment"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Staff session (ward_organiser)"
 x-contract-spec:
   - "FEAT-004"
+  - "FEAT-015"
   - "NFR-008"
   - "screens/14-assisted-intake.md"
 post:
@@ -16,12 +17,14 @@ post:
   description: |-
       **Auth:** Staff session (ward_organiser)
       **Surface:** Route handler `POST /api/admin/intake/replay`
-      **Spec anchors:** FEAT-004, NFR-008, `screens/14-assisted-intake.md`
+      **Spec anchors:** FEAT-004, FEAT-015, NFR-008, `screens/14-assisted-intake.md`
       **Authority:** Replays a batch of intakes queued on the device. Each item is idempotent on `clientRecordId`, preserves its original `submittedAt`, and creates at most one submission. A duplicate is reported as `replayed`, never created twice.
+
+      A capture queued with an intake is replayed with it: once the connection returns the device uploads the capture through `C-094` against that item's intake draft and names the draft in `draftId` and every capture it holds in `attachmentIds`. The submission then publishes with the media and the original `submittedAt`. An item that names a capture not yet stored, still processing, or awaiting its scan is answered `held` with its draft kept and `heldReason` set, and no reference is issued, so a submission never publishes without the photograph the resident handed over; the same `clientRecordId`, retried after the capture is ready, publishes it exactly once. A scan-held capture publishes the submission withheld, as `C-014` and `C-058` do, and the item is still `created`.
 
       One item's failure never fails the batch. A rejected item carries `outcome:"rejected"` and an `error` object with the same envelope as `C-001`.
 
-      `VALIDATION_FAILED` when `batchId` or `items` is missing or the batch exceeds 100 items. `POLICY_VIOLATION` with `cause:"WARD_NOT_AUTHORISED"` for a batch aimed at a ward the organiser does not hold. `FORBIDDEN_ROLE`. `SERVICE_DEGRADED` with `cause:"PRIMARY_WRITE_UNAVAILABLE"`; the batch stays queued on the device and is replayed again with the same `clientRecordId` values.
+      `VALIDATION_FAILED` when `batchId` or `items` is missing or the batch exceeds 100 items, or when an item's `attachmentIds` is outside the `C-014` band (above six, above five images or above one video). `POLICY_VIOLATION` with `cause:"WARD_NOT_AUTHORISED"` for a batch aimed at a ward the organiser does not hold. `FORBIDDEN_ROLE`. `SERVICE_DEGRADED` with `cause:"PRIMARY_WRITE_UNAVAILABLE"`; the batch stays queued on the device and is replayed again with the same `clientRecordId` values, and its captures stay queued with it.
   tags:
     - "staff"
   security:
@@ -59,6 +62,16 @@ post:
                   clientRecordId:
                     type: "string"
                     description: "Contract field: a projection or figure this interface defines, not an entity property."
+                  draftId:
+                    anyOf:
+                      - $ref: "../../schemas/SubmissionDraft.json#/properties/id"
+                      - type: "null"
+                    description: "The intake draft holding the captures uploaded for this item; null when the resident brought none."
+                  attachmentIds:
+                    type: "array"
+                    items:
+                      $ref: "../../schemas/Attachment.json#/properties/id"
+                    description: "Contract field: the captures this item publishes with, in position order; absent or empty when it carries none."
                   resident:
                     type: "object"
                     properties:
@@ -107,6 +120,8 @@ post:
               batchId: "batch-2026-11-19-agbowo-01"
               items:
                 - clientRecordId: "intake-2026-11-19-0042"
+                  draftId: null
+                  attachmentIds: []
                   resident:
                     fullName: "Rukayat Bello"
                     telephoneNumber: "+2348051234567"
@@ -175,6 +190,11 @@ post:
                             - type: "null"
                         submissionId:
                           $ref: "../../schemas/Submission.json#/properties/id"
+                        attachmentIds:
+                          type: "array"
+                          items:
+                            $ref: "../../schemas/Attachment.json#/properties/id"
+                          description: "Contract field: the captures published with the item, or kept with its draft when it was held; empty when it carries none."
                         replayed:
                           type: "boolean"
                           description: "Contract field: a projection or figure this interface defines, not an entity property."
@@ -217,17 +237,22 @@ post:
                       outcome: "created"
                       reference: "ODP-004902"
                       submissionId: "sub_01J9ZJ2L4M6N8P1Q3R5S7T9UVW"
+                      attachmentIds:
+                        - "att_01J9ZP1Q3R5S7T9V1W3X5Y7ZA"
                       replayed: false
                     - clientRecordId: "intake-2026-11-19-0041"
                       outcome: "replayed"
                       reference: "ODP-004901"
                       submissionId: "sub_01J9ZJ1K3L5M7N9P1Q3R5S7TUV"
+                      attachmentIds: []
                       replayed: true
                     - clientRecordId: "intake-2026-11-19-0043"
                       outcome: "held"
                       reference: null
                       submissionDraftId: "sdr_01J9ZJ5P7Q9R1S3T5V7W9XY"
-                      heldReason: "Daily recording allowance of 40 submissions for this ward exceeded."
+                      heldReason: "A capture is still processing; the submission is kept as a draft until it is ready."
+                      attachmentIds:
+                        - "att_01J9ZP2R4S6T8V1W3X5Y7Z9AB"
                   createdCount: 1
                   replayedCount: 1
                   heldCount: 1
