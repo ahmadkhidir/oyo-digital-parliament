@@ -18,6 +18,7 @@
  * exist.
  */
 import {
+  createAttachmentRepository,
   createAuditEventRepository,
   createDiscourseRepository,
   createLegalReviewRepository,
@@ -149,6 +150,21 @@ export function buildLegalPorts(
     legalReviews: repository.legalReviews,
     submissions: repository.submissions,
     comments: repository.comments,
+    // `C-022`: a report names the media it is about, so the use case reads the submission's
+    // attachment rows to refuse an identifier that belongs to another record.
+    media: {
+      async listForSubmission(submissionId) {
+        const rows = await createAttachmentRepository(executor).listByParent({ submissionId });
+        return rows.map((row) => ({
+          attachmentId: row.id,
+          ...(row.deletedAt === undefined ? {} : { mediaDeletedAt: row.deletedAt }),
+        }));
+      },
+      async invalidateForSubmission() {
+        // A report never changes visibility, so there is no cached variant to clear here. `C-054`
+        // owns that invalidation on the decision it records.
+      },
+    },
     // The reviewer reading the queue is on duty; no duty roster is declared (`#375`).
     reviewers: {
       async isAvailable(): Promise<boolean> {

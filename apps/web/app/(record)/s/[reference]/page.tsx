@@ -68,6 +68,7 @@ import {
   getDetailRuntime,
   readDetailRecord,
   readDiscussionRelation,
+  readRecordAttachments,
   readViewerState,
   readWardNames,
   resolveDetailSession,
@@ -207,13 +208,17 @@ export default async function SubmissionDetailPage({
     session.member.wardStatus === 'resolved' &&
     session.member.wardId !== undefined;
 
-  const view = buildDetailView(messages, locale, record, wardNames, moreHref, relation);
+  const media = await readRecordAttachments(runtime, record.submission.id, record.submission.status);
+
+  const view = buildDetailView(messages, locale, record, wardNames, moreHref, relation, media);
 
   // One key per form instance: a shared key would be refused as a reused payload when two comments
   // on the same page are reported with different reasons (`C-001`).
   const report = new Map<string, string>();
+  const reportMedia = new Map<string, string>();
   const appeal = new Map<string, string>();
   const withdrawComment = new Map<string, string>();
+  for (const item of view.media) reportMedia.set(item.id, randomUUID());
   for (const comment of view.discussion.comments) {
     if (comment.reportable) report.set(comment.id, randomUUID());
     if (comment.appealable) appeal.set(comment.id, randomUUID());
@@ -245,6 +250,7 @@ export default async function SubmissionDetailPage({
         comment: randomUUID(),
         reportSubmission: randomUUID(),
         report,
+        reportMedia,
         appeal,
         withdrawComment,
       }}

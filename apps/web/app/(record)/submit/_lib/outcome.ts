@@ -228,6 +228,47 @@ export function describeOutcome(
       fieldErrors: {},
     };
   }
+  if (error === 'attachment_processing') {
+    return {
+      notice: { tone: 'info', role: 'status', message: copy.upload.blocked },
+      panel: null,
+      outOfAreaConfirmation: false,
+      fieldErrors: {},
+    };
+  }
+  if (error === 'attachment_scan_pending') {
+    return {
+      notice: {
+        tone: 'info',
+        role: 'status',
+        heading: copy.upload.processing,
+        message: copy.upload.blocked,
+      },
+      panel: null,
+      outOfAreaConfirmation: false,
+      fieldErrors: {},
+    };
+  }
+  if (error === 'attachment_failed' || error === 'attachment_unavailable') {
+    return {
+      notice: {
+        tone: 'warning',
+        role: 'alert',
+        message: error === 'attachment_failed' ? copy.upload.failed : copy.upload.server,
+      },
+      panel: null,
+      outOfAreaConfirmation: false,
+      fieldErrors: {},
+    };
+  }
+  if (error === 'attachment_refused') {
+    return {
+      notice: { tone: 'warning', role: 'alert', message: copy.upload.server },
+      panel: null,
+      outOfAreaConfirmation: false,
+      fieldErrors: {},
+    };
+  }
   if (error === 'similar_expired') {
     return {
       notice: { tone: 'warning', role: 'alert', message: copy.similar.unavailable },

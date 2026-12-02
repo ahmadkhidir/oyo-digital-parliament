@@ -61,6 +61,7 @@ const holder = vi.hoisted(() => ({
 vi.mock('./_lib/runtime', () => ({
   getDetailRuntime: async () => ({ database: {}, platform: {} }),
   resolveDetailSession: async () => holder.session,
+  readRecordAttachments: async () => [],
   readDetailRecord: async () =>
     holder.record === null
       ? {

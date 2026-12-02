@@ -141,6 +141,22 @@ export interface DiscussionView {
   readonly relationFailed: boolean;
 }
 
+/** One attachment as the public gallery renders it (`C-023`, `FEAT-015`). */
+export interface MediaView {
+  readonly id: string;
+  readonly kind: 'image' | 'video';
+  readonly contentType: string;
+  readonly width: number;
+  readonly height: number;
+  readonly durationSeconds: number | null;
+  readonly position: number;
+  /** The author's description: alt text for an image, a caption for a video. */
+  readonly description: string;
+  readonly thumbnailPath: string;
+  readonly mediaPath: string;
+  readonly posterPath: string | null;
+}
+
 /** Everything the page renders from the record, already translated. */
 export interface DetailView {
   readonly reference: string;
@@ -162,6 +178,7 @@ export interface DetailView {
   readonly dueDate: string | null;
   readonly withdrawnDate: string | null;
   readonly legalNote: string | null;
+  readonly media: readonly MediaView[];
   readonly decision: DecisionView | null;
   readonly superseded: readonly DecisionView[];
   readonly commitment: CommitmentView | null;
@@ -468,6 +485,7 @@ export function buildDetailView(
   wardNames: ReadonlyMap<string, string>,
   moreHref: string | null,
   relation?: DiscussionRelation | null,
+  attachments: readonly MediaView[] = [],
 ): DetailView {
   const copy = messages.submissionDetail;
   const submission = record.submission;
@@ -502,6 +520,19 @@ export function buildDetailView(
         ? null
         : formatRecordDate(locale, submission.withdrawnAt),
     legalNote: record.legalNote,
+    media: attachments.map((attachment) => ({
+      id: attachment.id,
+      kind: attachment.kind,
+      contentType: attachment.contentType,
+      width: attachment.width,
+      height: attachment.height,
+      durationSeconds: attachment.durationSeconds,
+      position: attachment.position,
+      description: attachment.description,
+      thumbnailPath: attachment.thumbnailPath,
+      mediaPath: attachment.mediaPath,
+      posterPath: attachment.posterPath,
+    })),
     decision: record.decision === null ? null : decisionView(copy, locale, record.decision),
     superseded: record.supersededDecisions.map((decision) => decisionView(copy, locale, decision)),
     commitment:

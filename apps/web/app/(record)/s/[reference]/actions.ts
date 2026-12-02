@@ -489,6 +489,9 @@ export async function reportContentAction(
   const submissionId = fieldValue(formData, 'submissionId');
   const commentId = commentIdOf(formData);
   const reason = fieldValue(formData, 'reason');
+  const attachmentIds = formData
+    .getAll('attachmentIds')
+    .filter((value): value is string => typeof value === 'string' && value !== '');
   const runtime = await getDetailRuntime();
   const correlationId = request.correlation.correlationId;
   const result = await inTransaction(runtime, (scope) =>
@@ -502,6 +505,7 @@ export async function reportContentAction(
       {
         submissionId: submissionId === '' ? null : submissionId,
         commentId,
+        ...(attachmentIds.length === 0 ? {} : { attachmentIds }),
         reason,
         idempotencyKey: idempotencyKeyOf(formData),
       },

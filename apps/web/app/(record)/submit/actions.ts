@@ -24,8 +24,10 @@ import { redirect } from 'next/navigation';
 import {
   backSubmission as backSubmissionUseCase,
   correctMyDetails,
+  discardDraftAttachments,
   discardSubmissionDraft as discardSubmissionDraftUseCase,
   findSimilarSubmissions,
+  isDraftExpired,
   isSubmissionReference,
   publishSubmission as publishSubmissionUseCase,
   validatePublication,
@@ -36,7 +38,7 @@ import {
   type SubmissionCaller,
   type SubmissionFailure,
 } from '@odp/domain';
-import { createSubmissionRepository, withTransaction, type TransactionScope } from '@odp/db';
+import { createSubmissionDraftRepository, createSubmissionRepository, withTransaction, type TransactionScope } from '@odp/db';
 import {
   actionRefusal,
   readActionRequest,
@@ -72,6 +74,13 @@ import {
   saveEcho,
   type SuggestedCandidate,
 } from './_lib/state-store';
+import { readPostedDescriptions, savePostedDescriptions, type PostedDescription } from '../../../lib/media/descriptions';
+import {
+  adoptPublishedAttachments,
+  readPublicationGate,
+  type PublicationAttachmentGate,
+} from '../../../lib/media/publication';
+import { createAttachmentPorts } from '../../../lib/media/ports';
 
 /** The screen, and the registration door a signed-out visitor is sent through. */
 const SCREEN_PATH = '/submit';
@@ -259,6 +268,7 @@ async function publish(
   locale: SubmitLocale,
   correlationId: string | undefined,
   post: SubmissionFormPost,
+  descriptions: readonly PostedDescription[],
 ): Promise<never> {
   const fields = post.fields;
   const caller: SubmissionCaller = {
@@ -315,17 +325,95 @@ async function publish(
     // publishable, so a refusal here publishes with no suggestion rather than blocking.
   }
 
-  const input = publicationInput(fields, {
-    idempotencyKey: post.idempotencyKey,
-    ...(continuedFromSuggestion ? { similarSubmissionChoice: 'continued' as const } : {}),
-  });
-  const result = await inTransaction(runtime, (scope) =>
-    publishSubmissionUseCase(
+  // `C-014` / `FEAT-015`: every capture must belong to the draft, be processed and described, and
+  // the publish action waits while one is transferring or awaiting its scan. A description the
+  // resident typed is written first, so the gate reads the same words the form posted.
+  const draftId = fields.draftId;
+  let release: PublicationAttachmentGate | null = null;
+  if (draftId !== null) {
+    const draft = await createSubmissionDraftRepository(runtime.database.db)
+      .findById(draftId)
+      .catch(() => null);
+    if (draft !== null && draft.authorId !== memberId) {
+      return returnWith(runtime, memberId, fields, 'draft_expired');
+    }
+    if (
+      draft !== null &&
+      isDraftExpired(
+        draft.expiresAt,
+        runtime.platform.clock.now().toISOString().replace(/\.\d{3}Z$/, 'Z'),
+      )
+    ) {
+      return returnWith(runtime, memberId, fields, 'draft_expired');
+    }
+    if (draft !== null && draft.status === 'held_for_review') {
+      return returnWith(runtime, memberId, fields, 'draft_held');
+    }
+    const saved = await savePostedDescriptions(
+      runtime.database.db,
+      runtime.platform,
+      caller,
+      draftId,
+      descriptions,
+    );
+    if (saved !== null) {
+      return returnWith(runtime, memberId, fields, 'invalid', {
+        fieldErrors: fieldMap(saved.fields),
+      });
+    }
+    release = await readPublicationGate(runtime.database.db, runtime.platform, draftId);
+    if (!release.ok) {
+      const cause = release.causes[0]?.cause;
+      const error =
+        cause === 'ATTACHMENT_PROCESSING'
+          ? 'attachment_processing'
+          : cause === 'ATTACHMENT_SCAN_PENDING'
+            ? 'attachment_scan_pending'
+            : cause === 'ATTACHMENT_PROCESSING_FAILED'
+              ? 'attachment_failed'
+              : cause === 'ATTACHMENT_STORE_UNAVAILABLE'
+                ? 'attachment_unavailable'
+                : 'attachment_refused';
+      return returnWith(runtime, memberId, fields, error, {
+        fieldErrors: fieldMap(release.fields as Readonly<Record<string, string>>),
+      });
+    }
+  }
+
+  const withheldByScan =
+    release !== null && release.ok && release.release.publication === 'withheld';
+
+  const input = {
+    ...publicationInput(
+      {
+        ...fields,
+        // A scan match holds the whole submission: the domain's withheld status and its legal case
+        // are the record's own path, so the publication is asked for a withheld creation.
+        containsNamedEntity: fields.containsNamedEntity || withheldByScan,
+      },
+      {
+        idempotencyKey: post.idempotencyKey,
+        ...(continuedFromSuggestion ? { similarSubmissionChoice: 'continued' as const } : {}),
+      },
+    ),
+    // The draft is discarded after its media are adopted, never before: the attachment parent moves
+    // only through publication (`C-014`, `C-058`).
+    draftId: null,
+  };
+
+  const result = await inTransaction(runtime, async (scope) => {
+    const published = await publishSubmissionUseCase(
       caller,
       buildSubmissionPorts(scope, runtime.platform, memberId, locale, correlationId),
       input,
-    ),
-  );
+    );
+    if (published.ok && published.queued !== true) {
+      if (draftId !== null) {
+        await adoptPublishedAttachments(scope, draftId, published.submission.id);
+      }
+    }
+    return published;
+  });
 
   if (!result.ok) {
     if (result.code === 'VALIDATION_FAILED') {
@@ -371,6 +459,47 @@ async function publish(
   }
 
   redirect(`${SCREEN_PATH}?st=published&r=queued`);
+}
+
+/**
+ * Creates or updates the draft an upload hangs from (`C-012`, `C-094`).
+ *
+ * The upload route needs a `sdr_` identifier before it can accept a file. When the form has no
+ * draft yet, the client calls this action with the words already typed, receives the new draft's
+ * identifier and carries it into the upload and the form. The action never redirects and never
+ * publishes: it is the same `C-012` save the Save control posts, returned to the caller instead of
+ * rendered.
+ *
+ * @param fields - The form's visible values at the moment of the first upload.
+ */
+export async function ensureDraftForUpload(
+  fields: SubmissionFields,
+): Promise<{ readonly draftId: string | null; readonly error: string | null }> {
+  const member = await requireMember();
+  if (member.kind === 'signed-out') return { draftId: null, error: 'session' };
+  if (member.kind === 'degraded') return { draftId: null, error: 'session' };
+
+  const runtime = await getSubmissionRuntime();
+  const result = await inTransaction(runtime, (scope) =>
+    saveSubmissionDraftUseCase(
+      { kind: 'member', memberId: member.id },
+      buildSubmissionPorts(scope, runtime.platform, member.id, member.locale),
+      draftInput(fields, randomUUID()),
+    ),
+  );
+
+  if (!result.ok) {
+    const error =
+      result.code === 'NOT_FOUND'
+        ? 'draft_expired'
+        : result.code === 'POLICY_VIOLATION'
+          ? 'draft_held'
+          : 'draft_failed';
+    return { draftId: null, error };
+  }
+  if ('queued' in result) return { draftId: null, error: 'draft_failed' };
+  await rememberDraft(result.id);
+  return { draftId: result.id, error: null };
 }
 
 /**
@@ -429,7 +558,14 @@ export async function publishSubmission(
   if (member.kind === 'degraded') redirect(`${SCREEN_PATH}?e=session`);
 
   const runtime = await getSubmissionRuntime();
-  return publish(runtime, member.id, member.locale, request.correlation.correlationId, post);
+  return publish(
+    runtime,
+    member.id,
+    member.locale,
+    request.correlation.correlationId,
+    post,
+    readPostedDescriptions(formData),
+  );
 }
 
 /**
@@ -530,8 +666,20 @@ export async function discardSubmissionDraft(
   if (member.kind === 'degraded') redirect(`${SCREEN_PATH}?e=session`);
 
   const runtime = await getSubmissionRuntime();
-  const result = await inTransaction(runtime, (scope) =>
-    discardSubmissionDraftUseCase(
+  const result = await inTransaction(runtime, async (scope) => {
+    // `C-013` / `C-094`: a discarded draft discards its never-published media first, so no stored
+    // object outlives the draft that held it.
+    const discardedMedia = await discardDraftAttachments(
+      {
+        kind: 'member',
+        memberId: member.id,
+        correlationId: request.correlation.correlationId,
+      },
+      createAttachmentPorts(scope, runtime.platform),
+      { draftId },
+    );
+    if (!discardedMedia.ok) throw new Refused(discardedMedia);
+    return discardSubmissionDraftUseCase(
       {
         kind: 'member',
         memberId: member.id,
@@ -545,8 +693,8 @@ export async function discardSubmissionDraft(
         request.correlation.correlationId,
       ),
       { draftId, idempotencyKey: randomUUID() },
-    ),
-  );
+    );
+  });
 
   await forgetDraft();
   if (!result.ok) {
