@@ -2,9 +2,9 @@
  * The legal review repository (`C-022`, `C-053`, `C-054`; `FEAT-014`).
  *
  * Proves the database half of the legal rules: the queue carries the held text, the reason and the
- * requester's display name oldest first, the review date is derived where the table has no column for
- * it, a decision writes the review and the item status together, and a restore is the one decision a
- * decided case accepts.
+ * requester's display name oldest first, the recorded review date survives a read and a
+ * brought-forward date is written, a case that predates the column still derives it, a decision writes
+ * the review and the item status together, and a restore is the one decision a decided case accepts.
  */
 import { describe, expect, it } from 'vitest';
 import { createLegalReviewRepository } from './legal.repository.ts';
@@ -16,11 +16,16 @@ import {
   createSubmission,
   createTestDatabase,
   createWard,
+  readDownMigration,
+  readMigration,
   T0,
 } from '../../testing/index.ts';
 import type { TestDatabaseClient } from '../../testing/index.ts';
 
 const AT = '2026-02-10T09:00:00Z';
+
+/** The migration that gives `LegalReview` its recorded review date (`#226`). */
+const REVIEW_AT_MIGRATION = '0007_legal_review_review_at';
 
 interface Fixture {
   readonly wardId: string;
@@ -56,7 +61,7 @@ async function fixture(db: TestDatabaseClient): Promise<Fixture> {
 }
 
 describe('legal review repository', () => {
-  it('creates a case and reads it back with the review date the table derives', async () => {
+  it('creates a case and reads back the review date it recorded', async () => {
     const database = await createTestDatabase();
     try {
       const { submissionId, authorId, commentId } = await fixture(database.db);
@@ -97,6 +102,100 @@ describe('legal review repository', () => {
       expect(commentCase.reviewAt).toBe('2026-03-13T09:00:00Z');
       expect(await repository.legalReviews.findById('lrv_0002')).toEqual(commentCase);
       expect(await repository.legalReviews.findById('lrv_0999')).toBeNull();
+
+      // The date is the stored column, not a value derived on every read.
+      const stored = await database.db.select().from(legalReview);
+      expect(stored.map((row) => row.reviewAt)).toEqual([
+        '2026-03-12T09:00:00Z',
+        '2026-03-13T09:00:00Z',
+      ]);
+    } finally {
+      await database.dispose();
+    }
+  });
+
+  it('derives the review date only while a row predates the column', async () => {
+    const database = await createTestDatabase();
+    try {
+      const { submissionId, authorId } = await fixture(database.db);
+      const repository = createLegalReviewRepository(database.db);
+
+      // A case written before `review_at` existed: the column is null, so the thirty-day rule stands
+      // in rather than the read inventing a date the campaign never recorded.
+      await database.db.insert(legalReview).values({
+        id: 'lrv_0001',
+        submissionId,
+        commentId: null,
+        requestedById: authorId,
+        reason: 'A case from before the column existed.',
+        status: 'open',
+        reviewerId: null,
+        outcomeReason: null,
+        publicNote: null,
+        requestedAt: '2026-02-10T09:00:00Z',
+        reviewAt: null,
+        decidedAt: null,
+      });
+
+      expect(await repository.legalReviews.findById('lrv_0001')).toMatchObject({
+        reviewAt: '2026-03-12T09:00:00Z',
+      });
+      const page = await repository.legalReviews.readQueue({ status: 'open', limit: 20, at: AT });
+      expect(page.cases[0]?.review.reviewAt).toBe('2026-03-12T09:00:00Z');
+    } finally {
+      await database.dispose();
+    }
+  });
+
+  it('records a brought-forward review date and reads it everywhere the case is read', async () => {
+    const database = await createTestDatabase();
+    try {
+      const { submissionId, authorId, reviewerId } = await fixture(database.db);
+      const repository = createLegalReviewRepository(database.db);
+
+      await repository.legalReviews.create({
+        id: 'lrv_0001',
+        submissionId,
+        requestedById: authorId,
+        reason: 'A named allegation needs a legal read.',
+        status: 'open',
+        requestedAt: '2026-02-10T09:00:00Z',
+        reviewAt: '2026-03-12T09:00:00Z',
+      });
+
+      const broughtForward = await repository.legalReviews.setReviewAt({
+        reviewId: 'lrv_0001',
+        reviewAt: '2026-02-20T09:00:00Z',
+      });
+      expect(broughtForward).toMatchObject({
+        id: 'lrv_0001',
+        status: 'open',
+        reviewAt: '2026-02-20T09:00:00Z',
+      });
+
+      // The queue and the open-case lookup report the recorded date, not the thirty-day default.
+      const page = await repository.legalReviews.readQueue({ status: 'open', limit: 20, at: AT });
+      expect(page.cases[0]?.review.reviewAt).toBe('2026-02-20T09:00:00Z');
+      expect(await repository.legalReviews.findOpenForItem({ submissionId })).toMatchObject({
+        reviewAt: '2026-02-20T09:00:00Z',
+      });
+
+      // A decided case has no next review date, even when a write races the decision.
+      await repository.legalReviews.decide({
+        reviewId: 'lrv_0001',
+        status: 'cleared',
+        reviewerId,
+        outcomeReason: 'The evidence supports the account.',
+        publicNote: 'Reviewed and cleared.',
+        decidedAt: '2026-02-12T09:00:00Z',
+        submissionStatus: 'awaiting_decision',
+      });
+      await expect(
+        repository.legalReviews.setReviewAt({
+          reviewId: 'lrv_0001',
+          reviewAt: '2026-02-25T09:00:00Z',
+        }),
+      ).rejects.toThrow('not open');
     } finally {
       await database.dispose();
     }
@@ -404,6 +503,38 @@ describe('legal review repository', () => {
         publicNote: 'Reviewed and restored.',
         decidedAt: '2026-02-12T09:00:00Z',
       });
+    } finally {
+      await database.dispose();
+    }
+  });
+
+  it('reverses the recorded review-date migration and applies it again', async () => {
+    const database = await createTestDatabase();
+    try {
+      const columnBefore = await database.pool.query<{ column_name: string }>(
+        `select column_name from information_schema.columns
+          where table_schema = 'public' and table_name = 'legal_review'
+            and column_name = 'review_at'`,
+      );
+      expect(columnBefore.rows).toHaveLength(1);
+
+      // The down path exists and removes exactly the column, leaving every case row in place.
+      await database.pool.query(await readDownMigration(REVIEW_AT_MIGRATION));
+      const columnAfterDown = await database.pool.query<{ column_name: string }>(
+        `select column_name from information_schema.columns
+          where table_schema = 'public' and table_name = 'legal_review'
+            and column_name = 'review_at'`,
+      );
+      expect(columnAfterDown.rows).toHaveLength(0);
+
+      // The forward migration applies again over the rolled-back shape.
+      await database.pool.query(await readMigration(REVIEW_AT_MIGRATION));
+      const columnRestored = await database.pool.query<{ column_name: string }>(
+        `select column_name from information_schema.columns
+          where table_schema = 'public' and table_name = 'legal_review'
+            and column_name = 'review_at'`,
+      );
+      expect(columnRestored.rows).toHaveLength(1);
     } finally {
       await database.dispose();
     }

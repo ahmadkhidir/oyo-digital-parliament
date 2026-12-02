@@ -50,6 +50,13 @@
       "when": 1795949216410,
       "tag": "0006_feature_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796181894078,
+      "tag": "0007_legal_review_review_at",
+      "breakpoints": true
     }
   ]
 }

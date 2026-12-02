@@ -1,0 +1,2 @@
+ALTER TABLE "legal_review" ADD COLUMN "review_at" timestamp(0) with time zone;--> statement-breakpoint
+COMMENT ON COLUMN "legal_review"."review_at" IS 'Not personal data. When the open legal case is next reviewed (schema.md LegalReview), thirty days after requested_at unless the reviewer brings it forward. Nullable only for a row written before the column existed; reads fall back to thirty days after requested_at while it is null.';

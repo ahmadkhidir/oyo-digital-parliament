@@ -7,10 +7,12 @@
  * number appears in the read.
  */
 import { describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { createSubmissionRepository } from './submission.repository.ts';
 import { backing } from '../../schema/backing.ts';
 import { comment } from '../../schema/comment.ts';
 import { commitment } from '../../schema/commitment.ts';
+import { legalReview } from '../../schema/legal-review.ts';
 import {
   createDecision,
   createMember,
@@ -477,6 +479,16 @@ describe('submission repository', () => {
       expect(await repository.findOpenForSubmission(created.id)).toEqual({
         reviewId: 'lrv_0001',
         reviewAt: '2026-02-04T09:00:00Z',
+      });
+
+      // A date the reviewer recorded is what a withdrawal reports (`#226`).
+      await database.db
+        .update(legalReview)
+        .set({ reviewAt: '2026-01-20T09:00:00Z' })
+        .where(eq(legalReview.id, 'lrv_0001'));
+      expect(await repository.findOpenForSubmission(created.id)).toEqual({
+        reviewId: 'lrv_0001',
+        reviewAt: '2026-01-20T09:00:00Z',
       });
 
       const record = await repository.read({ reference: created.reference, commentLimit: 20 });

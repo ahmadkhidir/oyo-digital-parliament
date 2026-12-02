@@ -17,8 +17,9 @@
  * (`C-032`), the queue (`C-066`) and the export refusal (`C-036`) read a date rather than a sentence
  * (`screens/13-my-record.md`, `screens/22-data-request-queue.md`).
  *
- * `LegalReview` records only when a case was raised and when it was decided, so the hold check reports
- * the case's opening instant; it is the earliest date the record holds and is never parsed from text.
+ * `LegalReview.reviewAt` records when the open case is next reviewed, so the hold check reports that
+ * date - or `schema.md`'s thirty days after the case was raised while the column is null - and never
+ * parses a date out of text (`#226`).
  */
 import { and, asc, desc, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
 import type {
@@ -30,7 +31,7 @@ import type {
   DataRequestTransitionInput,
   LegalHoldPort,
 } from '@odp/domain';
-import { DATA_REQUEST_DUE_DAYS as DUE_DAYS } from '@odp/domain';
+import { DATA_REQUEST_DUE_DAYS as DUE_DAYS, legalReviewDateOf } from '@odp/domain';
 import { executorOf, type Executor } from '../client.ts';
 import { comment } from '../schema/comment.ts';
 import { dataRequest } from '../schema/data-request.ts';
@@ -239,7 +240,10 @@ export function createDataRequestRepository(executor: Executor): DataRequestRepo
       // A hold exists while a LegalReview is open on a submission or comment the member authored.
       // `LegalReview` carries one target, so the two joins are mutually exclusive and the OR is safe.
       const rows = await db
-        .select({ requestedAt: legalReview.requestedAt })
+        .select({
+          requestedAt: legalReview.requestedAt,
+          reviewAt: legalReview.reviewAt,
+        })
         .from(legalReview)
         .leftJoin(submission, eq(submission.id, legalReview.submissionId))
         .leftJoin(comment, eq(comment.id, legalReview.commentId))
@@ -252,7 +256,9 @@ export function createDataRequestRepository(executor: Executor): DataRequestRepo
         .orderBy(asc(legalReview.requestedAt))
         .limit(1);
       const row = rows[0];
-      return row === undefined ? null : { reviewDate: row.requestedAt };
+      return row === undefined
+        ? null
+        : { reviewDate: row.reviewAt ?? legalReviewDateOf(row.requestedAt) };
     },
   };
 }

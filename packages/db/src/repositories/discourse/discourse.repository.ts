@@ -304,7 +304,11 @@ export function createDiscourseRepository(executor: Executor): DiscourseReposito
     legalReviews: {
       async findOpenForComment(commentId) {
         const rows = await db
-          .select({ id: legalReview.id, requestedAt: legalReview.requestedAt })
+          .select({
+            id: legalReview.id,
+            requestedAt: legalReview.requestedAt,
+            reviewAt: legalReview.reviewAt,
+          })
           .from(legalReview)
           .where(and(eq(legalReview.commentId, commentId), eq(legalReview.status, 'open')))
           .orderBy(desc(legalReview.requestedAt), desc(legalReview.id))
@@ -313,9 +317,9 @@ export function createDiscourseRepository(executor: Executor): DiscourseReposito
         if (row === undefined) return null;
         return {
           reviewId: row.id,
-          // `schema.md` sets the review date thirty days after the case is raised; the column that
-          // would record a reviewer bringing it forward does not exist, so the rule is derived here.
-          reviewAt: legalReviewDateOf(row.requestedAt),
+          // The date the reviewer recorded, or `schema.md`'s thirty days after the case was raised
+          // while the column is null (`#226`).
+          reviewAt: row.reviewAt ?? legalReviewDateOf(row.requestedAt),
         } satisfies CommentLegalHold;
       },
 

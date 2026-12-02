@@ -778,6 +778,16 @@ describe('moderation repository', () => {
         reviewAt: '2026-03-12T09:00:00Z',
       });
 
+      // A date the reviewer recorded is what the moderation read reports (`#226`).
+      await database.db
+        .update(legalReview)
+        .set({ reviewAt: '2026-02-20T09:00:00Z' })
+        .where(eq(legalReview.id, 'lrv_0001'));
+      expect(await repository.legalReviews.findOpenForComment('cmt_0001')).toEqual({
+        reviewId: 'lrv_0001',
+        reviewAt: '2026-02-20T09:00:00Z',
+      });
+
       await repository.legalReviews.release({
         reviewId: 'lrv_0001',
         commentId: 'cmt_0001',

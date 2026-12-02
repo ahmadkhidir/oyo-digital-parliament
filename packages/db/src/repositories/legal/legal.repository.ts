@@ -15,9 +15,10 @@
  * Restoring a withheld or taken-down item is a `cleared` decision written over the adverse outcome, so
  * the earlier row stays readable in the audit trail rather than being replaced by a second insert.
  *
- * `LegalReview.reviewAt` is not stored: `schema.md` declares the field and the table carries no column
- * for it (`#226`), so the stated rule - thirty days after the case is raised unless a reviewer brings it
- * forward - is derived on every read, and the brought-forward write is withheld rather than faked.
+ * `LegalReview.reviewAt` is stored in `review_at` (`#226`). `schema.md` still sets it thirty days after
+ * the case is raised unless a reviewer brings it forward, so a read derives that date only while the
+ * column is null: a date the reviewer recorded is a promise the queue and the legal-hold reads must
+ * report, not overwrite with the default.
  *
  * The read path this file serves is `legal_review_queue_idx`; `legal_review_submission_idx` and
  * `legal_review_comment_idx` serve the open-case lookup.
@@ -52,17 +53,19 @@ const CURSOR_PATTERN = /^cur_[0-9A-Z]{4,26}$/;
 /**
  * The legal review bundle.
  *
- * `LegalReviewPort.setReviewAt` is deliberately absent: the date it records has no column to live in,
- * so implementing it here would answer success while dropping the reviewer's change. It arrives with
- * the column (`#226`) rather than ahead of it.
+ * `legalReviews` is the full port, `setReviewAt` included: `review_at` now has a column, so recording
+ * a brought-forward date is a write rather than a success that drops the reviewer's change (`#226`).
  */
 export interface LegalReviewRepository {
-  readonly legalReviews: Omit<LegalReviewPort, 'setReviewAt'>;
+  readonly legalReviews: LegalReviewPort;
   readonly submissions: LegalSubmissionPort;
   readonly comments: LegalCommentPort;
 }
 
-/** Maps a stored review row to the domain type, deriving the review date the table cannot hold. */
+/**
+ * Maps a stored review row to the domain type, deriving the review date only while no column holds
+ * one.
+ */
 function toLegalReview(row: typeof legalReview.$inferSelect): LegalReview {
   return {
     id: row.id,
@@ -75,7 +78,7 @@ function toLegalReview(row: typeof legalReview.$inferSelect): LegalReview {
     ...(row.outcomeReason === null ? {} : { outcomeReason: row.outcomeReason }),
     ...(row.publicNote === null ? {} : { publicNote: row.publicNote }),
     requestedAt: row.requestedAt,
-    reviewAt: legalReviewDateOf(row.requestedAt),
+    reviewAt: row.reviewAt ?? legalReviewDateOf(row.requestedAt),
     ...(row.decidedAt === null ? {} : { decidedAt: row.decidedAt }),
   };
 }
@@ -166,6 +169,7 @@ export function createLegalReviewRepository(executor: Executor): LegalReviewRepo
             outcomeReason: null,
             publicNote: input.publicNote ?? null,
             requestedAt: input.requestedAt,
+            reviewAt: input.reviewAt,
             decidedAt: null,
           })
           .returning();
@@ -298,6 +302,19 @@ export function createLegalReviewRepository(executor: Executor): LegalReviewRepo
         };
 
         return isTransactionScope(executor) ? run(executor) : withTransaction(run, executor);
+      },
+
+      async setReviewAt(input) {
+        // Only an open case has a next review date. The domain refuses a decided case before it gets
+        // here; the conditional write keeps a racing decision from gaining one behind its back.
+        const updated = await executorOf(executor)
+          .update(legalReview)
+          .set({ reviewAt: input.reviewAt })
+          .where(and(eq(legalReview.id, input.reviewId), eq(legalReview.status, 'open')))
+          .returning();
+        const row = updated[0];
+        if (row === undefined) throw new Error('the legal review is not open');
+        return toLegalReview(row);
       },
     },
 

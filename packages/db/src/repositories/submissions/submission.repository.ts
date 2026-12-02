@@ -419,18 +419,22 @@ export function createSubmissionRepository(executor: Executor): SubmissionReposi
 
     async findOpenForSubmission(submissionId) {
       const rows = await executorOf(executor)
-        .select({ id: legalReview.id, requestedAt: legalReview.requestedAt })
+        .select({
+          id: legalReview.id,
+          requestedAt: legalReview.requestedAt,
+          reviewAt: legalReview.reviewAt,
+        })
         .from(legalReview)
         .where(and(eq(legalReview.submissionId, submissionId), eq(legalReview.status, 'open')))
         .orderBy(desc(legalReview.requestedAt))
         .limit(1);
       const row = rows[0];
       if (row === undefined) return null;
-      // `schema.md` sets the review date thirty days after the case is raised; the column that would
-      // record a reviewer bringing it forward does not exist, so the stated rule is derived here.
+      // The date the reviewer recorded, or `schema.md`'s thirty days after the case was raised while
+      // the column is null (`#226`).
       return {
         reviewId: row.id,
-        reviewAt: addDays(row.requestedAt, 30),
+        reviewAt: row.reviewAt ?? addDays(row.requestedAt, 30),
       } satisfies SubmissionLegalHold;
     },
 
