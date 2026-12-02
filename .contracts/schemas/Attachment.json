@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oyodigitalparliament.ng/schemas/attachment.json",
+  "title": "Attachment",
+  "description": "One image or short video carried by a submission, or held with its draft before publication. Its visibility is the submission's visibility: it carries no moderation or publication status of its own.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable identifier for the attachment."
+    },
+    "submissionId": {
+      "type": "string",
+      "description": "References the Submission that carries it. Absent while the attachment belongs to an unpublished draft."
+    },
+    "draftId": {
+      "type": "string",
+      "description": "References the SubmissionDraft that holds it before publication."
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "image",
+        "video"
+      ],
+      "description": "An image, or one short video."
+    },
+    "storageReference": {
+      "type": "string",
+      "description": "Opaque reference to the stored media. Never published, never used as a public address, and never written to a log, a cache key, an event or a model payload."
+    },
+    "contentType": {
+      "type": "string",
+      "enum": [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "video/mp4"
+      ],
+      "description": "The stored format, always one of the accepted formats after processing."
+    },
+    "byteSize": {
+      "type": "integer",
+      "description": "Size of the stored media in bytes. An accepted image is at most 5 MB and an accepted video at most 25 MB before processing."
+    },
+    "width": {
+      "type": "integer",
+      "description": "Width of the stored media in pixels. An image is reduced to a 2048-pixel longest edge and a video to 1280 pixels wide."
+    },
+    "height": {
+      "type": "integer",
+      "description": "Height of the stored media in pixels."
+    },
+    "durationSeconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 30,
+      "description": "Length of a video in whole seconds. Absent for an image."
+    },
+    "checksum": {
+      "type": "string",
+      "description": "Checksum of the stored media, so a retried upload or a replayed queued upload is recognised as the same attachment rather than stored twice."
+    },
+    "scanState": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "clean",
+        "held"
+      ],
+      "description": "Result of the machine safety scan that runs before publication: awaiting it, nothing matched, or a match on malware or known illegal imagery that holds the whole submission. It is a gate on publication, never a moderation state."
+    },
+    "altText": {
+      "type": "string",
+      "description": "The author's description of an image, required before its submission can publish.",
+      "maxLength": 300
+    },
+    "caption": {
+      "type": "string",
+      "description": "The author's caption for a video, required before its submission can publish.",
+      "maxLength": 300
+    },
+    "position": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 6,
+      "description": "Order within the submission, from 1 for the first image to 6 for the video."
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Creation time (UTC)."
+    }
+  },
+  "required": [
+    "id",
+    "kind",
+    "storageReference",
+    "contentType",
+    "byteSize",
+    "width",
+    "height",
+    "checksum",
+    "scanState",
+    "position",
+    "createdAt"
+  ]
+}
