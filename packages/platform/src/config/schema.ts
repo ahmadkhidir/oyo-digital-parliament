@@ -82,10 +82,15 @@ const modelEnabled = (values: Readonly<Record<string, string>>): boolean =>
  * a member, a ward or a staff user, and each subject is counted separately. A bucket with no cap is
  * refused by the adapter rather than left unlimited, so this list is the whole surface.
  *
- * The identity buckets are counted over `RATE_LIMIT_WINDOW_MINUTES`. The publication and backing
- * buckets at the end are the caps `C-014` and `C-017` raise `RATE_LIMITED` for; the screens that own
- * them count the cap over the civil day their "today" wording promises, so that window is theirs and
- * not this one.
+ * The identity buckets are counted over `RATE_LIMIT_WINDOW_MINUTES`. The publication, backing,
+ * comment and report buckets at the end are the caps `C-014`, `C-017`, `C-019` and `C-022` raise
+ * `RATE_LIMITED` for; the screens that own them count the cap over the civil day their "today"
+ * wording promises, so that window is theirs and not this one.
+ *
+ * Each discourse bucket is named exactly as the use case consults it, so a cap is read by the name
+ * the contract uses rather than borrowed from a neighbouring allowance. `C-019` raises a per-account
+ * cap and a per-ward cap on comments; `C-022` raises a per-account cap on a content report and names
+ * no ward cap, because a report is about one item rather than a ward.
  */
 export const RATE_LIMIT_BUCKETS = [
   'sign_in',
@@ -100,6 +105,9 @@ export const RATE_LIMIT_BUCKETS = [
   'submission_publish_ward',
   'backing_create',
   'backing_create_ward',
+  'comment_publish',
+  'comment_publish_ward',
+  'content_report',
 ] as const;
 
 /** One limiter bucket. */
@@ -119,6 +127,9 @@ export const RATE_LIMIT_BUCKET_VARIABLES: Readonly<Record<RateLimitBucket, strin
   submission_publish_ward: 'RATE_LIMIT_SUBMISSION_PUBLISH_PER_WARD',
   backing_create: 'RATE_LIMIT_BACKING_CREATE_PER_MEMBER',
   backing_create_ward: 'RATE_LIMIT_BACKING_CREATE_PER_WARD',
+  comment_publish: 'RATE_LIMIT_COMMENT_PUBLISH_PER_MEMBER',
+  comment_publish_ward: 'RATE_LIMIT_COMMENT_PUBLISH_PER_WARD',
+  content_report: 'RATE_LIMIT_CONTENT_REPORT_PER_MEMBER',
 };
 
 /**
@@ -341,7 +352,7 @@ export const VARIABLES: readonly VariableSpec[] = [
     name: 'RATE_LIMIT_WINDOW_MINUTES',
     group: 'limits',
     description:
-      'The fixed window the identity limiter counters use, in minutes. A new window is a new counter; nothing slides (NFR-027). The submission and backing caps are counted over a civil day by their own screens.',
+      'The fixed window the identity limiter counters use, in minutes. A new window is a new counter; nothing slides (NFR-027). The submission, backing, comment and report caps are counted over a civil day by their own screens.',
     secret: false,
     kind: 'integer',
     required: false,
@@ -491,6 +502,42 @@ export const VARIABLES: readonly VariableSpec[] = [
     default: '300',
     min: 1,
     max: 2000,
+  },
+  {
+    name: 'RATE_LIMIT_COMMENT_PUBLISH_PER_MEMBER',
+    group: 'limits',
+    description:
+      'Comments one member may post in one day, before RATE_LIMITED (C-019, NFR-027). Counted per account, over the civil day the composer\'s "Too many comments today" wording promises. The default is the allowance this use case borrowed from the backing cap until the bucket was declared.',
+    secret: false,
+    kind: 'integer',
+    required: false,
+    default: '60',
+    min: 1,
+    max: 500,
+  },
+  {
+    name: 'RATE_LIMIT_COMMENT_PUBLISH_PER_WARD',
+    group: 'limits',
+    description:
+      'Comments one ward may take in one day (C-019, NFR-027). Counted per ward, so a coordinated group cannot fill a single ward\'s discussion whatever cap each account keeps. The default is the allowance this use case borrowed from the backing cap until the bucket was declared.',
+    secret: false,
+    kind: 'integer',
+    required: false,
+    default: '300',
+    min: 1,
+    max: 2000,
+  },
+  {
+    name: 'RATE_LIMIT_CONTENT_REPORT_PER_MEMBER',
+    group: 'limits',
+    description:
+      'Reports one member may raise in one day, before RATE_LIMITED (C-022). Counted per account over the civil day the report control\'s "Too many reports today" wording promises; a duplicate report for the same item is answered as an idempotent replay rather than counted twice. C-022 names no per-ward cap, because a report is about one item.',
+    secret: false,
+    kind: 'integer',
+    required: false,
+    default: '5',
+    min: 1,
+    max: 100,
   },
   {
     name: 'CACHE_TTL_PUBLIC_PAGE_SECONDS',
