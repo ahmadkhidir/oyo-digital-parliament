@@ -36,6 +36,16 @@
       ],
       "description": "Review state and outcome."
     },
+    "reasonCategory": {
+      "type": "string",
+      "enum": [
+        "named_allegation",
+        "content_standards",
+        "illegal_content",
+        "other"
+      ],
+      "description": "The category a decision publishes: a named allegation against a person or company, lawful content that breaches the published content standards, content the law requires removed, or another stated reason. Absent while the case is open, and published with the public note without describing the content itself."
+    },
     "reviewerId": {
       "type": "string",
       "description": "References the legal reviewer who decided it."
@@ -49,6 +59,11 @@
       "type": "string",
       "description": "The note published in the ledger when a submission is withheld or taken down.",
       "maxLength": 500
+    },
+    "mediaDeletedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Time the submission's attached media was deleted from storage because the law required its removal (UTC). The review row, the submission entry and the public note remain, which is how the removal itself stays recorded."
     },
     "requestedAt": {
       "type": "string",
