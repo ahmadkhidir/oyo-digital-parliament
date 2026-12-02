@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { Button, Notice, focusRingClasses } from '@odp/ui';
 import { getMessages, type LaunchLocale } from '../../../../messages';
 import type { SubmissionFields } from '../_lib/fields';
+import type { DraftAttachmentView } from '../_lib/attachments';
 import type { NoticeView, OutcomePanel } from '../_lib/outcome';
 import { SimilarSubmissionSheet } from '../../../../components/similar-submission/similar-submission-sheet';
 import { SubmissionForm } from './submission-form';
@@ -32,6 +33,10 @@ export interface SubmitScreenProps {
   readonly backAction: (formData: FormData) => void | Promise<void>;
   readonly continueAction: (formData: FormData) => void | Promise<void>;
   readonly discardAction: (formData: FormData) => void | Promise<void>;
+  /** Creates or resumes the draft an upload hangs from (`C-012`). */
+  readonly ensureDraft: (
+    fields: SubmissionFields,
+  ) => Promise<{ readonly draftId: string | null; readonly error: string | null }>;
   /** The record header's ward label, already translated. */
   readonly wardLabel: string;
   /** Whether the ward is confirmed; an unresolved ward links to confirmation. */
@@ -40,6 +45,8 @@ export interface SubmitScreenProps {
   readonly fieldErrors: Readonly<Record<string, string>>;
   readonly idempotencyKey: string;
   readonly draftId: string | null;
+  /** The captures the draft already holds, in position order. */
+  readonly attachments: readonly DraftAttachmentView[];
   readonly draftRestored: boolean;
   readonly restoreLocal: boolean;
   readonly outOfAreaConfirmation: boolean;
@@ -148,6 +155,8 @@ export function SubmitScreen(props: SubmitScreenProps): ReactNode {
                 idempotencyKey={props.idempotencyKey}
                 outOfAreaConfirmation={props.outOfAreaConfirmation}
                 restoreLocal={props.restoreLocal}
+                attachments={props.attachments}
+                ensureDraft={props.ensureDraft}
               />
               {props.draftId === null ? null : (
                 <form action={props.discardAction} className="flex flex-col gap-xs">

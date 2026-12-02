@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../(record)/s/[reference]/_lib/runtime', () => ({
   getDetailRuntime: mocks.getDetailRuntime,
   buildRecordReadPorts: mocks.buildRecordReadPorts,
+  readRecordAttachments: async () => [],
 }));
 
 vi.mock('@odp/domain', async (importOriginal) => {

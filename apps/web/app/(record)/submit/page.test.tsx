@@ -93,6 +93,7 @@ vi.mock('./actions', () => ({
   publishSubmission: async () => {},
   backSubmission: async () => {},
   discardSubmissionDraft: async () => {},
+  ensureDraftForUpload: async () => ({ draftId: null, error: null }),
 }));
 
 import SubmitPage from './page';

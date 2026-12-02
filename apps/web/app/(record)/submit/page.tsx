@@ -36,10 +36,12 @@ import { presentedMemberSessionToken } from '../../../lib/session/session-cookie
 import {
   backSubmission,
   discardSubmissionDraft,
+  ensureDraftForUpload,
   publishSubmission,
   saveSubmissionDraft,
 } from './actions';
 import { readDraftCookie } from './_lib/draft-cookie';
+import { readDraftAttachments } from './_lib/attachments';
 import { EMPTY_FIELDS, fieldsFromDraft, isOpaqueKey } from './_lib/fields';
 import { describeOutcome, fieldMessages } from './_lib/outcome';
 import {
@@ -98,12 +100,14 @@ export default async function SubmitPage({ searchParams }: SubmitPageProps) {
         backAction={backSubmission}
         continueAction={publishSubmission}
         discardAction={discardSubmissionDraft}
+        ensureDraft={ensureDraftForUpload}
         wardLabel={copy.wardUnresolved}
         wardResolved={false}
         fields={EMPTY_FIELDS}
         fieldErrors={{}}
         idempotencyKey={randomUUID()}
         draftId={null}
+        attachments={[]}
         draftRestored={false}
         restoreLocal={false}
         outOfAreaConfirmation={false}
@@ -177,6 +181,10 @@ export default async function SubmitPage({ searchParams }: SubmitPageProps) {
   const fieldErrors = fieldMessages(copy, echo?.fieldErrors ?? {});
   const draftRestored =
     draft !== null && echo === null && outcome.notice === null && outcome.panel === null;
+  const attachments =
+    draft === null
+      ? []
+      : await readDraftAttachments(runtime.database.db, draft.id, runtime.platform);
 
   return (
     <SubmitScreen
@@ -186,12 +194,14 @@ export default async function SubmitPage({ searchParams }: SubmitPageProps) {
       backAction={backSubmission}
       continueAction={publishSubmission}
       discardAction={discardSubmissionDraft}
+      ensureDraft={ensureDraftForUpload}
       wardLabel={wardLabel}
       wardResolved={wardResolved}
       fields={fields}
       fieldErrors={fieldErrors}
       idempotencyKey={randomUUID()}
       draftId={fields.draftId}
+      attachments={attachments}
       draftRestored={draftRestored}
       restoreLocal={echo === null && draft === null}
       outOfAreaConfirmation={outcome.outOfAreaConfirmation}

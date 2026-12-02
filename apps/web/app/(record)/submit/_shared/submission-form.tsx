@@ -18,9 +18,11 @@ import { Button, Notice, type ButtonVariant } from '@odp/ui';
 import { interpolate } from '../../../../lib/i18n/format';
 import type { Messages } from '../../../../messages';
 import { COST_BAND_VALUES, LIMITS, PILLARS, type SubmissionFields } from '../_lib/fields';
+import type { DraftAttachmentView } from '../_lib/attachments';
 import { CheckboxField, RadioGroup, SelectField, TextAreaField, TextField } from './field';
 import { OfflineNote } from '../../../../components/offline-note';
 import { useOffline } from '../../../(entry)/join/_shared/use-offline';
+import { UploadField } from './upload-field';
 
 /** The browser snapshot key. It holds the resident's words, never an identifier. */
 const LOCAL_KEY = 'odp.submit.local';
@@ -44,6 +46,12 @@ export interface SubmissionFormProps {
   readonly outOfAreaConfirmation: boolean;
   /** The page found no draft or echo, so a browser snapshot may be restored. */
   readonly restoreLocal: boolean;
+  /** The captures the draft already holds, in position order. */
+  readonly attachments: readonly DraftAttachmentView[];
+  /** Creates or resumes the draft the first upload hangs from (`C-012`). */
+  readonly ensureDraft: (
+    fields: SubmissionFields,
+  ) => Promise<{ readonly draftId: string | null; readonly error: string | null }>;
 }
 
 /** The primary and secondary controls, each naming the intent it posts. */
@@ -56,6 +64,7 @@ function FormSubmit({
   offlineLabel,
   onClick,
   formAction,
+  blocked,
 }: {
   readonly active: boolean;
   readonly pending: boolean;
@@ -65,6 +74,7 @@ function FormSubmit({
   readonly offlineLabel: string;
   readonly onClick: () => void;
   readonly formAction?: (formData: FormData) => void | Promise<void>;
+  readonly blocked: boolean;
 }): ReactNode {
   const offline = useOffline();
   const state = active && pending ? 'sending' : offline ? 'offline' : 'rest';
@@ -74,7 +84,7 @@ function FormSubmit({
       formAction={formAction}
       variant={variant}
       isLoading={state === 'sending'}
-      disabled={state === 'offline' || (pending && !active)}
+      disabled={state === 'offline' || (pending && !active) || blocked}
       onClick={onClick}
     >
       {state === 'sending' ? pendingLabel : state === 'offline' ? offlineLabel : label}
@@ -91,6 +101,8 @@ function FormBody({
   outOfAreaConfirmation,
   restoreLocal,
   saveAction,
+  attachments,
+  ensureDraft,
 }: Omit<SubmissionFormProps, 'action'>): ReactNode {
   const { pending } = useFormStatus();
   const [values, setValues] = useState<SubmissionFields>(defaults);
@@ -98,6 +110,7 @@ function FormBody({
   const [activeIntent, setActiveIntent] = useState<Intent | null>(null);
   const [restored, setRestored] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [uploadBlocked, setUploadBlocked] = useState(false);
   /** False on the server and before hydration, so the no-scripting form shows both modes' fields. */
   const [enhanced, setEnhanced] = useState(false);
   const restoredOnce = useRef(false);
@@ -107,6 +120,20 @@ function FormBody({
   const set = <K extends keyof SubmissionFields>(key: K, value: SubmissionFields[K]): void => {
     setDirty(true);
     setValues((current) => ({ ...current, [key]: value }));
+  };
+
+  /** Creates the draft the first upload needs and carries its identifier into the form. */
+  const ensureDraftNow = async (): Promise<{
+    readonly draftId: string | null;
+    readonly error: string | null;
+  }> => {
+    const result = await ensureDraft(values);
+    if (result.draftId !== null) {
+      setValues((current) =>
+        current.draftId === result.draftId ? current : { ...current, draftId: result.draftId },
+      );
+    }
+    return result;
   };
 
   // The browser back / draft-held path: if the server has nothing to restore, the last text this
@@ -340,6 +367,20 @@ function FormBody({
           error={fieldErrors['containsNamedEntity']}
         />
 
+        <UploadField
+          copy={copy}
+          initial={attachments}
+          draftId={values.draftId}
+          fieldErrors={fieldErrors}
+          ensureDraft={ensureDraftNow}
+          onDraftId={(draftId) =>
+            setValues((current) =>
+              current.draftId === draftId ? current : { ...current, draftId },
+            )
+          }
+          onBlockedChange={setUploadBlocked}
+        />
+
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-md">
@@ -352,6 +393,7 @@ function FormBody({
           offlineLabel={copy.offlineSubmit}
           onClick={() => setActiveIntent('save')}
           formAction={saveAction}
+          blocked={false}
         />
         <FormSubmit
           active={activeIntent === 'publish'}
@@ -361,6 +403,7 @@ function FormBody({
           pendingLabel={copy.publishing}
           offlineLabel={copy.offlineSubmit}
           onClick={() => setActiveIntent('publish')}
+          blocked={uploadBlocked}
         />
       </div>
     </>

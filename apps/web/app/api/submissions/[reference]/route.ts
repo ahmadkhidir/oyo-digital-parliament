@@ -33,7 +33,9 @@ import {
 import {
   buildRecordReadPorts,
   getDetailRuntime,
+  readRecordAttachments,
 } from '../../../(record)/s/[reference]/_lib/runtime';
+import type { MediaView } from '../../../(record)/s/[reference]/_lib/view';
 import { rateLimited } from '../../../../lib/http/rate-limit';
 import { readCorrelationId } from '../../../../lib/logging';
 import {
@@ -88,7 +90,10 @@ function commitmentProjection(commitment: SubmissionRecordCommitment): object {
  * are omitted rather than printed as `null`, because the contract types them as values and only the
  * fields whose examples carry `null` are typed nullable there.
  */
-function recordProjection(record: SubmissionRecord): object {
+function recordProjection(
+  record: SubmissionRecord,
+  attachments: readonly MediaView[],
+): object {
   const submission = record.submission;
   return {
     submission: {
@@ -119,6 +124,20 @@ function recordProjection(record: SubmissionRecord): object {
       submittedAt: submission.submittedAt,
       withdrawnAt: submission.withdrawnAt ?? null,
       overdue: submission.overdue,
+      attachments: attachments.map((attachment) => ({
+        id: attachment.id,
+        kind: attachment.kind,
+        contentType: attachment.contentType,
+        width: attachment.width,
+        height: attachment.height,
+        durationSeconds: attachment.durationSeconds,
+        altText: attachment.kind === 'image' ? attachment.description : null,
+        caption: attachment.kind === 'video' ? attachment.description : null,
+        position: attachment.position,
+        thumbnailPath: attachment.thumbnailPath,
+        mediaPath: attachment.mediaPath,
+        posterPath: attachment.posterPath,
+      })),
       backing: {
         backingCount: submission.backing.backingCount,
         checkedBackingCount: submission.backing.checkedBackingCount,
@@ -190,10 +209,16 @@ async function handleGet(request: NextRequest, context: RecordContext): Promise<
 
   if (!result.ok) return failureResponse(result, correlationId);
 
+  const attachments = await readRecordAttachments(
+    runtime,
+    result.record.submission.id,
+    result.record.submission.status,
+  );
+
   return readResponse({
     correlationId,
     asAt: toIsoSeconds(runtime.platform.clock.now()),
-    data: recordProjection(result.record),
+    data: recordProjection(result.record, attachments),
     nextCursor: result.page.nextCursor,
     hasMore: result.page.hasMore,
   });

@@ -22,6 +22,7 @@
  * the screen falls back to the action's own refusal, which names the same rule.
  */
 import {
+  createAttachmentRepository,
   createBackingRepository,
   createDiscourseRepository,
   createModerationRepository,
@@ -29,10 +30,12 @@ import {
   type Executor,
 } from '@odp/db';
 import {
+  mediaVisibilityForSubmissionStatus,
   readSubmissionRecord,
   type BackingState,
   type ReadSubmissionRecordResult,
   type SubmissionPorts,
+  type SubmissionStatus,
 } from '@odp/domain';
 import type { Platform } from '@odp/platform';
 import {
@@ -41,7 +44,7 @@ import {
   readWardName,
   type MyRecordRuntime,
 } from '../../../me/_lib/runtime';
-import type { DiscussionRelation, OwnComment, RemovalView } from './view';
+import type { DiscussionRelation, MediaView, OwnComment, RemovalView } from './view';
 
 /** The screen's process-wide bundle, which is the identity bundle's own objects. */
 export type DetailRuntime = MyRecordRuntime;
@@ -294,4 +297,48 @@ export async function readDiscussionRelation(
   } catch {
     return null;
   }
+}
+
+/**
+ * Reads a visible submission's media in position order (`C-023`).
+ *
+ * Only a visible status has media: a withheld, taken-down or out-of-area record renders none, so a
+ * read returns an empty list rather than a path that would answer `NOT_FOUND`. A held, failed or
+ * still-processing attachment is not part of a visible record either, and is filtered here.
+ */
+export async function readRecordAttachments(
+  runtime: DetailRuntime,
+  submissionId: string,
+  status: SubmissionStatus,
+): Promise<readonly MediaView[]> {
+  if (mediaVisibilityForSubmissionStatus(status) !== 'public') return [];
+  let rows;
+  try {
+    rows = await createAttachmentRepository(runtime.database.db).listByParent({ submissionId });
+  } catch {
+    return [];
+  }
+  return rows
+    .filter(
+      (row) =>
+        row.processingState === 'processed' &&
+        row.scanState === 'clean' &&
+        row.deletedAt === undefined,
+    )
+    .sort((left, right) => left.position - right.position)
+    .map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      contentType: row.contentType,
+      width: row.width,
+      height: row.height,
+      durationSeconds: row.durationSeconds ?? null,
+      position: row.position,
+      description:
+        row.kind === 'image' ? (row.altText ?? '') : (row.caption ?? ''),
+      thumbnailPath: runtime.platform.mediaStorage.readPath(row.id, 'thumbnail'),
+      mediaPath: runtime.platform.mediaStorage.readPath(row.id, 'media'),
+      posterPath:
+        row.kind === 'video' ? runtime.platform.mediaStorage.readPath(row.id, 'poster') : null,
+    }));
 }

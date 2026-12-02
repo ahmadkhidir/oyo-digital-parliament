@@ -38,6 +38,7 @@ import { interpolate } from '../../../../../lib/i18n/format';
 import type { EchoReading } from '../_lib/echo';
 import { fieldReasonMessage, type DetailNotice } from '../_lib/outcome';
 import type { BackingView, CommentView, DetailStatus, DetailView, RemovalView } from '../_lib/view';
+import { MediaGallery } from './media-gallery';
 
 /** The pillar glyph each pillar binds (`.assets/ASSETS.md` A-011 to A-017). */
 const PILLAR_ICONS: Record<SubmissionPillar, string> = {
@@ -74,6 +75,8 @@ export interface DetailIdempotency {
   readonly comment: string;
   readonly reportSubmission: string;
   readonly report: ReadonlyMap<string, string>;
+  /** One key per media item's report form (`C-022`). */
+  readonly reportMedia: ReadonlyMap<string, string>;
   readonly appeal: ReadonlyMap<string, string>;
   readonly withdrawComment: ReadonlyMap<string, string>;
 }
@@ -783,6 +786,16 @@ export function SubmissionDetailScreen({
             )}
           </dl>
         </header>
+
+        <MediaGallery
+          copy={copy}
+          items={view.media}
+          reference={view.reference}
+          submissionId={view.submissionId}
+          signedIn={signedIn}
+          reportAction={actions.reportContent}
+          reportKeys={Object.fromEntries(idempotency.reportMedia)}
+        />
 
         {notice === null ? null : <OutcomeNotice notice={notice} />}
 
