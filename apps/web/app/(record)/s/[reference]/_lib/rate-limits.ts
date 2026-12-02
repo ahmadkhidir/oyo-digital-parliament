@@ -3,18 +3,16 @@
  * `NFR-027`).
  *
  * `C-001` makes the per-account and per-ward caps operator configuration, except the values the
- * specification fixes. The four buckets the submission and backing use cases name are declared once
- * in `packages/platform`'s configuration schema, with their defaults and ranges, so this module holds
- * no cap literal of its own: it reads the operator's value from `platform.config.rateLimit.caps`.
+ * specification fixes. The seven buckets the submission, backing, comment and report use cases name
+ * are declared once in `packages/platform`'s configuration schema, with their defaults and ranges,
+ * so this module holds no cap literal of its own: it reads the operator's value from
+ * `platform.config.rateLimit.caps` by the bucket name the use case consults.
  *
- * `C-019` names `comment_publish` and `comment_publish_ward`, and `C-022` names `content_report`;
- * `packages/platform` declares no cap for those three names yet. Rather than leave them unlimited
- * (which `C-001` refuses) or invent a number here, the discourse and report buckets are mapped onto
- * the nearest configured daily cap: a comment is capped like a backing, and a report like a
- * data-rights request. The gap is reported to the coordinator so the platform schema can declare
- * the three buckets and this mapping can be retired.
+ * `C-019` raises `comment_publish` per account and `comment_publish_ward` per ward; `C-022` raises
+ * `content_report` per account and names no ward cap. Each is read by its own name, so raising the
+ * backing allowance can never move the comment allowance by accident.
  *
- * The window is the civil day the form's "Too many submissions today" wording promises, not the
+ * The window is the civil day the forms' "Too many ... today" wording promises, not the
  * `RATE_LIMIT_WINDOW_MINUTES` window the identity bucket counters use. `C-014` and `C-017` require a
  * per-account and a per-ward cap, and the screen states the time remaining plainly, so the cap is
  * counted over a day here; the platform's limiter owns the identity window and the counter key, this
@@ -35,7 +33,8 @@ import type { DiscourseRateLimitPort, LegalRateLimitPort, SubmissionRateLimitPor
 import type { Platform, PlatformConfig } from '@odp/platform';
 
 /**
- * The buckets this module may consume, checked against the schema's own cap record at compile time.
+ * The submission and backing buckets this module may consume, checked against the schema's own cap
+ * record at compile time.
  *
  * A name missing from `RATE_LIMIT_BUCKETS` is a type error here rather than an unbounded cap at run
  * time.
@@ -51,21 +50,19 @@ const PUBLICATION_LIMIT_BUCKETS = [
 type PublicationLimitBucket = (typeof PUBLICATION_LIMIT_BUCKETS)[number];
 
 /**
- * The discourse and report buckets, mapped onto the configured cap each one borrows.
+ * The discourse and report buckets, one per cap `C-019` and `C-022` raise `RATE_LIMITED` for.
  *
- * `packages/platform` declares no `comment_publish`, `comment_publish_ward` or `content_report`
- * bucket yet, so the cap comes from the nearest declared daily allowance rather than a literal in
- * this area. The mapping is the reported gap; when the schema declares the three names this table
- * is deleted and the buckets are read directly.
+ * Each is read by the name the use case consults, so this table names the buckets and nothing else:
+ * the cap is the operator's, declared in the schema beside the submission and backing caps.
  */
-const DISCOURSE_LIMIT_BUCKETS = {
-  comment_publish: 'backing_create',
-  comment_publish_ward: 'backing_create_ward',
-  content_report: 'data_request',
-} as const satisfies Readonly<Record<string, keyof PlatformConfig['rateLimit']['caps']>>;
+const DISCOURSE_LIMIT_BUCKETS = [
+  'comment_publish',
+  'comment_publish_ward',
+  'content_report',
+] as const satisfies readonly (keyof PlatformConfig['rateLimit']['caps'])[];
 
-/** One discourse or report bucket and the configured cap it borrows. */
-type DiscourseLimitBucket = keyof typeof DISCOURSE_LIMIT_BUCKETS;
+/** One discourse or report bucket. */
+type DiscourseLimitBucket = (typeof DISCOURSE_LIMIT_BUCKETS)[number];
 
 /** The platform effects the caps need; a full `Platform` satisfies it. */
 export type SubmissionLimitRuntime = Pick<Platform, 'cache' | 'clock' | 'config'>;
@@ -81,9 +78,9 @@ function isPublicationLimitBucket(bucket: string): bucket is PublicationLimitBuc
   return (PUBLICATION_LIMIT_BUCKETS as readonly string[]).includes(bucket);
 }
 
-/** Whether a discourse or report use case's bucket is one this module maps. */
+/** Whether a discourse or report use case's bucket is one this module applies. */
 function isDiscourseLimitBucket(bucket: string): bucket is DiscourseLimitBucket {
-  return Object.prototype.hasOwnProperty.call(DISCOURSE_LIMIT_BUCKETS, bucket);
+  return (DISCOURSE_LIMIT_BUCKETS as readonly string[]).includes(bucket);
 }
 
 /**
@@ -102,13 +99,13 @@ function configuredCap(runtime: SubmissionLimitRuntime, bucket: string): number 
 /**
  * The configured cap for one discourse or report bucket.
  *
- * A bucket this module does not map is refused rather than left unlimited (`C-001`).
+ * A bucket this module does not own is refused rather than left unlimited (`C-001`).
  */
 function discourseCap(runtime: SubmissionLimitRuntime, bucket: string): number {
   if (!isDiscourseLimitBucket(bucket)) {
     throw new Error(`no discourse or report cap is configured for "${bucket}"`);
   }
-  return runtime.config.rateLimit.caps[DISCOURSE_LIMIT_BUCKETS[bucket]];
+  return runtime.config.rateLimit.caps[bucket];
 }
 
 /**
@@ -161,9 +158,9 @@ export function createSubmissionRateLimits(
 /**
  * Build the limiter the comment, report and appeal ports consume.
  *
- * `C-019` and `C-022` name buckets the platform schema does not declare yet; see
- * {@link DISCOURSE_LIMIT_BUCKETS}. The limiter still refuses an unmapped bucket rather than
- * silently allowing it.
+ * `C-019` and `C-022` name their own buckets, declared in the platform schema; the limiter reads the
+ * operator's cap by that name, and still refuses a bucket it does not own rather than silently
+ * allowing it.
  *
  * @param runtime - The platform's cache, clock and validated configuration.
  */
