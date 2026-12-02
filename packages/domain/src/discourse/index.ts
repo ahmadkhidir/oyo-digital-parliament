@@ -8,7 +8,6 @@
  */
 export {
   APPEAL_STATUSES,
-  COMMENT_ROUTING_FLAGS,
   COMMENT_STATUSES,
   DISCOURSE_STAFF_ROLES,
   MODERATION_ACTIONS,
@@ -21,7 +20,6 @@ export {
   type CommentPage,
   type CommentQueued,
   type CommentRoutingFlag,
-  type CommentStatus,
   type CommentSubmissionView,
   type CommentWithdrawn,
   type DiscourseCaller,
@@ -42,27 +40,24 @@ export {
   type WithdrawCommentResult,
 } from './entities.ts';
 
+// `COMMENT_ROUTING_FLAGS`, `Reading`, `toIsoSeconds`, the comment page limits, `CommentStatus`,
+// `SUBMISSION_REFERENCE_PATTERN` and `isSubmissionReference` already reach the package root from the
+// analytics, identity and submission modules; repeating them here would make the root export ambiguous.
 export {
   COMMENT_BODY_MAX_LENGTH,
   COMMENT_BODY_MIN_LENGTH,
   COMMENT_ID_PATTERN,
-  COMMENT_PAGE_DEFAULT_LIMIT,
-  COMMENT_PAGE_MAX_LIMIT,
   SUBMISSION_ID_PATTERN,
-  SUBMISSION_REFERENCE_PATTERN,
   commentInitialStatus,
   isCommentRoutingFlag,
   isCommentStatus,
   isCommentWithdrawable,
-  isSubmissionReference,
   readCommentBody,
   readCommentPageLimit,
   readNamedEntityDeclaration,
   readRoutingFlag,
   routingFlagReasonToken,
   submissionCommentRefusal,
-  toIsoSeconds,
-  type Reading,
 } from './policies.ts';
 
 export type {

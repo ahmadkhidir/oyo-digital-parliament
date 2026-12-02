@@ -9,6 +9,7 @@ export * from './analytics/index.ts';
 export * from './audit/index.ts';
 export * from './commitment/index.ts';
 export * from './decision/index.ts';
+export * from './discourse/index.ts';
 export * from './flags/index.ts';
 export * from './identity/index.ts';
 export * from './notifications/index.ts';
