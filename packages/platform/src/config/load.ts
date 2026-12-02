@@ -66,6 +66,22 @@ export interface StorageConfig {
   readonly signedUrlTtlSeconds: number;
 }
 
+/** The evidence media ceilings and processing deadline (`FEAT-015`, `NFR-017`). */
+export interface MediaConfig {
+  readonly imageMaxBytes: number;
+  readonly videoMaxBytes: number;
+  readonly videoMaxSeconds: number;
+  readonly processingTimeoutMs: number;
+}
+
+/** The content safety scanner settings (`FEAT-015`, `NFR-030`). */
+export interface MediaScannerConfig {
+  readonly provider: 'none' | 'local' | 'http';
+  readonly endpoint: string | null;
+  readonly apiKey: string | null;
+  readonly timeoutMs: number;
+}
+
 /** The SMS transport settings, with provider-scoped fields absent when no provider is configured. */
 export interface SmsConfig {
   readonly provider: 'none' | 'http';
@@ -144,6 +160,8 @@ export interface PlatformConfig {
   readonly rateLimit: RateLimitConfig;
   readonly cache: CacheTtlConfig;
   readonly storage: StorageConfig;
+  readonly media: MediaConfig;
+  readonly mediaScanner: MediaScannerConfig;
   readonly sms: SmsConfig;
   readonly model: ModelConfig;
   readonly featureFlags: Readonly<Record<FeatureFlagName, boolean>>;
@@ -280,6 +298,8 @@ function buildScalars(values: ParsedValues): {
   rateLimit: RateLimitConfig;
   cache: CacheTtlConfig;
   storage: StorageConfig;
+  media: MediaConfig;
+  mediaScanner: MediaScannerConfig;
   sms: SmsConfig;
   model: ModelConfig;
   featureFlags: Record<FeatureFlagName, boolean>;
@@ -344,6 +364,18 @@ function buildScalars(values: ParsedValues): {
       secretAccessKey: stringValue(values, 'S3_SECRET_ACCESS_KEY'),
       forcePathStyle: booleanValue(values, 'S3_FORCE_PATH_STYLE'),
       signedUrlTtlSeconds: numberValue(values, 'S3_SIGNED_URL_TTL_SECONDS'),
+    },
+    media: {
+      imageMaxBytes: numberValue(values, 'MEDIA_IMAGE_MAX_BYTES'),
+      videoMaxBytes: numberValue(values, 'MEDIA_VIDEO_MAX_BYTES'),
+      videoMaxSeconds: numberValue(values, 'MEDIA_VIDEO_MAX_SECONDS'),
+      processingTimeoutMs: numberValue(values, 'MEDIA_PROCESSING_TIMEOUT_MS'),
+    },
+    mediaScanner: {
+      provider: stringValue(values, 'MEDIA_SCANNER_PROVIDER') as MediaScannerConfig['provider'],
+      endpoint: optionalString(values, 'MEDIA_SCANNER_URL'),
+      apiKey: optionalString(values, 'MEDIA_SCANNER_API_KEY'),
+      timeoutMs: numberValue(values, 'MEDIA_SCANNER_TIMEOUT_MS'),
     },
     sms: {
       provider: stringValue(values, 'SMS_PROVIDER') as SmsConfig['provider'],
@@ -434,6 +466,8 @@ export function loadConfig(options: LoadConfigOptions = {}): PlatformConfig {
   Object.freeze(config.rateLimit);
   Object.freeze(config.cache);
   Object.freeze(config.storage);
+  Object.freeze(config.media);
+  Object.freeze(config.mediaScanner);
   Object.freeze(config.sms);
   Object.freeze(config.model);
   Object.freeze(config.featureFlags);

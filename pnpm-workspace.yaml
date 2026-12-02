@@ -12,6 +12,11 @@ packages:
   - packages/*
   - services/*
 
+# ffmpeg-static fetches its platform binary in a postinstall script. The workspace allows that one
+# build (FEAT-015 video transcode); every other dependency's script stays refused.
+onlyBuiltDependencies:
+  - ffmpeg-static
+
 catalog:
   # Toolchain (AGENTS.md Stack: TypeScript 5.x strict, Node 24 LTS, Turborepo).
   typescript: 5.9.3
@@ -39,6 +44,13 @@ catalog:
   # Staff credential material: Argon2id password hashing behind a domain port (NFR-021). A prebuilt
   # N-API binding, so no toolchain is needed to install it.
   '@node-rs/argon2': 2.2.2
+
+  # Media processing (FEAT-015, NFR-047): sharp decodes, reduces and re-encodes an image without
+  # retaining its metadata; ffmpeg-static and ffprobe-static ship the pinned MP4 transcode and probe
+  # binaries beside the code, so a deployment does not depend on a host-installed ffmpeg.
+  sharp: 0.35.5
+  ffmpeg-static: 5.3.0
+  ffprobe-static: 3.1.0
 
   # Tests: Vitest and Testing Library (AGENTS.md Stack). Browser verification is agent-driven
   # through Browse MCP, not a checked-in runner (ADR-008).

@@ -45,9 +45,7 @@ describe('configuration schema', () => {
     expect(RATE_LIMIT_BUCKET_VARIABLES.comment_publish_ward).toBe(
       'RATE_LIMIT_COMMENT_PUBLISH_PER_WARD',
     );
-    expect(RATE_LIMIT_BUCKET_VARIABLES.content_report).toBe(
-      'RATE_LIMIT_CONTENT_REPORT_PER_MEMBER',
-    );
+    expect(RATE_LIMIT_BUCKET_VARIABLES.content_report).toBe('RATE_LIMIT_CONTENT_REPORT_PER_MEMBER');
   });
 
   it('never gives a secret a default', () => {
@@ -72,6 +70,21 @@ describe('configuration schema', () => {
     for (const flag of FEATURE_FLAGS) {
       expect(VARIABLE_NAMES).toContain(featureFlagVariable(flag));
     }
+  });
+
+  it('declares the media ceilings and scanner without allowing a limit above FEAT-015', () => {
+    const image = VARIABLES.find((variable) => variable.name === 'MEDIA_IMAGE_MAX_BYTES');
+    const video = VARIABLES.find((variable) => variable.name === 'MEDIA_VIDEO_MAX_BYTES');
+    const seconds = VARIABLES.find((variable) => variable.name === 'MEDIA_VIDEO_MAX_SECONDS');
+    const scannerKey = VARIABLES.find((variable) => variable.name === 'MEDIA_SCANNER_API_KEY');
+
+    expect(image?.default).toBe('5242880');
+    expect(image?.max).toBe(5_242_880);
+    expect(video?.default).toBe('26214400');
+    expect(video?.max).toBe(26_214_400);
+    expect(seconds?.default).toBe('30');
+    expect(seconds?.max).toBe(30);
+    expect(scannerKey?.secret).toBe(true);
   });
 
   it('refuses whitespace and control characters in text', () => {

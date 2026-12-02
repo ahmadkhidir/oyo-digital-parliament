@@ -14,11 +14,27 @@ export {
 } from './deterministic-ids.ts';
 export { createFakeSms, type FakeSms, type ScriptedSmsResult } from './fake-sms.ts';
 export { createMemoryObjectStore, type MemoryObjectStore } from './memory-object-store.ts';
+export { createMemoryMediaStore, type MemoryMediaStore } from './memory-media-store.ts';
 export { createMemoryCache, type MemoryCache } from './memory-cache.ts';
-export { smsEnvironment, validEnvironment } from './config-fixture.ts';
+export {
+  createFakeMediaProcessor,
+  type FakeMediaProcessor,
+  type FakeMediaProcessorOptions,
+} from './fake-media-processor.ts';
+export {
+  createFakeContentSafetyScanner,
+  type FakeContentSafetyScanner,
+} from './fake-content-safety-scanner.ts';
+export { smsEnvironment, validEnvironment, mediaEnvironment } from './config-fixture.ts';
 export {
   describeCacheStoreContract,
+  describeContentSafetyScannerContract,
   describeIdentifierContract,
+  describeMediaObjectStoreContract,
+  describeMediaProcessorContract,
   describeObjectStorageContract,
+  CONTRACT_ATTACHMENT_ID,
   type CacheContractSubject,
+  type ContentSafetyScannerContractSubject,
+  type MediaProcessorContractSubject,
 } from './contracts.ts';

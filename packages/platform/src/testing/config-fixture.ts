@@ -28,6 +28,22 @@ export function validEnvironment(
   };
 }
 
+/**
+ * A media environment with the HTTP content safety scanner selected.
+ *
+ * @param overrides - Values to replace.
+ */
+export function mediaEnvironment(
+  overrides: Readonly<Record<string, string>> = {},
+): Record<string, string> {
+  return validEnvironment({
+    MEDIA_SCANNER_PROVIDER: 'http',
+    MEDIA_SCANNER_URL: 'https://scanner.example.test/scan',
+    MEDIA_SCANNER_API_KEY: 'test-scanner-key',
+    ...overrides,
+  });
+}
+
 /** An SMS-enabled environment, for a test of the gateway adapter wiring. */
 export function smsEnvironment(
   overrides: Readonly<Record<string, string>> = {},

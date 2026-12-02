@@ -29,6 +29,7 @@ export type ConfigGroup =
   | 'limits'
   | 'cache'
   | 'storage'
+  | 'media'
   | 'sms'
   | 'model'
   | 'contact'
@@ -74,6 +75,9 @@ const smsEnabled = (values: Readonly<Record<string, string>>): boolean =>
 
 const modelEnabled = (values: Readonly<Record<string, string>>): boolean =>
   values.MODEL_PROVIDER === 'http';
+
+const scannerEnabled = (values: Readonly<Record<string, string>>): boolean =>
+  values.MEDIA_SCANNER_PROVIDER === 'http';
 
 /**
  * The limiter buckets the use cases name (`NFR-027`, `C-001`).
@@ -519,7 +523,7 @@ export const VARIABLES: readonly VariableSpec[] = [
     name: 'RATE_LIMIT_COMMENT_PUBLISH_PER_WARD',
     group: 'limits',
     description:
-      'Comments one ward may take in one day (C-019, NFR-027). Counted per ward, so a coordinated group cannot fill a single ward\'s discussion whatever cap each account keeps. The default is the allowance this use case borrowed from the backing cap until the bucket was declared.',
+      "Comments one ward may take in one day (C-019, NFR-027). Counted per ward, so a coordinated group cannot fill a single ward's discussion whatever cap each account keeps. The default is the allowance this use case borrowed from the backing cap until the bucket was declared.",
     secret: false,
     kind: 'integer',
     required: false,
@@ -659,6 +663,99 @@ export const VARIABLES: readonly VariableSpec[] = [
     default: '900',
     min: 60,
     max: 604800,
+  },
+  {
+    name: 'MEDIA_IMAGE_MAX_BYTES',
+    group: 'media',
+    description:
+      'Largest accepted image in bytes. FEAT-015 fixes five megabytes; an operator may tighten the ceiling but never raise it above 5,242,880.',
+    secret: false,
+    kind: 'integer',
+    required: false,
+    default: '5242880',
+    min: 1024,
+    max: 5_242_880,
+  },
+  {
+    name: 'MEDIA_VIDEO_MAX_BYTES',
+    group: 'media',
+    description:
+      'Largest accepted video in bytes. FEAT-015 fixes twenty-five megabytes; an operator may tighten the ceiling but never raise it above 26,214,400.',
+    secret: false,
+    kind: 'integer',
+    required: false,
+    default: '26214400',
+    min: 1024,
+    max: 26_214_400,
+  },
+  {
+    name: 'MEDIA_VIDEO_MAX_SECONDS',
+    group: 'media',
+    description:
+      'Longest accepted video in whole seconds. FEAT-015 fixes thirty; an operator may tighten it but never raise it above 30.',
+    secret: false,
+    kind: 'integer',
+    required: false,
+    default: '30',
+    min: 1,
+    max: 30,
+  },
+  {
+    name: 'MEDIA_PROCESSING_TIMEOUT_MS',
+    group: 'media',
+    description:
+      'Deadline for one image reduction or video transcode, in milliseconds. A run that passes it is abandoned and refused, never accepted late (NFR-017).',
+    secret: false,
+    kind: 'integer',
+    required: false,
+    default: '180000',
+    min: 5000,
+    max: 300000,
+  },
+  {
+    name: 'MEDIA_SCANNER_PROVIDER',
+    group: 'media',
+    description:
+      'Content safety scanner. "none" answers unavailable so nothing publishes unscanned; "local" is the EICAR-only development substitute; "http" is the external scanner.',
+    secret: false,
+    kind: 'enum',
+    required: false,
+    default: 'none',
+    values: ['none', 'local', 'http'],
+  },
+  {
+    name: 'MEDIA_SCANNER_URL',
+    group: 'media',
+    description:
+      'Scanner endpoint the HTTP adapter posts media to. Required when MEDIA_SCANNER_PROVIDER is "http".',
+    secret: false,
+    kind: 'url',
+    required: false,
+    requiredWhen: scannerEnabled,
+    protocols: ['http:', 'https:'],
+    requiresPath: false,
+  },
+  {
+    name: 'MEDIA_SCANNER_API_KEY',
+    group: 'media',
+    description:
+      'Credential for the content safety scanner. Required when MEDIA_SCANNER_PROVIDER is "http"; never logged.',
+    secret: true,
+    kind: 'text',
+    required: false,
+    requiredWhen: scannerEnabled,
+  },
+  {
+    name: 'MEDIA_SCANNER_TIMEOUT_MS',
+    group: 'media',
+    description:
+      'Deadline for one scan call, in milliseconds. A scanner that does not answer inside it is unavailable, never clean.',
+    secret: false,
+    kind: 'integer',
+    required: false,
+    default: '15000',
+    min: 500,
+    max: 60000,
   },
   {
     name: 'SMS_PROVIDER',
@@ -859,6 +956,8 @@ export const GROUP_HEADINGS: Readonly<Record<ConfigGroup, string>> = {
   limits: 'Rate limits - operator caps per bucket and subject (NFR-027, C-001)',
   cache: 'Cache lifetimes - one explicit expiry per key family (C-075, C-086)',
   storage: 'Object storage - S3-compatible, private bucket',
+  media:
+    'Evidence media - image and video ceilings, processing deadline and safety scanner (FEAT-015, NFR-030)',
   sms: 'SMS gateway - notification boundary transport (C-076)',
   model: 'Inference Gateway - pinned capability configuration (C-078, NFR-045)',
   contact:

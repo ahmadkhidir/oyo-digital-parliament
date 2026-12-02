@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ConfigurationError, loadConfig } from './load.ts';
 import { MODEL_CAPABILITIES, parseVariable, VARIABLES } from './schema.ts';
-import { smsEnvironment, validEnvironment } from '../testing/config-fixture.ts';
+import { mediaEnvironment, smsEnvironment, validEnvironment } from '../testing/config-fixture.ts';
 
 describe('loadConfig', () => {
   it('parses a valid environment and applies the documented defaults', () => {
@@ -29,6 +29,18 @@ describe('loadConfig', () => {
     expect(config.storage.forcePathStyle).toBe(true);
     expect(config.storage.signedUrlTtlSeconds).toBe(900);
     expect(config.cache.publicPageSeconds).toBe(60);
+    expect(config.media).toEqual({
+      imageMaxBytes: 5_242_880,
+      videoMaxBytes: 26_214_400,
+      videoMaxSeconds: 30,
+      processingTimeoutMs: 180_000,
+    });
+    expect(config.mediaScanner).toEqual({
+      provider: 'none',
+      endpoint: null,
+      apiKey: null,
+      timeoutMs: 15_000,
+    });
     for (const capability of MODEL_CAPABILITIES) {
       expect(config.model.capabilities[capability].version).toBeNull();
       expect(config.model.capabilities[capability].timeoutMs).toBe(1500);
@@ -41,6 +53,8 @@ describe('loadConfig', () => {
     const config = loadConfig({ env: validEnvironment() });
     expect(Object.isFrozen(config)).toBe(true);
     expect(Object.isFrozen(config.storage)).toBe(true);
+    expect(Object.isFrozen(config.media)).toBe(true);
+    expect(Object.isFrozen(config.mediaScanner)).toBe(true);
     expect(Object.isFrozen(config.sms)).toBe(true);
     expect(Object.isFrozen(config.model.capabilities)).toBe(true);
     expect(Object.isFrozen(config.featureFlags)).toBe(true);
@@ -56,6 +70,10 @@ describe('loadConfig', () => {
     expect(inspected).not.toContain('test-secret-key');
     expect(inspected).not.toContain('odp_test_password');
     expect(serialised).toContain('[redacted]');
+
+    const withScanner = loadConfig({ env: mediaEnvironment() });
+    expect(JSON.stringify(withScanner)).not.toContain('test-scanner-key');
+    expect(inspect(withScanner)).not.toContain('test-scanner-key');
   });
 
   it('fails the boot when a required value is absent, naming it and nothing else', () => {
@@ -107,6 +125,30 @@ describe('loadConfig', () => {
 
     expect(() => loadConfig({ env: withoutKey })).toThrow(/SMS_API_KEY is not set/);
     expect(() => loadConfig({ env: validEnvironment() })).not.toThrow();
+  });
+
+  it('requires the scanner endpoint and credential only when the HTTP scanner is selected', () => {
+    const withoutUrl = mediaEnvironment();
+    delete withoutUrl.MEDIA_SCANNER_URL;
+    expect(() => loadConfig({ env: withoutUrl })).toThrow(/MEDIA_SCANNER_URL is not set/);
+
+    const withoutKey = mediaEnvironment();
+    delete withoutKey.MEDIA_SCANNER_API_KEY;
+    expect(() => loadConfig({ env: withoutKey })).toThrow(/MEDIA_SCANNER_API_KEY is not set/);
+
+    expect(() => loadConfig({ env: validEnvironment() })).not.toThrow();
+  });
+
+  it('never lets a media ceiling rise above the FEAT-015 limit', () => {
+    expect(() =>
+      loadConfig({ env: validEnvironment({ MEDIA_IMAGE_MAX_BYTES: '5242881' }) }),
+    ).toThrow(/MEDIA_IMAGE_MAX_BYTES must be between/);
+    expect(() =>
+      loadConfig({ env: validEnvironment({ MEDIA_VIDEO_MAX_BYTES: '26214401' }) }),
+    ).toThrow(/MEDIA_VIDEO_MAX_BYTES must be between/);
+    expect(() => loadConfig({ env: validEnvironment({ MEDIA_VIDEO_MAX_SECONDS: '31' }) })).toThrow(
+      /MEDIA_VIDEO_MAX_SECONDS must be between/,
+    );
   });
 
   it('enforces cross-field rules', () => {

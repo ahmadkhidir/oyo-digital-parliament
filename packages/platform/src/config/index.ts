@@ -14,6 +14,8 @@ export { ConfigurationError, loadConfig } from './load.ts';
 export type {
   CacheTtlConfig,
   LoadConfigOptions,
+  MediaConfig,
+  MediaScannerConfig,
   ModelCapabilityConfig,
   ModelConfig,
   PlatformConfig,
