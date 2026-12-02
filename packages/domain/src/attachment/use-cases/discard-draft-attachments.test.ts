@@ -56,6 +56,41 @@ describe('discardDraftAttachments', () => {
     ).toMatchObject({ ok: false, code: 'NOT_FOUND' });
   });
 
+  it('holds an assisted-intake organiser to the draft’s ward', async () => {
+    const fakes = createAttachmentHarness({
+      drafts: [
+        fakeAttachmentDraft({
+          id: 'sdr_0001',
+          authorId: 'mbr_0001',
+          wardId: 'ward_001',
+        }),
+      ],
+      attachments: [
+        fakeAttachmentRecord({
+          id: 'att_0001',
+          parent: { ...draftParent, wardId: 'ward_001' },
+        }),
+      ],
+    });
+    const organiser = {
+      kind: 'staff' as const,
+      staffId: 'stf_ORG1',
+      role: 'ward_organiser' as const,
+      wardId: 'ward_001',
+    };
+    const elsewhere = { ...organiser, wardId: 'ward_002' };
+
+    expect(
+      await discardDraftAttachments(elsewhere, fakes.ports, { draftId: 'sdr_0001' }),
+    ).toMatchObject({ ok: false, code: 'POLICY_VIOLATION', cause: 'DRAFT_NOT_OWNED' });
+    expect(fakes.attachments).toHaveLength(1);
+    expect(fakes.deletedStorageReferences).toEqual([]);
+
+    expect(
+      await discardDraftAttachments(organiser, fakes.ports, { draftId: 'sdr_0001' }),
+    ).toEqual({ ok: true, removedCount: 1 });
+  });
+
   it('leaves the row for a retry when the media store refuses', async () => {
     const fakes = createAttachmentHarness({
       drafts: [draft],

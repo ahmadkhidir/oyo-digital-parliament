@@ -17,7 +17,7 @@ import { isAttachmentId, readAttachmentDescription } from '../policies.ts';
 import type { AttachmentPorts } from '../ports.ts';
 import {
   appendAttachmentAudit,
-  callerOwnsDraft,
+  draftOwnershipRefusal,
   fingerprintOf,
   lookupReplay,
   nowIso,
@@ -101,9 +101,8 @@ export async function describeAttachment(
   if (draft === null) {
     return attachmentFailure('NOT_FOUND', 'DRAFT_NOT_FOUND', 'That draft is no longer available.');
   }
-  if (!callerOwnsDraft(caller, draft)) {
-    return attachmentFailure('NOT_FOUND', 'DRAFT_NOT_FOUND', 'That draft is no longer available.');
-  }
+  const ownershipRefusal = draftOwnershipRefusal(caller, draft);
+  if (ownershipRefusal !== null) return ownershipRefusal;
 
   const record = await readAttachment(deps, input.attachmentId);
   if (record === 'degraded') {
