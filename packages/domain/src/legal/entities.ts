@@ -314,6 +314,18 @@ export type LegalAnalyticsEvent = (
       readonly name: 'takedown_published';
       readonly properties: AnalyticsPayloads['takedown_published'];
     }
+  | {
+      readonly name: 'media_withheld';
+      readonly properties: AnalyticsPayloads['media_withheld'];
+    }
+  | {
+      readonly name: 'media_restored';
+      readonly properties: AnalyticsPayloads['media_restored'];
+    }
+  | {
+      readonly name: 'media_deleted_under_legal_duty';
+      readonly properties: AnalyticsPayloads['media_deleted_under_legal_duty'];
+    }
 ) & {
   readonly subject:
     | { readonly kind: 'staff'; readonly staffId: string }

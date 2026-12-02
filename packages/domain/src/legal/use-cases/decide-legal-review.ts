@@ -14,12 +14,15 @@
  * `LegalReview`; the rule itself is the domain's.
  *
  * The write appends one audit event, emits `EVT-044` and, for a takedown, `EVT-045`, clears the affected
- * public caches and asks the notice port to tell the author. A refused audit fails the write; a refused
- * notice or event never does.
+ * public caches and asks the notice port to tell the author. When the case concerns a submission that
+ * carries media, it also emits `EVT-051` (media withheld or taken down), `EVT-052` (media restored) or
+ * `EVT-053` (media deleted under a legal duty) with only the category, the case type and the days out
+ * of view. A refused audit fails the write; a refused notice or event never does.
  */
 import {
   legalFailure,
   type DecideLegalReviewResult,
+  type LegalAnalyticsEvent,
   type LegalCaller,
   type LegalCommentItem,
   type LegalDecisionResult,
@@ -37,6 +40,7 @@ import {
   LEGAL_RESTORED_NOTE,
   commentStatusForDecision,
   daysOpenOf,
+  daysWithheldOf,
   isLegalDecisionStatus,
   isLegalReasonCategory,
   isLegalReviewId,
@@ -331,21 +335,33 @@ export async function decideLegalReview(
     at: now,
   });
 
-  const events = [
+  const events: LegalAnalyticsEvent[] = [
     {
-      name: 'legal_review_decided' as const,
+      name: 'legal_review_decided',
       properties: { outcome: parsed.status, days_open: daysOpenOf(review, now) },
-      subject: { kind: 'staff' as const, staffId: caller.staffId },
+      subject: { kind: 'staff', staffId: caller.staffId },
     },
     ...(parsed.status === 'takedown'
       ? [
           {
             name: 'takedown_published' as const,
-            properties: { case_type: item.comment === null ? 'submission' : 'comment' },
+            properties: { case_type: caseType },
             subject: { kind: 'staff' as const, staffId: caller.staffId },
           },
         ]
       : []),
+    ...mediaAnalyticsEvents({
+      caseType,
+      status: parsed.status,
+      reasonCategory: parsed.reasonCategory,
+      restoredFrom,
+      // Media already removed under an earlier legal duty is not in public view now, so it neither
+      // leaves nor returns with this decision (`analytics.md`, `C-054`).
+      liveMediaCount: mediaRows.rows.filter((row) => row.mediaDeletedAt === undefined).length,
+      deletedCount: written.media?.deletedCount ?? 0,
+      daysWithheld: daysWithheldOf(review, now),
+      staffId: caller.staffId,
+    }),
   ];
   await emitLegalAnalytics(deps, events);
 
@@ -610,6 +626,56 @@ async function queueAuthorNotice(
   } catch {
     return { queued: false, channel: 'sms' };
   }
+}
+
+/**
+ * The `EVT-051` to `EVT-053` events a decision's media move produces (`analytics.md`, `C-089`).
+ *
+ * A media event records that media left public view, returned, or was deleted under a legal duty, and
+ * carries only the category, the case type and - for a restore - the days it was out of view. It never
+ * carries a file, a filename, a description, a storage address, alt text, a caption or personal data.
+ * A comment carries no media, and media already deleted under an earlier duty neither leaves nor
+ * returns with this decision.
+ */
+function mediaAnalyticsEvents(input: {
+  readonly caseType: 'submission' | 'comment';
+  readonly status: LegalDecisionStatus;
+  readonly reasonCategory: LegalReasonCategory;
+  readonly restoredFrom: Exclude<LegalReviewStatus, 'open' | 'cleared'> | null;
+  readonly liveMediaCount: number;
+  readonly deletedCount: number;
+  readonly daysWithheld: number;
+  readonly staffId: string;
+}): LegalAnalyticsEvent[] {
+  if (input.caseType !== 'submission') return [];
+  const subject = { kind: 'staff' as const, staffId: input.staffId };
+  const events: LegalAnalyticsEvent[] = [];
+  if (input.status === 'cleared') {
+    if (input.restoredFrom !== null && input.liveMediaCount > 0) {
+      events.push({
+        name: 'media_restored',
+        properties: {
+          reason_category: input.reasonCategory,
+          days_withheld: input.daysWithheld,
+        },
+        subject,
+      });
+    }
+  } else if (input.liveMediaCount > 0) {
+    events.push({
+      name: 'media_withheld',
+      properties: { reason_category: input.reasonCategory, case_type: input.caseType },
+      subject,
+    });
+  }
+  if (input.deletedCount > 0) {
+    events.push({
+      name: 'media_deleted_under_legal_duty',
+      properties: { reason_category: input.reasonCategory },
+      subject,
+    });
+  }
+  return events;
 }
 
 /** The stable audit verb for the decision (`C-090`). */

@@ -157,6 +157,20 @@ export function daysOpenOf(
 }
 
 /**
+ * The days a submission's media stayed out of public view (`EVT-052`).
+ *
+ * A restore measures from the decision that withheld or took the item down - the review's
+ * `decidedAt` - to the restore itself. A row with no recorded decision instant falls back to the
+ * request time rather than reporting a restore that took no time at all.
+ */
+export function daysWithheldOf(
+  review: Pick<LegalReview, 'requestedAt' | 'decidedAt'>,
+  at: string,
+): number {
+  return daysBetween(review.decidedAt ?? review.requestedAt, at);
+}
+
+/**
  * The submission state a decision produces (`C-054`).
  *
  * Clearing publishes the item, so a withheld submission returns to the decision queue. Withholding and

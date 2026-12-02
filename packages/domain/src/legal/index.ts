@@ -55,6 +55,7 @@ export {
   commentStatusForDecision,
   daysBetween,
   daysOpenOf,
+  daysWithheldOf,
   isCommentId,
   isLegalDecisionStatus,
   isLegalReasonCategory,
