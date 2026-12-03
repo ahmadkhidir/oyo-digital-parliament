@@ -1,6 +1,6 @@
 ---
 id: C-001
-status: frozen-revision-2
+status: frozen-revision-3
 surface: cross-cutting
 entities: []
 ---
@@ -73,7 +73,7 @@ This table is the complete record. Every kind that carries an identifier appears
 | `req` | Request correlation identifier | `scd` | StaffCredential | `sys` | System actor |
 | `att` | Attachment | | | | |
 
-`att_` names an Attachment, whether it is held with an unpublished draft or published with its submission. `evt_` names an emitted analytics event (`C-089`), `qwr_` a durably queued write (`C-001`), `cur_` a page cursor, `req_` a request correlation identifier, and `sys_` the system actor a scheduled job acts as and the opaque subject a system event is filed under (`C-089`, `C-090`), so those five are identifier kinds rather than stored record entities; every other row names a record. A cursor, a queued-write identifier and an event identifier carry bodies of the same form as a record identifier and are equally opaque. A `sys_` identifier names no person, and no member or staff identifier may use that prefix.
+`att_` names an Attachment, whether it is held with an unpublished draft or published with its submission. `evt_` names an emitted analytics event (`C-089`), `qwr_` a queued-write identifier (`C-001`; a queued write may be held on the caller's device, no durable server-side queue is required at launch, see the narrowed queued-write rule under `WRITE_QUEUED`), `cur_` a page cursor, `req_` a request correlation identifier, and `sys_` the system actor a scheduled job acts as and the opaque subject a system event is filed under (`C-089`, `C-090`), so those five are identifier kinds rather than stored record entities; every other row names a record. A cursor, a queued-write identifier and an event identifier carry bodies of the same form as a record identifier and are equally opaque. A `sys_` identifier names no person, and no member or staff identifier may use that prefix.
 
 ## Response 200 (read envelope)
 
@@ -117,14 +117,13 @@ A server action has no response-header channel, so an action that returns an ans
   "data": {
     "queuedWriteId": "qwr_01J9Z6N8B1",
     "acceptedAt": "2026-11-18T09:14:00Z",
-    "replayBy": "2026-11-19T09:14:00Z",
-    "durable": true
+    "replayBy": "2026-11-19T09:14:00Z"
   },
   "meta": { "correlationId": "req_01J9Z6M2V4", "degraded": true, "degradedReason": "PRIMARY_WRITE_UNAVAILABLE" }
 }
 ```
 
-A queued write is durable before the response returns. The submitted text is never discarded, and the same `Idempotency-Key` replays the queue entry rather than creating a second one.
+**Narrowed queued write.** `WRITE_QUEUED` records nothing at this moment; **no durable server-side queue is required at launch**. The queued-write requirement is satisfied by the caller's on-device queue with replay-once, idempotency and a stated degraded outcome: the write stays queued on the caller's device — for assisted intake, on the intake device against its intake draft (`C-058`, `C-059`, `C-095`) — and the caller replays it once. `data.queuedWriteId`, `data.acceptedAt`, `data.replayBy`, any `qwr_` identifier and a `durable` server-side queue flag are optional receipts of an implementation that keeps a durable server-side queue; none is required. Replay is idempotent: the same `Idempotency-Key`, permanently idempotent `clientRecordId` on assisted intake, and original timestamps are sent again, so a replay creates at most one record and a duplicate is reported, never created twice. The submitted text is never discarded. The stated degraded outcome is `meta.degraded:true` with `meta.degradedReason:"PRIMARY_WRITE_UNAVAILABLE"`; where no answer can be given at all, `SERVICE_DEGRADED` `cause:"PRIMARY_WRITE_UNAVAILABLE"` states the same degraded outcome and the same replay-once rule.
 
 ## Response 4xx/5xx (error envelope)
 
@@ -144,6 +143,8 @@ A queued write is durable before the response returns. The submitted text is nev
 
 `code` is one of the frozen taxonomy values below. `cause` is a stable upper-snake token naming the specific reason, so one code can carry several distinct causes without renaming the taxonomy. `fields` is present whenever validation is involved and maps a field path to a reason token (`REQUIRED`, `PATTERN_MISMATCH`, `OUT_OF_BAND`, `TOO_SHORT`, `TOO_LONG`, `ENUM_MISMATCH`, `IMMUTABLE`, `ALREADY_SET`, `UNKNOWN_FIELD`, `REUSED_WITH_DIFFERENT_PAYLOAD`). The last token is the one a reason may attach to a request header: an `Idempotency-Key` already used for a different payload names a different request, so the answer refuses it rather than replaying the earlier one. A refusal that counts attempts also carries `attemptsRemaining` beside `retryAfterSeconds` (`C-003`, `C-006`): the number of further wrong codes the caller may submit before the cooldown, `0` on the answer that reaches it, and absent where no attempt counter applies.
 
+`error.meta` may carry optional `meta.authorisedWardIds` on an **authorisation refusal for a ward**, in particular `POLICY_VIOLATION` with `cause:"WARD_NOT_AUTHORISED"` (`C-058`, `C-059`, `C-095`), and is absent on every other answer. Shape: an array of opaque ward identifiers, each `wrd_` followed by a four-to-twenty-six-character upper-case alphanumeric body (`^wrd_[0-9A-Z]{4,26}$`, `Ward.id`), naming exactly the wards the caller is authorised to act on — `StaffUser.authorisedWardIds` for a ward organiser (`C-068`) — so the caller can re-target to a ward it holds; `[]` when the caller holds no ward. Opaque identifiers only: no ward name, no personal data, nothing beyond what `schema.md` already exposes to that caller; `meta.authorisedWardIds` is transport metadata on the failure envelope, not an entity property.
+
 | Code | HTTP | Action result | Meaning |
 |---|---|---|---|
 | `VALIDATION_FAILED` | 400 | `ok:false` | Body, field or query failed a stated rule; `fields` is populated |
@@ -157,7 +158,7 @@ A queued write is durable before the response returns. The submitted text is nev
 | `RATE_LIMITED` | 429 | `ok:false` | Per-account, per-ward or per-number cap reached; `retryAfterSeconds` is always present |
 | `LEGAL_HOLD` | 423 | `ok:false` | A legal hold blocks the requested change; the review date is returned |
 | `CAPABILITY_UNAVAILABLE` | 503 | `ok:false` | A model capability is switched off or the gateway refused; the caller uses its deterministic path |
-| `WRITE_QUEUED` | 202 | `ok:true` | The primary store cannot take the write; it is durably queued and returns `queuedWriteId` |
+| `WRITE_QUEUED` | 202 | `ok:true` | The primary store cannot take the write; the write is not recorded now and no durable server-side queue is required. The queued-write requirement is satisfied by the caller's on-device queue with replay-once, idempotency and a stated degraded outcome: the write stays queued on the caller's device and is replayed once with the same `Idempotency-Key`, permanently idempotent `clientRecordId` on assisted intake, and original timestamps, creating at most one record; the submitted text is never discarded; stated degraded outcome `meta.degraded:true`, `meta.degradedReason:"PRIMARY_WRITE_UNAVAILABLE"`, or `SERVICE_DEGRADED` `cause:"PRIMARY_WRITE_UNAVAILABLE"` where no answer can be given at all; server `queuedWriteId`, `acceptedAt`, `replayBy`, `qwr_` and `durable` are optional receipts, never required; see `Response 202 (queued write)` |
 | `SERVICE_DEGRADED` | 503 | `ok:false` | A dependency is down and the call cannot be answered at all; a read that can still be served from cache returns `200` with `meta.degraded:true` instead of this error |
 
 ## Rate-limit signalling
@@ -166,7 +167,7 @@ every HTTP response carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLi
 
 ## Audit correlation
 
-every state change appends exactly one AuditEvent (`C-090`) before the response returns, recorded with the same `correlationId`. `correlationId` is a transport property, not an `AuditEvent` property: `schema.md` gives the entity no such field, so the append carries the correlation beside the record and the log indexes it there. The stored entity keeps exactly the fields `schema.md` declares, and no read invents the field back onto it. A queued write appends its AuditEvent at replay, with the original `Idempotency-Key` retained on the record.
+every state change appends exactly one AuditEvent (`C-090`) before the response returns, recorded with the same `correlationId`. `correlationId` is a transport property, not an `AuditEvent` property: `schema.md` gives the entity no such field, so the append carries the correlation beside the record and the log indexes it there. The stored entity keeps exactly the fields `schema.md` declares, and no read invents the field back onto it. A queued write appends its AuditEvent at replay, with the original `Idempotency-Key` retained on the record; a `WRITE_QUEUED` answer itself appends nothing.
 
 ## Locale
 
