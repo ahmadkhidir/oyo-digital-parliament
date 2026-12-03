@@ -51,6 +51,7 @@ import type {
   AttachmentRepository,
   AttachmentRecord,
   AttachmentContentType,
+  ProcessedMedia,
 } from '@odp/db';
 import type { Platform } from '@odp/platform';
 
@@ -112,6 +113,16 @@ export type MediaProcessRunLedger = RunLedger<MediaProcessResponse> & ClaimingRu
 export interface MediaProcessPorts {
   /** The attachment repository `@odp/db` exposes; the worker writes no SQL. */
   readonly attachments: AttachmentRepository;
+  /**
+   * Writes the terminal `processed` row with its stored media and the scan result in one
+   * transaction (`C-096` rev-2): the scan runs inside `processing`, so `processed` + `pending` is
+   * never observable as a lifecycle state.
+   */
+  recordProcessed(
+    id: string,
+    media: ProcessedMedia & { readonly processedAt: string },
+    scanState: 'clean' | 'held',
+  ): Promise<void>;
   /** The run ledger; `claim` is required, without it a replay could act twice. */
   readonly runs: MediaProcessRunLedger;
   /** The staged original's object store; its opaque key never leaves the server. */
@@ -658,8 +669,7 @@ export async function runMediaProcess(
 
       // `processed` then `held`; scan match holds the whole parent, never publishes. Variants are
       // stored privately; nothing is deleted.
-      await advanceProcessed(ports, request.attachmentId, finishedAt, stored);
-      await recordScan(ports, request.attachmentId, 'held');
+      await recordProcessed(ports, request.attachmentId, finishedAt, stored, 'held');
 
       // A held item is terminal: its processed variants are stored and the staged original is never
       // retained (`C-096`), exactly as on the clean path. It stays private and unpublishable.
@@ -705,8 +715,7 @@ export async function runMediaProcess(
     }
 
     // `clean`. `processed`+`clean` is terminal success; publication remains the author's action.
-    await advanceProcessed(ports, request.attachmentId, finishedAt, stored);
-    await recordScan(ports, request.attachmentId, 'clean');
+    await recordProcessed(ports, request.attachmentId, finishedAt, stored, 'clean');
 
     // The staged original is replaced by processed variants; it is never retained.
     await deleteStaged(ports, stagedStorageReference);
@@ -766,36 +775,36 @@ export async function runMediaProcess(
   }
 }
 
-/** `advanceProcessing` `processed`, mapping a store fault. */
-async function advanceProcessed(
+/**
+ * Writes the terminal `processed` row with its stored media and the scan result in one transaction,
+ * mapping a store fault. `C-096` rev-2 runs the scan inside `processing`, so the row never waits in
+ * `processed` + `pending`.
+ */
+async function recordProcessed(
   ports: MediaProcessPorts,
   id: string,
   at: string,
   stored: StoredVariants,
+  scanState: 'clean' | 'held',
 ): Promise<void> {
   try {
-    await ports.attachments.advanceProcessing(id, 'processed', {
-      processedAt: at,
-      contentType: stored.contentType,
-      byteSize: stored.byteSize,
-      width: stored.width,
-      height: stored.height,
-      ...(stored.durationSeconds === null ? {} : { durationSeconds: stored.durationSeconds }),
-      storageReference: stored.storageReference,
-      thumbnailStorageReference: stored.thumbnailStorageReference,
-      ...(stored.posterStorageReference === null ? {} : { posterStorageReference: stored.posterStorageReference }),
-    });
+    await ports.recordProcessed(
+      id,
+      {
+        processedAt: at,
+        contentType: stored.contentType,
+        byteSize: stored.byteSize,
+        width: stored.width,
+        height: stored.height,
+        ...(stored.durationSeconds === null ? {} : { durationSeconds: stored.durationSeconds }),
+        storageReference: stored.storageReference,
+        thumbnailStorageReference: stored.thumbnailStorageReference,
+        ...(stored.posterStorageReference === null ? {} : { posterStorageReference: stored.posterStorageReference }),
+      },
+      scanState,
+    );
   } catch {
     throw new StoreUnavailable('the attachment could not be marked processed');
-  }
-}
-
-/** `recordScan`, mapping a store fault. */
-async function recordScan(ports: MediaProcessPorts, id: string, scanState: StoredScanState): Promise<void> {
-  try {
-    await ports.attachments.recordScan(id, scanState);
-  } catch {
-    throw new StoreUnavailable('the scan result could not be recorded');
   }
 }
 

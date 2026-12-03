@@ -18,7 +18,12 @@
  */
 import { pathToFileURL } from 'node:url';
 
-import { createAttachmentRepository, createDatabase, type DatabaseHandle } from '@odp/db';
+import {
+  createAttachmentRepository,
+  createDatabase,
+  withTransaction,
+  type DatabaseHandle,
+} from '@odp/db';
 import { createPlatform, loadConfig, type Platform, type PlatformConfig } from '@odp/platform';
 
 import {
@@ -155,8 +160,18 @@ export function buildMediaProcessPorts(
   database: DatabaseHandle,
   platform: Platform,
 ): MediaProcessPorts {
+  const attachments = createAttachmentRepository(database.db);
   return {
-    attachments: createAttachmentRepository(database.db),
+    attachments,
+    // `C-096` rev-2 runs the scan inside `processing`: the terminal `processed` row and its scan
+    // result commit together, so `processed` + `pending` is never observable as a lifecycle state.
+    recordProcessed: async (id, media, scanState) => {
+      await withTransaction(async (scope) => {
+        const scoped = createAttachmentRepository(scope);
+        await scoped.advanceProcessing(id, 'processed', media);
+        await scoped.recordScan(id, scanState);
+      }, database.db);
+    },
     runs: createIdempotencyRunLedger<MediaProcessResponse>({ database }),
     stagedStorage: platform.storage,
     mediaStorage: platform.mediaStorage,
