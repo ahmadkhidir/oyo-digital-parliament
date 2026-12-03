@@ -16,6 +16,7 @@
         "similar_submission_suggestions",
         "moderation_routing",
         "assisted_intake",
+        "evidence_attachments",
         "budget_line_extraction",
         "report_card_workbench",
         "session_reservations"
