@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://oyodigitalparliament.ng/schemas/member.json",
   "title": "Member",
-  "description": "A resident of Oyo State aged 18 to 35 who holds an account. A completed deletion request anonymises the account: the row and its identifier stay, so the public record keeps a non-identifying author reference, while the telephone number, the real name and the declared age are each set to null, with `deletedAt` recording when. Every other field is left as it was.",
+  "description": "A resident of Oyo State aged 18 to 35 who holds an account. Every member's declared age is a real age the member or, at assisted intake, an authorised organiser captured from the resident and checked against the 18 to 35 band; it is never inferred, estimated or invented, and no member record is created when no real age within the band can be captured. A completed deletion request anonymises the account: the row and its identifier stay, so the public record keeps a non-identifying author reference, while the telephone number, the real name and the declared age are each set to null, with `deletedAt` recording when. Every other field is left as it was.",
   "type": "object",
   "properties": {
     "id": {
@@ -35,7 +35,7 @@
         "integer",
         "null"
       ],
-      "description": "Personal data. The age the member declared at registration, used only to check the 18 to 35 band. Null once a deletion request is completed.",
+      "description": "Personal data. The real age the member declared, or at assisted intake the age the resident declared to the authorised organiser, checked against the 18 to 35 band; never inferred, estimated or invented, and no member is created without it. Null only once a deletion request is completed.",
       "minimum": 18,
       "maximum": 35
     },
