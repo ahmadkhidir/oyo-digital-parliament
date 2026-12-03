@@ -18,7 +18,8 @@ export type SubmissionDraftRepository = SubmissionDraftPort;
 function toDraft(row: typeof submissionDraft.$inferSelect): SubmissionDraft {
   return {
     id: row.id,
-    authorId: row.authorId,
+    // `schema.md`: authorId absent while no member exists (member-less assisted-intake draft).
+    ...(row.authorId === null ? {} : { authorId: row.authorId }),
     ...(row.recorderId === null ? {} : { recorderId: row.recorderId }),
     ...(row.wardId === null ? {} : { wardId: row.wardId }),
     wardStatus: row.wardStatus,
@@ -85,7 +86,7 @@ export function createSubmissionDraftRepository(executor: Executor): SubmissionD
 function columnsFor(draft: SubmissionDraft) {
   return {
     id: draft.id,
-    authorId: draft.authorId,
+    authorId: draft.authorId ?? null,
     recorderId: draft.recorderId ?? null,
     wardId: draft.wardId ?? null,
     wardStatus: draft.wardStatus,

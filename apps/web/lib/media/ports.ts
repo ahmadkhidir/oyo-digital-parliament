@@ -77,7 +77,8 @@ async function readParent(executor: Executor, row: StoredAttachment): Promise<At
       : {
           kind: 'draft',
           draftId: draft.id,
-          authorId: draft.authorId,
+          // `schema.md`: a member-less assisted-intake draft has no author; `''` is never a member id.
+          authorId: draft.authorId ?? '',
           ...(draft.wardId === undefined ? {} : { wardId: draft.wardId }),
           status: draft.status,
         };
@@ -182,5 +183,8 @@ export async function readDraftState(
   executor: Executor,
   draftId: string,
 ): Promise<AttachmentDraftState | null> {
-  return createSubmissionDraftRepository(executor).findById(draftId);
+  const draft = await createSubmissionDraftRepository(executor).findById(draftId);
+  if (draft === null) return null;
+  // `schema.md`: a member-less assisted-intake draft has no author; `''` is never a member id.
+  return { ...draft, authorId: draft.authorId ?? '' };
 }

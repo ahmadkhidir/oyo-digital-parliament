@@ -2174,6 +2174,8 @@ export const yoNG: Messages = {
     residentName: 'Orúkọ pípẹ̀ àráàlú',
     residentLegend: 'Àráàlú',
     residentNumber: 'Nọ́mbà fóònù àráàlú',
+    residentAge: 'Émí ẹ̀dá',
+    residentAgeHint: 'Ẹ̀mí gidi tí ẹni tó ń ṣe àkọsílẹ̀ fi hàn, a ṣàyẹ̀wò pẹ̀lú àlàfo méjìdínlọ́gbọ̀n sí mẹ́ẹ̀ẹ́dọ́gbọ̀n; a kì í bò ó wò kí a sì ṣèdá rẹ̀.',
     displayName: 'Orúkọ ìgbéwọlé',
     language: 'Èdè ààyàn',
     languageEnglish: 'Gẹ̀ẹ́sì',
@@ -2250,7 +2252,8 @@ export const yoNG: Messages = {
 
     errorBody: 'Ó ní kíkà yìí ní ohun tí ó lọ. Kò sí ohun tí a kọ sílẹ̀; gbìyànjú lẹ́ẹ̀kan síi.',
     errorBodyTooShort: 'Ọ̀rọ̀ àráàlú kéré ju àmì mẹ́rìnlélógún.',
-    errorResidentIncomplete: 'Orúkọ pípẹ̀, nọ́mbà fóònù àti orúkọ ìgbéwọlé àráàlú gbogbo ló nílò.',
+    errorResidentIncomplete: 'Orúkọ pẹ̀lú àti orúkọ àgbéwọlé ẹni nílò gbogbo.',
+    errorAgeOutOfBand: 'Ẹni náà gbọdọ̀ sọ ẹ̀mí gidi tó jẹ́ nọ́mbà tó ṣe pàtàkì laarin àlàfo méjìdínlọ́gbọ̀n sí mẹ́ẹ̀ẹ́dọ́gbọ̀n; a kì í bò ó wò kí a sì ṣèdá rẹ̀.',
     errorLocationRequired: 'Ibi tí ó wà nílò.',
     errorDescriptionRequired: 'Gbogbo àpẹẹrẹ nílò àpèjúwe ní èdè ti àráàlú.',
   },

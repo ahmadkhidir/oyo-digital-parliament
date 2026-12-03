@@ -3,19 +3,22 @@
  * `screens/14-assisted-intake.md`).
  *
  * `POST /api/admin/intake/drafts` creates the private `SubmissionDraft` a capture upload needs, or
- * returns the live draft the same intake item already holds. The draft is attributed to the resident's
- * Member: `resident.memberId` links an existing account; `null` creates an organiser-attested Member in
- * the Registered state exactly as `C-058` does, so `C-058` attaches to it rather than a second account.
- * The organiser is `recorderId`. Created `status:"draft"`, `wardStatus:"resolved"`, owned by the
- * organiser, reachable only through a staff session holding its ward. Idempotent on `clientRecordId`
- * scoped to the organiser; the same id carrying different resident details is refused. Thirty-day
- * expiry. `DELETE` discards an unpublished draft with its attachments; never deletes the account.
+ * returns the live draft the same intake item already holds. A resident who gives no telephone number
+ * is kept on an unpublished draft **not linked to a member**, with every captured detail kept, and no
+ * member is created; `resident.memberId` links an existing account, and a returned number that already
+ * belongs to an account links that one. No member is created here; member creation happens only in
+ * `C-058` when a valid number, a real in-band age and separate consent are recorded (`FEAT-004`). The
+ * organiser is `recorderId`; on publication the submission keeps the resident as author and the
+ * organiser as recorder. Created `status:"draft"`, `wardStatus:"resolved"`, owned by the organiser,
+ * reachable only through a staff session holding its ward. Idempotent on `clientRecordId` scoped to
+ * the organiser; the same id carrying different resident details is refused. Thirty-day expiry.
+ * `DELETE` discards an unpublished draft with its attachments; never deletes the account.
  */
 import { appendAuditEvent, draftExpiresAt, toIsoSeconds, type SubmissionDraft } from '@odp/domain';
 import type { IntakePorts } from './ports';
 import type { IntakeCaller } from './publish';
-import { readResident, resolveIntakeMember, memberRefusal } from './member';
-import { conflictAlreadyDecided, notFound, serviceDegraded, validationFailed, wardNotAuthorised, forbiddenRole } from './failure';
+import { readResident } from './member';
+import { notFound, serviceDegraded, validationFailed, wardNotAuthorised, forbiddenRole, conflictAlreadyDecided } from './failure';
 
 /** `C-095` reserve request. */
 export interface ReserveIntakeDraftInput {
@@ -33,13 +36,14 @@ export interface ReserveIntakeDraftOk {
       readonly id: string;
       readonly status: 'draft' | 'held_for_review';
       readonly wardId: string;
-      readonly authorId: string;
+      /** References the Member who will author the submission; absent on a member-less draft. */
+      readonly authorId?: string;
       readonly recorderId: string;
       readonly createdAt: string;
       readonly expiresAt: string;
     };
     readonly account: { readonly created: boolean; readonly verificationMethod: 'organiser_attestation' | 'self_code' };
-    readonly resident: { readonly memberId: string; readonly displayName: string; readonly identityState: 'registered' | 'checked' };
+    readonly resident: { readonly memberId: string | null; readonly displayName: string; readonly identityState: 'registered' | 'checked' };
   };
   readonly idempotentReplay: boolean;
 }
@@ -69,7 +73,10 @@ export async function reserveIntakeDraft(
   if (!caller.authorisedWardIds.includes(wardId)) return wardNotAuthorised(caller.authorisedWardIds);
 
   // C-095 says the screen calls this only after consent; consent itself is recorded by C-058.
-  const resident = readResident(input.resident);
+  // A resident who gives no number is kept on an unpublished, member-less draft (`FEAT-004`, `C-095`);
+  // no member is created here. Every captured detail is kept. No age is inferred or invented; a real
+  // in-band age is required only when a member is created.
+  const resident = readResident(input.resident, { telephoneRequired: false, ageRequired: false });
   if (!resident.ok) {
     return validationFailed('INTAKE_INVALID', 'Check the resident’s details.', resident.fields as Record<string, import('@odp/domain').SubmissionFieldReason>);
   }
@@ -102,14 +109,15 @@ export async function reserveIntakeDraft(
     return answer(live, { created: false, verificationMethod: 'organiser_attestation' }, resident.value, true);
   }
 
-  // Resolve/create the resident member.
-  const resolved = await resolveIntakeMember(deps.members, deps.identifiers, deps.clock, resident.value, wardId, { staffId: caller.staffId });
-  if ('refused' in resolved) return memberRefusal(resolved.refused);
+  // Link an existing account when `memberId` names one or a returned number already belongs to one;
+  // otherwise the draft is member-less. No member is created here.
+  const linked = await linkExistingMember(deps, resident.value);
+  if (linked === 'degraded') return serviceDegraded('IDENTITY_STORE_UNAVAILABLE', 'The account store could not be read.');
+  if (linked === 'not_found') return notFound('MEMBER_NOT_FOUND', 'That account is no longer available.');
 
   const now = toIsoSeconds(deps.clock.now());
-  const draft: SubmissionDraft = {
+  let draft: SubmissionDraft = {
     id: deps.identifiers.next('sdr'),
-    authorId: resolved.member.id,
     recorderId: caller.staffId,
     wardId,
     wardStatus: 'resolved',
@@ -118,6 +126,7 @@ export async function reserveIntakeDraft(
     updatedAt: now,
     expiresAt: draftExpiresAt(now),
   };
+  if (linked !== null) draft = { ...draft, authorId: linked };
   try {
     await deps.drafts.create(draft);
   } catch {
@@ -135,7 +144,28 @@ export async function reserveIntakeDraft(
     await deps.idempotency.record(replayKey, { fingerprint: '', result: { draftId: draft.id, resident: resident.value } }, now);
   } catch { /* replay best-effort */ }
 
-  return answer(draft, { created: resolved.created, verificationMethod: resolved.member.verificationMethod }, resident.value, false);
+  return answer(draft, { created: false, verificationMethod: 'organiser_attestation' }, resident.value, false);
+}
+
+/** Links an existing member (`memberId`, or a returned number that already belongs to one); `null` when member-less. */
+async function linkExistingMember(
+  deps: IntakePorts,
+  resident: { readonly memberId: string | null; readonly telephoneNumber: string | null },
+): Promise<string | null | 'degraded' | 'not_found'> {
+  if (resident.memberId !== null) {
+    try {
+      const existing = await deps.members.get(resident.memberId);
+      if (existing === null) return 'not_found';
+      return existing.id;
+    } catch { return 'degraded'; }
+  }
+  if (resident.telephoneNumber !== null) {
+    try {
+      const byNumber = await deps.members.findByTelephone(resident.telephoneNumber);
+      if (byNumber.length > 0 && byNumber[0] !== undefined) return byNumber[0].id;
+    } catch { return 'degraded'; }
+  }
+  return null;
 }
 
 /** Builds the `C-095` answer. */
@@ -145,7 +175,6 @@ function answer(
   resident: { readonly displayName: string; readonly memberId: string | null },
   idempotentReplay: boolean,
 ): ReserveIntakeDraftOk {
-  // Re-read identityState from the draft linkage is not available here; memberId is set.
   return {
     ok: true,
     status: idempotentReplay ? 200 : 201,
@@ -154,14 +183,14 @@ function answer(
         id: draft.id,
         status: draft.status,
         wardId: draft.wardId ?? '',
-        authorId: draft.authorId,
+        ...(draft.authorId === undefined ? {} : { authorId: draft.authorId }),
         recorderId: draft.recorderId ?? '',
         createdAt: draft.createdAt,
         expiresAt: draft.expiresAt,
       },
       account,
       resident: {
-        memberId: draft.authorId,
+        memberId: draft.authorId ?? null,
         displayName: resident.displayName,
         identityState: 'registered',
       },

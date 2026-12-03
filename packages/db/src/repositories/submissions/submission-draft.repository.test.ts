@@ -10,7 +10,7 @@ import { createMember, createTestDatabase, createWard, T0 } from '../../testing/
 import type { SubmissionDraft } from '@odp/domain';
 
 function draft(
-  overrides: Partial<SubmissionDraft> & Pick<SubmissionDraft, 'id' | 'authorId'>,
+  overrides: Partial<SubmissionDraft> & Pick<SubmissionDraft, 'id'>,
 ): SubmissionDraft {
   return {
     wardStatus: 'resolved',
@@ -89,6 +89,32 @@ describe('submission draft repository', () => {
       expect(await repository.discard('sdr_0001')).toBe(true);
       expect(await repository.findById('sdr_0001')).toBeNull();
       expect(await repository.discard('sdr_0001')).toBe(false);
+    } finally {
+      await database.dispose();
+    }
+  });
+
+  it('keeps a member-less assisted-intake draft not linked to a member (schema.md, FEAT-004, C-095)', async () => {
+    const database = await createTestDatabase();
+    try {
+      const wardId = await createWard(database.db, { name: 'Ward IV, Agbowo' });
+      const repository = createSubmissionDraftRepository(database.db);
+
+      await repository.create(
+        draft({
+          id: 'sdr_0002',
+          wardId,
+          body: 'The drain behind the school floods every rainy season and the classrooms take water.',
+          pillar: 'infrastructure',
+          locationText: 'Behind Anglican Primary School, Agbowo',
+          locationScope: 'in_state',
+        }),
+      );
+
+      const read = await repository.findById('sdr_0002');
+      expect(read).toMatchObject({ id: 'sdr_0002', wardId, status: 'draft' });
+      expect(read?.authorId).toBeUndefined();
+      expect(read?.body).toContain('drain behind the school');
     } finally {
       await database.dispose();
     }
