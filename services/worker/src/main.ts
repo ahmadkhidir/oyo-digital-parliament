@@ -18,9 +18,10 @@
  */
 import { pathToFileURL } from 'node:url';
 
-import { createDatabase, type DatabaseHandle } from '@odp/db';
+import { createAttachmentRepository, createDatabase, type DatabaseHandle } from '@odp/db';
 import { createPlatform, loadConfig, type Platform, type PlatformConfig } from '@odp/platform';
 
+import { createMediaSweepRunLedger } from './runtime/media-queue.ts';
 import { createWorkerScheduler, type WorkerJobDependencies } from './scheduler.ts';
 import { type CachePrewarmResponse } from './jobs/cache-prewarm/index.ts';
 import { type OverdueCheckResponse } from './jobs/overdue-check/index.ts';
@@ -107,6 +108,15 @@ export function buildWorkerDependencies(
     cache: platform.cacheInvalidation,
     identifiers: platform.ids,
     clock,
+    mediaProcessSweep: {
+      attachments: createAttachmentRepository(database.db),
+      locks: createPostgresScopeLock(database.pool),
+      runs: createMediaSweepRunLedger(database),
+      clock,
+      clearVariants: async (attachmentId) => {
+        await platform.mediaStorage.delete(attachmentId);
+      },
+    },
   };
 }
 

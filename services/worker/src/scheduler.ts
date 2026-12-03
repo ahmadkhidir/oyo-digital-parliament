@@ -40,6 +40,8 @@ import {
   CACHE_PREWARM_REGISTRATION,
   type CachePrewarmResponse,
 } from './jobs/cache-prewarm/index.ts';
+import { MEDIA_PROCESS_SWEEP_REGISTRATION } from './jobs/media-processing/index.ts';
+import { runMediaProcessSweep } from './jobs/media-processing/sweep.ts';
 import {
   runCachePrewarm,
   type CachePrewarmRunResult,
@@ -101,7 +103,12 @@ export interface WorkerJobDependencies {
   readonly cache: CacheInvalidationPort;
   readonly identifiers: IdentifierPort;
   readonly clock: ClockPort;
+  /** `media-process-sweep` reconciliation sweep (`C-096`, `#426`). */
+  readonly mediaProcessSweep: MediaProcessSweepPorts;
 }
+
+/** `media-process-sweep` body seam. */
+export type MediaProcessSweepPorts = Parameters<typeof runMediaProcessSweep>[0];
 
 /** Maps the overdue check's result onto the scheduler's terms, counts only. */
 function overdueOutcome(result: OverdueCheckRunResult): ScheduledOutcome {
@@ -194,6 +201,25 @@ export function buildScheduledJobs(deps: WorkerJobDependencies): readonly Schedu
           },
         );
         return prewarmOutcome(result);
+      },
+    },
+    {
+      // `media-process-sweep` (`C-096`, `#426`): scheduled reconciliation; not a `media-process` tick.
+      job: MEDIA_PROCESS_SWEEP_REGISTRATION.job,
+      contract: MEDIA_PROCESS_SWEEP_REGISTRATION.contract,
+      schedule: MEDIA_PROCESS_SWEEP_REGISTRATION.schedule,
+      // Untracked by the run ledger (`C-096`): scheduler-internal dispatch key, never a ledger run key.
+      runKeyFor: (at) => `${MEDIA_PROCESS_SWEEP_REGISTRATION.job}:${at}`,
+      execute: async () => {
+        const result = await runMediaProcessSweep(deps.mediaProcessSweep);
+        if (result.kind === 'skipped') return { kind: 'skipped', reason: result.reason };
+        if (result.kind === 'refused') {
+          return { kind: 'refused', code: result.failure.code, cause: result.failure.cause };
+        }
+        return {
+          kind: 'completed',
+          counts: { reclaimed: result.reclaimed, failed: result.failed, scanned: result.scanned },
+        };
       },
     },
   ];
