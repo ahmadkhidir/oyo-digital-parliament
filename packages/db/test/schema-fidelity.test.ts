@@ -186,9 +186,11 @@ const EXPECTED: Record<string, ExpectedEntity> = {
     optional: [
       'submissionId',
       'commentId',
+      'reasonCategory',
       'reviewerId',
       'outcomeReason',
       'publicNote',
+      'mediaDeletedAt',
       'reviewAt',
       'decidedAt',
     ],
@@ -406,6 +408,9 @@ const INFRASTRUCTURE_COLUMNS: Record<string, readonly string[]> = {
     'poster_storage_reference',
     'deleted_at',
   ],
+  // `C-022` defines the reported media identifiers as a contract field: a report names the media it
+  // concerns by identifier and in order, and `schema.md` gives the review no column for the list.
+  legal_review: ['reported_attachment_ids'],
 };
 
 describe('schema mirrors schema.md', () => {

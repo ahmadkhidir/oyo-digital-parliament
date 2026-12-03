@@ -41,6 +41,9 @@ const FEATURE_FLAG_MIGRATION = '0006_feature_flag';
 /** The attachment table, its enums and its parent-immutability trigger (`FEAT-015`, `C-094`). */
 const ATTACHMENT_MIGRATION = '0008_evidence_attachment';
 
+/** The reason category, the reported media and the legal-duty marker (`C-022`, `C-054`, `#415`). */
+const MEDIA_MIGRATION = '0009_legal_review_reason_category_and_media';
+
 describe('initial migration', () => {
   it('builds every table, then drops them all through the down path and builds again', async () => {
     const database = await createTestDatabase();
@@ -51,9 +54,12 @@ describe('initial migration', () => {
       expect(tablesBefore.rows.map((row) => row.tablename)).toContain('ward');
       expect(tablesBefore.rows).toHaveLength(37);
 
-      // Each down path must run before the one it built on: the attachment table is dropped first,
-      // then the flag state, the one-account rule, the analytics sink, the outbound queue, the
-      // credential and the initial schema.
+      // Each down path must run before the one it built on: the legal-review fields are removed with
+      // their enum, the attachment table is dropped next, then the flag state, the one-account rule,
+      // the analytics sink, the outbound queue, the credential and the initial schema.
+      const downMedia = await readDownMigration(MEDIA_MIGRATION);
+      await database.pool.query(downMedia);
+
       const downAttachments = await readDownMigration(ATTACHMENT_MIGRATION);
       await database.pool.query(downAttachments);
 

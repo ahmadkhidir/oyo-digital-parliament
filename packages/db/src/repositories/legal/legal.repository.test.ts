@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { createLegalReviewRepository } from './legal.repository.ts';
+import { attachment } from '../../schema/attachment.ts';
 import { comment } from '../../schema/comment.ts';
 import { legalReview } from '../../schema/legal-review.ts';
 import {
@@ -26,6 +27,64 @@ const AT = '2026-02-10T09:00:00Z';
 
 /** The migration that gives `LegalReview` its recorded review date (`#226`). */
 const REVIEW_AT_MIGRATION = '0007_legal_review_review_at';
+
+/** The migration that adds the reason category, the reported media and the legal-duty marker (`#415`). */
+const MEDIA_MIGRATION = '0009_legal_review_reason_category_and_media';
+
+let mediaCounter = 0;
+
+/**
+ * One processed attachment on a submission, as publication would leave it.
+ *
+ * A fixture only: the legal repository never writes an attachment except the legal-duty marker, and
+ * the projection under test must never widen to the columns this insert fills.
+ */
+async function addMedia(
+  db: TestDatabaseClient,
+  submissionId: string,
+  input: {
+    readonly position: number;
+    readonly kind: 'image' | 'video';
+    readonly scanState?: 'pending' | 'clean' | 'held';
+    readonly hasDescription?: boolean;
+  },
+): Promise<string> {
+  mediaCounter += 1;
+  const suffix = String(mediaCounter).padStart(3, '0');
+  const id = `att_M${suffix}Z`;
+  const folder = `${submissionId}/${suffix}`;
+  const hasDescription = input.hasDescription ?? true;
+  await db.insert(attachment).values({
+    id,
+    submissionId,
+    draftId: null,
+    kind: input.kind,
+    storageReference:
+      input.kind === 'image' ? `media/${folder}/original.jpg` : `media/${folder}/media.mp4`,
+    thumbnailStorageReference: `media/${folder}/thumb.jpg`,
+    posterStorageReference: input.kind === 'video' ? `media/${folder}/poster.jpg` : null,
+    contentType: input.kind === 'image' ? 'image/jpeg' : 'video/mp4',
+    byteSize: 1024 + mediaCounter,
+    width: 1280,
+    height: 720,
+    durationSeconds: input.kind === 'video' ? 12 : null,
+    checksum: `sha256-${suffix}`,
+    processingState: 'processed',
+    scanState: input.scanState ?? 'clean',
+    failureCode: null,
+    altText:
+      input.kind === 'image' && hasDescription
+        ? 'A dry standpipe beside the market stalls.'
+        : null,
+    caption:
+      input.kind === 'video' && hasDescription ? 'A short clip of the flooded road.' : null,
+    position: input.position,
+    createdAt: T0,
+    processedAt: T0,
+    deletedAt: null,
+  });
+  return id;
+}
 
 interface Fixture {
   readonly wardId: string;
@@ -76,6 +135,7 @@ describe('legal review repository', () => {
         requestedAt: '2026-02-10T09:00:00Z',
         reviewAt: '2026-03-12T09:00:00Z',
         publicNote: 'Held while a legal review of a named allegation is completed.',
+        reportedAttachmentIds: ['att_ABCD1234', 'att_EFGH5678'],
       });
       expect(submissionCase).toMatchObject({
         id: 'lrv_0001',
@@ -84,10 +144,17 @@ describe('legal review repository', () => {
         publicNote: 'Held while a legal review of a named allegation is completed.',
         requestedAt: '2026-02-10T09:00:00Z',
         reviewAt: '2026-03-12T09:00:00Z',
+        reportedAttachmentIds: ['att_ABCD1234', 'att_EFGH5678'],
       });
       expect(submissionCase).not.toHaveProperty('commentId');
       expect(submissionCase).not.toHaveProperty('reviewerId');
       expect(submissionCase).not.toHaveProperty('decidedAt');
+      expect(submissionCase).not.toHaveProperty('reasonCategory');
+      expect(submissionCase).not.toHaveProperty('mediaDeletedAt');
+      // The report names media by identifier and in order; no path, description or bytes are stored.
+      expect(await repository.legalReviews.findById('lrv_0001')).toMatchObject({
+        reportedAttachmentIds: ['att_ABCD1234', 'att_EFGH5678'],
+      });
 
       const commentCase = await repository.legalReviews.create({
         id: 'lrv_0002',
@@ -503,6 +570,367 @@ describe('legal review repository', () => {
         publicNote: 'Reviewed and restored.',
         decidedAt: '2026-02-12T09:00:00Z',
       });
+    } finally {
+      await database.dispose();
+    }
+  });
+
+  it('records the reason category a decision publishes, including content standards', async () => {
+    const database = await createTestDatabase();
+    try {
+      const { submissionId, authorId, reviewerId } = await fixture(database.db);
+      const repository = createLegalReviewRepository(database.db);
+
+      await repository.legalReviews.create({
+        id: 'lrv_0001',
+        submissionId,
+        requestedById: authorId,
+        reason: 'The submission names a company that a resident says has been arrested.',
+        status: 'open',
+        requestedAt: '2026-02-10T09:00:00Z',
+        reviewAt: '2026-03-12T09:00:00Z',
+      });
+
+      const decided = await repository.legalReviews.decide({
+        reviewId: 'lrv_0001',
+        status: 'withheld',
+        reasonCategory: 'content_standards',
+        reviewerId,
+        outcomeReason: 'The submission names a company and describes an uncharged arrest.',
+        publicNote: 'Withheld under the published content standards.',
+        decidedAt: '2026-02-11T09:00:00Z',
+        submissionStatus: 'withheld',
+      });
+
+      expect(decided.review).toMatchObject({
+        status: 'withheld',
+        reasonCategory: 'content_standards',
+        publicNote: 'Withheld under the published content standards.',
+      });
+      expect(decided.review).not.toHaveProperty('mediaDeletedAt');
+      expect(decided.media).toEqual({ attachmentCount: 0, deletedCount: 0 });
+
+      // The category is stored, so every read of the decided case carries it.
+      expect(await repository.legalReviews.findById('lrv_0001')).toMatchObject({
+        reasonCategory: 'content_standards',
+      });
+      const page = await repository.legalReviews.readQueue({ status: 'withheld', limit: 20, at: AT });
+      expect(page.cases[0]?.review.reasonCategory).toBe('content_standards');
+
+      const stored = await database.db.select().from(legalReview);
+      expect(stored[0]?.reasonCategory).toBe('content_standards');
+    } finally {
+      await database.dispose();
+    }
+  });
+
+  it('reads the submission media summary without a storage reference, filename or byte count', async () => {
+    const database = await createTestDatabase();
+    try {
+      const { submissionId } = await fixture(database.db);
+      const repository = createLegalReviewRepository(database.db);
+      const imageId = await addMedia(database.db, submissionId, {
+        position: 1,
+        kind: 'image',
+        scanState: 'clean',
+      });
+      const videoId = await addMedia(database.db, submissionId, {
+        position: 6,
+        kind: 'video',
+        scanState: 'held',
+        hasDescription: false,
+      });
+
+      const summary = await repository.media.listForSubmission(submissionId);
+      expect(summary).toEqual([
+        {
+          attachmentId: imageId,
+          kind: 'image',
+          hasDescription: true,
+          scanState: 'clean',
+        },
+        {
+          attachmentId: videoId,
+          kind: 'video',
+          hasDescription: false,
+          scanState: 'held',
+        },
+      ]);
+
+      // The projection stops at the five facts the panel needs. No object key, filename, checksum or
+      // size leaves the repository (`C-094`, `C-054`).
+      for (const row of summary) {
+        expect(Object.keys(row).sort()).toEqual([
+          'attachmentId',
+          'hasDescription',
+          'kind',
+          'scanState',
+        ]);
+        const serialised = JSON.stringify(row);
+        expect(serialised).not.toContain('media/');
+        expect(serialised).not.toContain('sha256');
+      }
+      expect(await repository.media.listForSubmission('sub_0999')).toEqual([]);
+    } finally {
+      await database.dispose();
+    }
+  });
+
+  it('deletes the media under a legal duty and keeps the submission, the ledger marker and the rows', async () => {
+    const database = await createTestDatabase();
+    try {
+      const { submissionId, authorId, reviewerId } = await fixture(database.db);
+      const repository = createLegalReviewRepository(database.db);
+      const imageId = await addMedia(database.db, submissionId, { position: 1, kind: 'image' });
+      const videoId = await addMedia(database.db, submissionId, { position: 6, kind: 'video' });
+
+      await repository.legalReviews.create({
+        id: 'lrv_0001',
+        submissionId,
+        requestedById: authorId,
+        reason: 'The law requires the attached media removed.',
+        status: 'open',
+        requestedAt: '2026-02-10T09:00:00Z',
+        reviewAt: '2026-03-12T09:00:00Z',
+      });
+
+      const takenDown = await repository.legalReviews.decide({
+        reviewId: 'lrv_0001',
+        status: 'takedown',
+        reasonCategory: 'illegal_content',
+        reviewerId,
+        outcomeReason: 'The attached clip is the material the order names.',
+        publicNote: 'Taken down and the attached media removed after legal review.',
+        decidedAt: '2026-02-11T09:00:00Z',
+        submissionStatus: 'withheld',
+        mediaDeletion: {
+          at: '2026-02-11T09:00:00Z',
+          attachmentIds: [imageId, videoId],
+        },
+      });
+
+      expect(takenDown.review).toMatchObject({
+        status: 'takedown',
+        reasonCategory: 'illegal_content',
+        mediaDeletedAt: '2026-02-11T09:00:00Z',
+      });
+      expect(takenDown.media).toEqual({ attachmentCount: 2, deletedCount: 2 });
+      // The submission entry and its ledger marker stay; only the media is gone (`C-054`).
+      expect(takenDown.submission).toMatchObject({ id: submissionId, status: 'withheld' });
+      expect(await repository.submissions.findById(submissionId)).toMatchObject({
+        status: 'withheld',
+      });
+      expect((await database.db.select().from(legalReview))[0]?.publicNote).toBe(
+        'Taken down and the attached media removed after legal review.',
+      );
+
+      // The attachment rows stay with their deletion recorded, so the removal itself is the record.
+      const rows = await database.db.select().from(attachment);
+      expect(rows).toHaveLength(2);
+      expect(rows.map((row) => row.id).sort()).toEqual([imageId, videoId].sort());
+      expect(rows.every((row) => row.deletedAt === '2026-02-11T09:00:00Z')).toBe(true);
+      expect(
+        (await repository.media.listForSubmission(submissionId)).map(
+          (row) => row.mediaDeletedAt,
+        ),
+      ).toEqual(['2026-02-11T09:00:00Z', '2026-02-11T09:00:00Z']);
+
+      // A restore reverses the visibility, never the deletion: the media stays gone (`C-054`).
+      const restored = await repository.legalReviews.decide({
+        reviewId: 'lrv_0001',
+        status: 'cleared',
+        reasonCategory: 'other',
+        reviewerId,
+        outcomeReason: 'The order was withdrawn, but the removal cannot be undone.',
+        publicNote: 'Reviewed and restored.',
+        decidedAt: '2026-02-12T09:00:00Z',
+        submissionStatus: 'awaiting_decision',
+      });
+      expect(restored.review).toMatchObject({
+        status: 'cleared',
+        mediaDeletedAt: '2026-02-11T09:00:00Z',
+      });
+      expect(restored.media).toEqual({ attachmentCount: 2, deletedCount: 2 });
+      expect(await repository.submissions.findById(submissionId)).toMatchObject({
+        status: 'awaiting_decision',
+      });
+    } finally {
+      await database.dispose();
+    }
+  });
+
+  it('returns the media with the submission on a restore and on a false-positive release', async () => {
+    const database = await createTestDatabase();
+    try {
+      const { submissionId, authorId, reviewerId } = await fixture(database.db);
+      const repository = createLegalReviewRepository(database.db);
+      const imageId = await addMedia(database.db, submissionId, { position: 1, kind: 'image' });
+
+      await repository.legalReviews.create({
+        id: 'lrv_0001',
+        submissionId,
+        requestedById: authorId,
+        reason: 'A named allegation needs a legal read.',
+        status: 'open',
+        requestedAt: '2026-02-10T09:00:00Z',
+        reviewAt: '2026-03-12T09:00:00Z',
+      });
+
+      const withheld = await repository.legalReviews.decide({
+        reviewId: 'lrv_0001',
+        status: 'withheld',
+        reasonCategory: 'named_allegation',
+        reviewerId,
+        outcomeReason: 'The allegation cannot be defended on the evidence supplied.',
+        publicNote: 'Withheld for legal review: unverified allegation against a named company.',
+        decidedAt: '2026-02-11T09:00:00Z',
+        submissionStatus: 'withheld',
+      });
+      // A withhold serves no media, but it never removes it.
+      expect(withheld.media).toEqual({ attachmentCount: 1, deletedCount: 0 });
+      expect((await repository.media.listForSubmission(submissionId))[0]).toMatchObject({
+        attachmentId: imageId,
+      });
+      expect(
+        (await repository.media.listForSubmission(submissionId))[0],
+      ).not.toHaveProperty('mediaDeletedAt');
+
+      const restored = await repository.legalReviews.decide({
+        reviewId: 'lrv_0001',
+        status: 'cleared',
+        reasonCategory: 'named_allegation',
+        reviewerId,
+        outcomeReason: 'The claim did not stand.',
+        publicNote: 'Reviewed and restored.',
+        decidedAt: '2026-02-12T09:00:00Z',
+        submissionStatus: 'awaiting_decision',
+      });
+      expect(restored.submission).toMatchObject({ status: 'awaiting_decision' });
+      expect(restored.media).toEqual({ attachmentCount: 1, deletedCount: 0 });
+
+      // A false-positive report clears an open case; the media was never withheld from the record.
+      await repository.legalReviews.create({
+        id: 'lrv_0002',
+        submissionId,
+        requestedById: authorId,
+        reason: 'A resident reports the entry.',
+        status: 'open',
+        requestedAt: '2026-02-13T09:00:00Z',
+        reviewAt: '2026-03-15T09:00:00Z',
+      });
+      const released = await repository.legalReviews.decide({
+        reviewId: 'lrv_0002',
+        status: 'cleared',
+        reasonCategory: 'other',
+        reviewerId,
+        outcomeReason: 'The report was mistaken.',
+        publicNote: 'Reviewed and cleared.',
+        decidedAt: '2026-02-14T09:00:00Z',
+        submissionStatus: 'awaiting_decision',
+      });
+      expect(released.media).toEqual({ attachmentCount: 1, deletedCount: 0 });
+      expect(released.review).not.toHaveProperty('mediaDeletedAt');
+    } finally {
+      await database.dispose();
+    }
+  });
+
+  it('refuses a deletion that names media outside the submission or a comment case', async () => {
+    const database = await createTestDatabase();
+    try {
+      const { wardId, submissionId, authorId, reviewerId, commentId } = await fixture(database.db);
+      const repository = createLegalReviewRepository(database.db);
+      const imageId = await addMedia(database.db, submissionId, { position: 1, kind: 'image' });
+      const otherSubmissionId = await createSubmission(database.db, { authorId, wardId });
+      const foreignId = await addMedia(database.db, otherSubmissionId, {
+        position: 1,
+        kind: 'image',
+      });
+
+      await repository.legalReviews.create({
+        id: 'lrv_0001',
+        submissionId,
+        requestedById: authorId,
+        reason: 'A legal read is needed.',
+        status: 'open',
+        requestedAt: '2026-02-10T09:00:00Z',
+        reviewAt: '2026-03-12T09:00:00Z',
+      });
+
+      // Naming another submission's attachment is refused, and the whole decision rolls back.
+      await expect(
+        repository.legalReviews.decide({
+          reviewId: 'lrv_0001',
+          status: 'takedown',
+          reasonCategory: 'illegal_content',
+          reviewerId,
+          outcomeReason: 'The order names the material.',
+          publicNote: 'Taken down after legal review.',
+          decidedAt: '2026-02-11T09:00:00Z',
+          submissionStatus: 'withheld',
+          mediaDeletion: { at: '2026-02-11T09:00:00Z', attachmentIds: [foreignId] },
+        }),
+      ).rejects.toThrow('does not belong');
+      expect(await repository.legalReviews.findById('lrv_0001')).toMatchObject({ status: 'open' });
+      expect(await repository.submissions.findById(submissionId)).toMatchObject({
+        status: 'withheld',
+      });
+      const untouched = await database.db.select().from(attachment);
+      expect(untouched.every((row) => row.deletedAt === null)).toBe(true);
+      expect(untouched.map((row) => row.id).sort()).toEqual([imageId, foreignId].sort());
+
+      // A comment case carries no media, so the deletion flag is refused there.
+      await repository.legalReviews.create({
+        id: 'lrv_0002',
+        commentId,
+        requestedById: authorId,
+        reason: 'The comment names a person.',
+        status: 'open',
+        requestedAt: '2026-02-10T10:00:00Z',
+        reviewAt: '2026-03-12T10:00:00Z',
+      });
+      await expect(
+        repository.legalReviews.decide({
+          reviewId: 'lrv_0002',
+          status: 'takedown',
+          reasonCategory: 'illegal_content',
+          reviewerId,
+          outcomeReason: 'The order names the comment.',
+          publicNote: 'Taken down after legal review.',
+          decidedAt: '2026-02-11T10:00:00Z',
+          commentStatus: 'removed',
+          mediaDeletion: { at: '2026-02-11T10:00:00Z', attachmentIds: [imageId] },
+        }),
+      ).rejects.toThrow('comment case');
+      expect(await repository.legalReviews.findById('lrv_0002')).toMatchObject({ status: 'open' });
+    } finally {
+      await database.dispose();
+    }
+  });
+
+  it('reverses the reason-category and media migration and applies it again', async () => {
+    const database = await createTestDatabase();
+    try {
+      const columns = ['reason_category', 'reported_attachment_ids', 'media_deleted_at'];
+      const readColumns = async (): Promise<string[]> => {
+        const result = await database.pool.query<{ column_name: string }>(
+          `select column_name from information_schema.columns
+            where table_schema = 'public' and table_name = 'legal_review'
+              and column_name = any($1)`,
+          [columns],
+        );
+        return result.rows.map((row) => row.column_name).sort();
+      };
+
+      expect(await readColumns()).toEqual([...columns].sort());
+
+      // The down path removes exactly the three columns and the enum, leaving every case row in place.
+      await database.pool.query(await readDownMigration(MEDIA_MIGRATION));
+      expect(await readColumns()).toEqual([]);
+
+      // The forward migration applies again over the rolled-back shape.
+      await database.pool.query(await readMigration(MEDIA_MIGRATION));
+      expect(await readColumns()).toEqual([...columns].sort());
     } finally {
       await database.dispose();
     }
