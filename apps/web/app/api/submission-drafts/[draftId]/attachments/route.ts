@@ -13,7 +13,10 @@
  */
 import type { NextRequest } from 'next/server';
 import type { AttachmentCaller } from '@odp/domain';
-import { getSubmissionRuntime } from '../../../../(record)/submit/_lib/runtime';
+import {
+  evidenceAttachmentsEnabled,
+  getSubmissionRuntime,
+} from '../../../../(record)/submit/_lib/runtime';
 import { rateLimited } from '../../../../../lib/http/rate-limit';
 import { createJsonLogger, readCorrelationId } from '../../../../../lib/logging';
 import { resolveDraftWriter } from '../../../../../lib/media/access';
@@ -132,6 +135,22 @@ async function upload(request: NextRequest, context: AttachmentsContext): Promis
     correlationId,
   };
 
+  const runtime = await getSubmissionRuntime();
+
+  // `release.md` kill switch: with `evidence_attachments` off no upload is accepted. The gate runs
+  // before a byte is read or staged, so nothing partial is stored and existing media is untouched
+  // (`C-094`, `FEAT-015`).
+  if (!(await evidenceAttachmentsEnabled(runtime.database))) {
+    return failureResponse(
+      boundaryFailure(
+        'POLICY_VIOLATION',
+        'ATTACHMENT_UPLOAD_DISABLED',
+        'Evidence attachments are not being accepted just now. Nothing was uploaded.',
+      ),
+      correlationId,
+    );
+  }
+
   const length = Number.parseInt(request.headers.get('content-length') ?? '', 10);
   if (Number.isFinite(length) && length > MAX_UPLOAD_BYTES) {
     return validationResponse(
@@ -165,7 +184,6 @@ async function upload(request: NextRequest, context: AttachmentsContext): Promis
   }
 
   const { draftId } = await context.params;
-  const runtime = await getSubmissionRuntime();
   let result;
   try {
     result = await receiveAttachment(runtime.platform, runtime.database.db, {

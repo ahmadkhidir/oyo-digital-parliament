@@ -18,6 +18,7 @@ import { readStaffAccess } from '../../../../lib/staff-session/session';
 import { getStaffAdminDependencies } from '../../../../lib/staff-session/deps';
 import { resolveLocale } from '../../../../lib/i18n/locale';
 import { buildIntakePorts, type RecordAssistedIntakeInput, type RecordAssistedIntakeResult } from '../../../../lib/intake';
+import { assistedIntakeEnabled } from './_lib/flags';
 
 /** Builds the `C-058` caller from a satisfied ward-organiser session. */
 async function intakeCaller(correlationId: string) {
@@ -74,12 +75,22 @@ export async function recordAssistedIntake(formData: FormData): Promise<RecordAs
     return refusal;
   }
 
+  const dependencies = await getStaffAdminDependencies();
+  if (!(await assistedIntakeEnabled(dependencies.database))) {
+    return {
+      ok: false,
+      code: 'POLICY_VIOLATION',
+      cause: 'ASSISTED_INTAKE_DISABLED',
+      message: 'Assisted intake is paused just now. Nothing was recorded.',
+      fields: {},
+    };
+  }
+
   const input = readFormInput(formData);
   if (input === null) {
     return { ok: false, code: 'VALIDATION_FAILED', cause: 'INTAKE_INVALID', message: 'The intake could not be read. Nothing was recorded.', fields: {} };
   }
 
-  const dependencies = await getStaffAdminDependencies();
   const locale = await resolveLocale();
   const wardNames = createWardRepository(dependencies.database.db);
   const readWardName = async (wardId: string): Promise<string | null> => {

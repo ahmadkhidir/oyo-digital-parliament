@@ -1,8 +1,8 @@
 /**
- * The seven release flags (`release.md` Rollout Phases & Feature Flags, `schema.md` FeatureFlag).
+ * The eight release flags (`release.md` Rollout Phases & Feature Flags, `schema.md` FeatureFlag).
  *
  * A flag is reference data: the name and the capability it gates are fixed by the specification, and
- * the launch state is off for all seven, so a fresh deployment has no capability live and no resident
+ * the launch state is off for all eight, so a fresh deployment has no capability live and no resident
  * sees a suggestion until a staff change turns one on (`C-069`).
  *
  * The seed writes the name, the capability and `enabled:false` and nothing else. It never rewrites a
@@ -22,6 +22,7 @@ export interface FeatureFlagSeedRow {
     | 'similar_submission_suggestions'
     | 'moderation_routing'
     | 'assisted_intake'
+    | 'evidence_attachments'
     | 'budget_line_extraction'
     | 'report_card_workbench'
     | 'session_reservations';
@@ -38,8 +39,8 @@ export interface FeatureFlagSeedRow {
  * The flag reference, in the order `release.md` lists it.
  *
  * The four model flags each name the capability they gate; `assisted_intake`,
- * `report_card_workbench` and `session_reservations` gate no model, so they carry no capability and
- * are never subject to the judged bar (`C-069`).
+ * `evidence_attachments`, `report_card_workbench` and `session_reservations` gate no model, so they
+ * carry no capability and are never subject to the judged bar (`C-069`).
  *
  * Identifiers are stable natural keys rather than generated ones, so two deployments seed the same
  * rows and a re-run collides into a no-op instead of creating a second flag record.
@@ -65,6 +66,7 @@ export function featureFlagSeedRows(): readonly FeatureFlagSeedRow[] {
       enabled: false,
     },
     { id: 'flg_ASSI', name: 'assisted_intake', capability: null, enabled: false },
+    { id: 'flg_EVID', name: 'evidence_attachments', capability: null, enabled: false },
     {
       id: 'flg_BUDG',
       name: 'budget_line_extraction',

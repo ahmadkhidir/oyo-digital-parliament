@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   resolveDraftWriter: vi.fn(),
   receiveAttachment: vi.fn(),
   getSubmissionRuntime: vi.fn(),
+  evidenceAttachmentsEnabled: vi.fn(),
 }));
 
 vi.mock('../../../../../lib/media/access', () => ({
@@ -26,6 +27,7 @@ vi.mock('../../../../../lib/media/uploads', () => ({
 
 vi.mock('../../../../(record)/submit/_lib/runtime', () => ({
   getSubmissionRuntime: mocks.getSubmissionRuntime,
+  evidenceAttachmentsEnabled: mocks.evidenceAttachmentsEnabled,
 }));
 
 import { POST } from './route';
@@ -65,6 +67,7 @@ describe('POST /api/submission-drafts/{draftId}/attachments (C-094)', () => {
       platform: { clock: { now: () => new Date('2026-11-18T09:35:00Z') } },
       database: { db: { marker: 'db' } },
     });
+    mocks.evidenceAttachmentsEnabled.mockResolvedValue(true);
     mocks.receiveAttachment.mockResolvedValue({
       ok: true,
       idempotentReplay: false,
@@ -90,6 +93,19 @@ describe('POST /api/submission-drafts/{draftId}/attachments (C-094)', () => {
       error: { code: 'UNAUTHENTICATED', cause: 'MEMBER_SESSION_REQUIRED' },
     });
     expect(mocks.getSubmissionRuntime).not.toHaveBeenCalled();
+  });
+
+  it('refuses a new upload when the evidence-attachments flag is off', async () => {
+    mocks.evidenceAttachmentsEnabled.mockResolvedValue(false);
+
+    const response = await call();
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      error: { code: 'POLICY_VIOLATION', cause: 'ATTACHMENT_UPLOAD_DISABLED' },
+    });
+    // The kill switch refuses before the media module can stage a byte (`release.md`, C-094).
+    expect(mocks.receiveAttachment).not.toHaveBeenCalled();
   });
 
   it('answers 201 with the att_ identifier and the queued state, and nothing storage-shaped', async () => {

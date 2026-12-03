@@ -13,7 +13,7 @@
  *   one is rendered as a gap - the panel says so rather than showing a flag on (`C-069`,
  *   `screens/26-admin-home.md` Edge Cases).
  * - **A flag with no row is absent, not invented.** The panel states that no release flag is defined
- *   rather than synthesising the seven.
+ *   rather than synthesising the eight.
  *
  * The read is operator-only and names no resident: `FeatureFlag` holds a staff actor and nothing about
  * a member.

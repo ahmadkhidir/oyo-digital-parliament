@@ -8,7 +8,8 @@
  * keeps the batch queued. No resident name/number/media in a URL, cache key, log or event.
  */
 import type { NextRequest } from 'next/server';
-import { withTransaction } from '@odp/db';
+import { withTransaction, createFeatureFlagRepository } from '@odp/db';
+import { isFeatureFlagEnabled } from '@odp/domain';
 import { readCorrelationId } from '../../../../../lib/logging';
 import { rateLimited } from '../../../../../lib/http/rate-limit';
 import { readStaffAccess } from '../../../../../lib/staff-session/session';
@@ -50,6 +51,18 @@ async function handlePost(request: NextRequest): Promise<Response> {
   };
 
   const dependencies = await getStaffAdminDependencies();
+  // `release.md` kill switch: with `assisted_intake` off the queued intake does not replay either, so
+  // the switch stops intake rather than only its screen.
+  if (!(await isFeatureFlagEnabled({ flags: createFeatureFlagRepository(dependencies.database.db) }, 'assisted_intake'))) {
+    return failureResponse(
+      boundaryFailure(
+        'POLICY_VIOLATION',
+        'ASSISTED_INTAKE_DISABLED',
+        'Assisted intake is paused just now. The batch stays queued on the device.',
+      ),
+      correlationId,
+    );
+  }
   const wardNames = createWardRepository(dependencies.database.db);
   const readWardName = async (wardId: string): Promise<string | null> => {
     try { return (await wardNames.getById(wardId))?.name ?? null; } catch { return null; }

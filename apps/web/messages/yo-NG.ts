@@ -905,7 +905,7 @@ export const yoNG: Messages = {
       flagsEntry: 'Àwọn àsíá ìfilọ́lẹ̀',
       flagsHeading: 'Àwọn àsíá ìfilọ́lẹ̀',
       flagsBody:
-        'Ipò àsíá ìfilọ́lẹ̀ méje náà báyìí. Pípa agbára kankan dé dá wa nígbà gbogbo, nítorí pé ìyẹn ni ìgbésẹ̀ àkọ́kọ́ nígbà tí ìdíwọ̀n kò pé.',
+        'Ipò àsíá ìfilọ́lẹ̀ mẹ́jọ náà báyìí. Pípa agbára kankan dé dá wa nígbà gbogbo, nítorí pé ìyẹn ni ìgbésẹ̀ àkọ́kọ́ nígbà tí ìdíwọ̀n kò pé.',
       flagsLoading: 'Ń ka àwọn àsíá ìfilọ́lẹ̀',
       flags: {
         empty: 'Kò sí àsíá ìfilọ́lẹ̀ tí a túmọ̀.',
@@ -959,6 +959,7 @@ export const yoNG: Messages = {
           similar_submission_suggestions: 'Àwọn àbá ìbéèrè tó jọra',
           moderation_routing: 'Ìtọ́jú ìtọ́ni',
           assisted_intake: 'Ìgbàwọlé pẹ̀lú ìrànwọ́',
+          evidence_attachments: 'Àwọn àfikún ẹ̀rí',
           budget_line_extraction: 'Yíyọ ìlà ìsúná',
           report_card_workbench: 'Ilé iṣẹ́ káàdì ìròyìn',
           session_reservations: 'Ìpadà sí àjọ̀dún',
@@ -969,6 +970,8 @@ export const yoNG: Messages = {
           similar_submission_suggestions: 'Ìbámu ọ̀rọ̀ kan náà; a ó tẹ ìbéèrè jáde láìsí àbá kankan.',
           moderation_routing: 'Ìlà ìtọ́ni ní tẹ̀léntẹ̀lé; àwọn olùtọ́jú yóò ka gbogbo rẹ̀ ní tẹ̀léntẹ̀lé.',
           assisted_intake: 'Ìgbàwọlé dúró; àwọn aráàlú yóò forúkọ ara wọn.',
+          evidence_attachments:
+            'A kò gba àwọn àfikún mọ́, kò sì sí àwòrán tí a kò ṣàyẹ̀wò tí yóò jáde; àwọn àfikún tí ó wà tẹ́lẹ̀ yóò dúró pẹ̀lú ìbéèrè rẹ̀.',
           budget_line_extraction: 'Ìbámu ọwọ́; àwọn ìlérí yóò farahàn bí èyí tí kò bámu.',
           report_card_workbench:
             'Káàdì tí a tẹ̀ jáde tẹ́lẹ̀ ṣì wà ní àkọsílẹ̀; a kò tẹ káàdì tuntun jáde.',
@@ -2168,6 +2171,9 @@ export const yoNG: Messages = {
   },
   intake: {
     heading: 'Gbígbàwọlé pẹ̀lú ìrànwọ́',
+    disabledHeading: 'A ti dá gbígbàwọlé pẹ̀lú ìrànwọ́ dúró',
+    disabledBody:
+      'Gbígbàwọlé pẹ̀lú ìrànwọ́ kò ṣí báyìí. Sọ fún aráàlú pé kí ó forúkọ ara rẹ̀ ní ilé àkọsílẹ̀; ohunkóhun tí a ti gbasilẹ̀ kò ní sọnù.',
     wardLabel: 'Apá ìdílé',
     organiserLabel: 'Olùṣeto',
     wardUnknown: 'Apá ìdílé rẹ',

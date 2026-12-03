@@ -23,7 +23,7 @@ export const FAKE_OPERATOR = { id: 'stf_OPERATOR', fullName: 'B. Adeyemi' };
 
 /** What a test passes in. */
 export interface FeatureFlagHarnessOptions {
-  /** Rows to start from; absent means the seven seeded flags, all off. */
+  /** Rows to start from; absent means the eight seeded flags, all off. */
   readonly flags?: readonly FeatureFlagRecord[];
   readonly evaluations?: readonly FeatureFlagModelEvaluation[];
   readonly auditUnavailable?: boolean;
