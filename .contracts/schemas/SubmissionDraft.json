@@ -11,7 +11,7 @@
     },
     "authorId": {
       "type": "string",
-      "description": "References the Member who will author the submission."
+      "description": "References the Member who will author the submission. Absent while no member exists, such as an assisted-intake draft for a resident who has not yet given a valid telephone number; set when the member is created and linked before publication, and never a fabricated member."
     },
     "recorderId": {
       "type": "string",
@@ -120,7 +120,6 @@
   },
   "required": [
     "id",
-    "authorId",
     "wardStatus",
     "status",
     "createdAt",
