@@ -209,6 +209,13 @@ describe.skipIf(databaseUrl === null)('the wired worker (C-083)', () => {
         cache,
         identifiers,
         clock,
+        mediaProcessSweep: {
+          attachments: {} as never,
+          locks,
+          runs: { attemptUsed: async () => 0, lastClaimAt: async () => null, lastStage: async () => null },
+          clock,
+          clearVariants: async () => undefined,
+        },
       },
     };
   }
@@ -294,6 +301,7 @@ describe.skipIf(databaseUrl === null)('the wired worker (C-083)', () => {
     expect(jobs.map((job) => [job.job, job.contract, job.schedule.cron])).toEqual([
       ['overdue-check', 'C-083', '0 6 * * *'],
       ['cache-prewarm', 'C-086', '*/10 * * * *'],
+      ['media-process-sweep', 'C-096', '*/5 * * * *'],
     ]);
 
     // Whether this suite already completed the key or not, the tick must answer a completed run key
@@ -309,7 +317,7 @@ describe.skipIf(databaseUrl === null)('the wired worker (C-083)', () => {
 
     // 05:00Z is 06:00 in Lagos: both the daily schedule and the ten-minute schedule are due.
     const results = await scheduler.tick(new Date(AS_OF));
-    expect(results.map((result) => result.job).sort()).toEqual(['cache-prewarm', 'overdue-check']);
+    expect(results.map((result) => result.job).sort()).toEqual(['cache-prewarm', 'media-process-sweep', 'overdue-check']);
 
     const overdue = results.find((result) => result.job === 'overdue-check');
     expect(overdue?.runKey).toBe(RUN_KEY);
