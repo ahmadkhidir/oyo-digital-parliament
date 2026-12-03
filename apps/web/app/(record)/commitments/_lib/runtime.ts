@@ -21,6 +21,7 @@ import {
   createCommitmentRepository,
   createDecisionRepository,
   createReportingRepository,
+  createSubmissionRepository,
   type DatabaseHandle,
   type Executor,
 } from '@odp/db';
@@ -31,15 +32,24 @@ import {
   searchSubmissions,
   type CommitmentAnalyticsPort,
   type CommitmentPorts,
+  type CommitmentRegisterRow,
+  type PublicLedgerEntry,
   type ReadCommitmentRegisterInput,
   type ReadCommitmentRegisterResult,
   type ReadPublicLedgerInput,
   type ReadPublicLedgerResult,
+  type ReportingFailure,
   type ReportingPorts,
   type SearchSubmissionsInput,
   type SearchSubmissionsResult,
 } from '@odp/domain';
 import type { Platform } from '@odp/platform';
+import {
+  NO_MEDIA_INDICATOR,
+  mediaIndicatorForSubmission,
+  readSubmissionAttachments,
+  type MediaIndicator,
+} from '../../../../lib/format/media-indicator.tsx';
 import type { LaunchLocale } from '../../../../messages';
 import { recordReadCacheFor } from '../../../../lib/cache/reporting-read-cache';
 import { getMemberDependencies } from '../../../../lib/identity/ports';
@@ -98,20 +108,101 @@ export function buildReportingPorts(executor: Executor, platform: Platform): Rep
   };
 }
 
-/** One page of the commitment register, through `C-024`. */
-export function readRegister(
-  runtime: RecordRuntime,
-  input: ReadCommitmentRegisterInput,
-): Promise<ReadCommitmentRegisterResult> {
-  return readCommitmentRegister({ kind: 'public' }, runtime.reporting, input);
+/** `C-024` `media`: the indicator `C-024` places on every entry; the domain read does not emit it. */
+export interface CommitmentMediaCarrier {
+  readonly media: MediaIndicator;
 }
 
-/** One page of the public ledger, through `C-025`. */
-export function readLedger(
+/** `C-024` page with each commitment's media indicator added. */
+export type CommitmentRegisterPageWithMedia = Omit<
+  Extract<ReadCommitmentRegisterResult, { ok: true }>,
+  'commitments'
+> & {
+  readonly commitments: readonly (CommitmentRegisterRow & CommitmentMediaCarrier)[];
+};
+
+/** The `C-024` answer with `media`, or the refusal that stopped it. */
+export type ReadCommitmentRegisterWithMedia =
+  | ({ readonly ok: true } & CommitmentRegisterPageWithMedia)
+  | ReportingFailure;
+
+/** `C-025` page with each entry's media indicator added. */
+export type PublicLedgerPageWithMedia = Omit<
+  Extract<ReadPublicLedgerResult, { ok: true }>,
+  'entries'
+> & {
+  readonly entries: readonly (PublicLedgerEntry & CommitmentMediaCarrier)[];
+};
+
+/** The `C-025` answer with `media`, or the refusal that stopped it. */
+export type ReadPublicLedgerWithMedia =
+  | ({ readonly ok: true } & PublicLedgerPageWithMedia)
+  | ReportingFailure;
+
+/**
+ * Reads one page of the commitment register, through `C-024`, and adds each commitment's `media`
+ * indicator (`C-024`): kinds `image`/`video`, never a path, a filename, a byte count or personal
+ * data. A withheld or withdrawn-to-private submission carries no indicator.
+ */
+export async function readRegister(
+  runtime: RecordRuntime,
+  input: ReadCommitmentRegisterInput,
+): Promise<ReadCommitmentRegisterWithMedia> {
+  const result = await readCommitmentRegister({ kind: 'public' }, runtime.reporting, input);
+  if (!result.ok) return result;
+  const executor = runtime.database.db;
+  const submissions = createSubmissionRepository(executor);
+  const commitments = await Promise.all(
+    result.commitments.map(async (row): Promise<CommitmentRegisterRow & CommitmentMediaCarrier> => {
+      let media: MediaIndicator = NO_MEDIA_INDICATOR;
+      try {
+        const submission = await submissions.findByReference(row.reference);
+        if (submission !== null) {
+          const attachments = await readSubmissionAttachments(executor, submission.id);
+          media = mediaIndicatorForSubmission(submission.status, attachments);
+        }
+      } catch {
+        // The indicator is an extra fact; a store that cannot answer adds none, never fails the read.
+        media = NO_MEDIA_INDICATOR;
+      }
+      return { ...row, media };
+    }),
+  );
+  return { ...result, commitments };
+}
+
+/**
+ * Reads one page of the public ledger, through `C-025`, and adds each entry's `media` indicator
+ * (`C-025`). A withheld entry carries `present:false` and no kinds, because its media is private
+ * with the record; the ledger serves no media on any entry.
+ */
+export async function readLedger(
   runtime: RecordRuntime,
   input: ReadPublicLedgerInput,
-): Promise<ReadPublicLedgerResult> {
-  return readPublicLedger({ kind: 'public' }, runtime.reporting, input);
+): Promise<ReadPublicLedgerWithMedia> {
+  const result = await readPublicLedger({ kind: 'public' }, runtime.reporting, input);
+  if (!result.ok) return result;
+  const executor = runtime.database.db;
+  const submissions = createSubmissionRepository(executor);
+  const entries = await Promise.all(
+    result.entries.map(async (entry): Promise<PublicLedgerEntry & CommitmentMediaCarrier> => {
+      let media: MediaIndicator = NO_MEDIA_INDICATOR;
+      try {
+        // A withheld entry carries no media and no indicator (`screens/09`, `C-025`).
+        if (entry.outcomeLabel !== 'withheld') {
+          const submission = await submissions.findByReference(entry.reference);
+          if (submission !== null) {
+            const attachments = await readSubmissionAttachments(executor, submission.id);
+            media = mediaIndicatorForSubmission(submission.status, attachments);
+          }
+        }
+      } catch {
+        media = NO_MEDIA_INDICATOR;
+      }
+      return { ...entry, media };
+    }),
+  );
+  return { ...result, entries };
 }
 
 /**

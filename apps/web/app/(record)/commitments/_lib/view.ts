@@ -18,6 +18,7 @@ import {
   type CommitmentRegisterRow,
 } from '@odp/domain';
 import type { StatusKey } from '@odp/ui';
+import { NO_MEDIA_INDICATOR, type MediaIndicator } from '../../../../lib/format/media-indicator.tsx';
 import { formatInstant, interpolate } from '../../../../lib/i18n/format';
 import type { LaunchLocale, Messages } from '../../../../messages';
 import { formatRecordDate } from '../../me/_lib/dates';
@@ -43,6 +44,8 @@ export interface RegisterRowView {
   readonly flag: string | null;
   readonly statusKey: StatusKey;
   readonly statusWord: string;
+  /** `C-024` media indicator: kinds carried, never a path; `present:false` carries nothing. */
+  readonly media: MediaIndicator;
 }
 
 /** A filter the screen names when the result is empty. */
@@ -141,7 +144,14 @@ export function rowView(
     flag: row.withdrawnByAuthor ? copy.row.withdrawnFlag : null,
     statusKey: status.statusKey,
     statusWord: status.statusWord,
+    media: readRowMedia(row),
   };
+}
+
+/** The `C-024` `media` indicator `readRegister` adds; a row without one carries none. */
+function readRowMedia(row: CommitmentRegisterRow): MediaIndicator {
+  const media = (row as CommitmentRegisterRow & { readonly media?: MediaIndicator }).media;
+  return media ?? NO_MEDIA_INDICATOR;
 }
 
 /** The filters in force, each with the label that names it and the way to clear it. */
@@ -241,7 +251,9 @@ export function buildRegisterView(input: RegisterViewInput): RegisterView {
       : page.resultCount === 1
         ? copy.results.countAllOne
         : interpolate(copy.results.countAll, { count }),
-    rows: page.commitments.map((row) => rowView(copy, messages, locale, row)),
+    rows: (page.commitments as readonly (CommitmentRegisterRow & { readonly media?: MediaIndicator })[]).map(
+      (row) => rowView(copy, messages, locale, row),
+    ),
     activeFilters,
     ledgerHref: page.ledgerPath,
     ledgerLabel: copy.ledgerLink,

@@ -373,6 +373,21 @@ export const yoNG: Messages = {
         refer: 'Ìtọ́kasi',
       },
     },
+    media: {
+      attachmentsHeading: 'Àwọn àwòrán àti fídíò rẹ lórí ìfilọ́lẹ̀ yìí',
+      noDescription: 'A kò fi àpèjúwe kankan kún un.',
+      imageKind: 'Àwòrán',
+      videoKind: 'Fídíò',
+      scanStateLabel: 'Ìwádìí ààbò',
+      scanStates: {
+        pending: 'Ìwádìí ń bọ̀',
+        clean: 'Ìwádìí kọ́ dá',
+        held: 'Ìwádìí dúró',
+      },
+      scanHeld: 'Ìwádìí ààbò ti dúró ìfilọ́lẹ̀ yìí. A dá a dúró kí ó má jáde, àmì ìrìn-àjò kì í sì hàn.',
+      heldMediaNotShown: 'Àmì ìrìn-àjò kì í hàn nígbà tí ìfilọ́lẹ̀ bá ti dúró.',
+      notServed: 'Ìwò yìí fi ohun tí a dá dúró hàn; kì í sì fi àwòrán tàbí fídíò kankan ránṣẹ́.',
+    },
     heldItems: {
       heading: 'A dá dúró kúrò ní gbàngbán',
       body: 'Àwọn ohun tí o kọ wọ̀nyí dúró nígbà tí àyẹ̀wò òfin ń parí. Ìdí ni àkọsílẹ̀ tí olùyẹ̀wò fi hàn.',
@@ -1324,6 +1339,21 @@ export const yoNG: Messages = {
       publicNoteHint:
         'Ó pọn dandan nígbà tí o bá dá a dúró tàbí yọ ọ́ kúrò. Sọ irú ìdí náà láìtún ẹ̀sùn náà sọ.',
       clear: 'Yẹ̀wò, kí o sì tẹ̀ ẹ́ jáde',
+      reasonCategoryLabel: 'Ẹ̀ka ìdí',
+      reasonCategoryHint: 'Ẹ̀ka tí àpinnu ń tú jáde. Sọ ẹ̀ka náà, má ṣe tún àdá sọ.',
+      reasonCategoryChoose: 'Yan ẹ̀ka kan',
+      reasonCategoryOptions: {
+        named_allegation: 'Àdá tí a dárúkọ',
+        content_standards: 'Àwọn ìlànà àkóónú',
+        illegal_content: 'Àkóónú tí òfin ń béèrè pé kí a yọ kúrò',
+        other: 'Ìdí mìíràn',
+      },
+      mediaDeletionRequiredLabel: 'Pípa àmì ìrìn-àjò rẹ́',
+      mediaDeletionRequiredHint: 'Òfin ń béèrè pé kí a pa àmì ìrìn-àjò tí a dá kún un pa pẹ̀lú àpinnu yìí. Ó sí sílẹ̀ fún yíyọ kúrò pẹ̀lú àkóónú tí òfin ń béèrè pé kí a yọ kúrò lórí ìfilọ́lẹ̀ kan. Àkọsílẹ̀ ìfilọ́lẹ̀ sì wà.',
+      mediaDeletionNotPermitted: 'Pípa àmì ìrìn-àjò rẹ́ sílẹ̀ fún yíyọ kúrò pẹ̀lú àkóónú tí òfin ń béèrè pé kí a yọ kúrò lórí ìfilọ́lẹ̀ kan.',
+      commentHasNoMedia: 'Ìwádìí ọ̀rọ̀ kì í ní àmì ìrìn-àjò, nítorí náà a kò lè kọ pípa àmì ìrìn-àjò rẹ́ sílẹ̀.',
+      mediaDeletionFailed: 'A kò lè pa àmì ìrìn-àjò tí a fi pamọ́ rẹ́, nítorí náà a kò kọ àpinnu náà gẹ́gẹ́ bí àṣeyọrí.',
+      mediaInvalidationFailed: 'A kò lè fihàn pé a kò tún lè rí àmì ìrìn-àjò náà, nítorí náà a kò kọ àpinnu náà gẹ́gẹ́ bí àṣeyọrí.',
       withhold: 'Dá a dúró',
       takedown: 'Yọ ọ́ kúrò',
       restore: 'Dá a padà',
@@ -1347,11 +1377,29 @@ export const yoNG: Messages = {
       readErrorBody:
         'A kò fi ọ̀ràn kankan hàn láìsí ìdí tí a fi gbé e wá. Gbìyànjú lẹ́ẹ̀kan sí i.',
       retry: 'Gbìyànjú lẹ́ẹ̀kan sí i',
+      media: {
+        panelHeading: 'Àwọn àwòrán àti fídíò tí a dá dúró',
+        none: 'Ìfilọ́lẹ̀ yìí kò ní àwòrán tàbí fídíò kankan.',
+        scanHeldNotice: 'Ìwádìí ààbò ni ó fi ìwádìí yìí sí ọ̀dọ̀ òfin, kì í ṣe ìjábọ̀ kan. Kò sí ohun tí a tú sílẹ̀ títí tí ó fi pinnu.',
+        reportedItems: 'Ìjábọ̀ kan dárúkọ ohun {count} tí a dá dúró.',
+        reportedItem: 'Ohun tí wọ́n jábọ̀',
+        imageKind: 'Àwòrán',
+        videoKind: 'Fídíò',
+        scanStateLabel: 'Ìwádìí ààbò',
+        scanStates: { pending: 'Ìwádìí ń bọ̀', clean: 'Ìwádìí kọ́ dá', held: 'Ìwádìí dúró' },
+        undescribed: 'A kò fi àpèjúwe kankan kún un.',
+        mediaDeleted: 'A pa àmì ìrìn-àjò rẹ́ nípasẹ̀ òfin; àkọsílẹ̀ sì wà',
+        notServed: 'Olóṣèlàyẹ̀wò ń wo ohun tí a dá dúró; orúkọ tàbí nọ́mbà ẹnikẹ́ni kò sí, kò sì sí òpónà ìpamọ́ kankan.',
+      },
       errors: {
         generic: 'Yẹ̀wò ààyè yìí.',
         status: {
           REQUIRED: 'Yan yíyẹ̀wò, dídá dúró tàbí yíyọ kúrò.',
           ENUM_MISMATCH: 'Yan ọ̀kan nínú àwọn ìpinnu mẹ́ta náà.',
+        },
+        reasonCategory: {
+          REQUIRED: 'Yan ẹ̀ka ìdí kan.',
+          ENUM_MISMATCH: 'Yan ọ̀kan nínú àwọn ẹ̀ka tí a ṣàkóso.',
         },
         outcomeReason: {
           REQUIRED: 'Sọ ìdí tí o fi ṣe ìpinnu yìí.',
@@ -2211,5 +2259,10 @@ export const yoNG: Messages = {
     oneSecond: 'àáyá kan',
     minutes: 'ìṣẹ́jú {minutes}',
     oneMinute: 'ìṣẹ́jú kan',
+  },
+  mediaIndicator: {
+    images: 'Àwòrán',
+    video: 'Fídíò',
+    both: 'Àwòrán àti fídíò',
   },
 };

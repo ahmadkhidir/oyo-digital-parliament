@@ -15,6 +15,9 @@
 import type { ReactNode } from 'react';
 import { StatusLabel, buttonClasses, focusRingClasses } from '@odp/ui';
 import type { MyRecord } from '@odp/domain';
+import type { MyRecordSubmissionWithMedia } from '../_lib/media';
+import { submissionMediaIndicator } from '../_lib/media';
+import { MediaIndicatorBadge } from '../../../../lib/format/media-indicator';
 import { interpolate } from '../../../../lib/i18n/format';
 import type { Messages } from '../../../../messages';
 import {
@@ -28,6 +31,76 @@ const rowLinkClasses = `text-body-strong text-primary-700 underline underline-of
 
 const pageLinkClasses = `inline-flex min-h-button items-center text-primary-500 underline underline-offset-2 hover:text-primary-900 ${focusRingClasses}`;
 
+/**
+ * The member's own attachments on one submission (`screens/13`, `C-032`, `FEAT-015`).
+ *
+ * `C-032` serves no image or video here; it states which submissions carry photos or video, each
+ * attachment's own description, and its safety-scan state. A scan-held submission is marked held and
+ * its media is not shown; no storage reference, filename or path is rendered. `status==='withheld'`
+ * marks the submission held, with the reviewer's published reason in the withheld section.
+ */
+function SubmissionMedia({
+  copy,
+  mediaIndicatorCopy,
+  status,
+  media,
+}: {
+  readonly copy: Messages['myRecord']['media'];
+  readonly mediaIndicatorCopy: Messages['mediaIndicator'];
+  readonly status: string;
+  readonly media: MyRecordSubmissionWithMedia['media'];
+}): ReactNode {
+  const held = status === 'withheld' || media.scanHeld;
+  const indicator = held
+    ? { present: false as const, kinds: [] as readonly [] }
+    : submissionMediaIndicator(media);
+  const attachments = held ? [] : media.attachments;
+  if (!indicator.present && !media.scanHeld && attachments.length === 0) return null;
+
+  return (
+    <div className="flex flex-col gap-xs rounded-md border border-border bg-surface p-sm">
+      <div className="flex flex-wrap items-center gap-sm">
+        <MediaIndicatorBadge copy={mediaIndicatorCopy} indicator={indicator} />
+      </div>
+      {media.scanHeld ? (
+        <p className="max-w-prose text-small text-text-secondary">{copy.scanHeld}</p>
+      ) : null}
+      {held && !media.scanHeld ? (
+        <p className="max-w-prose text-small text-text-secondary">{copy.heldMediaNotShown}</p>
+      ) : null}
+      {attachments.length === 0 ? null : (
+        <div className="flex flex-col gap-xs">
+          <p className="text-small text-text-primary">{copy.attachmentsHeading}</p>
+          <ul className="flex flex-col gap-xs">
+            {attachments.map((attachment) => {
+              const description =
+                attachment.kind === 'image'
+                  ? (attachment.altText ?? '')
+                  : (attachment.caption ?? '');
+              return (
+                <li key={attachment.id} className="flex flex-col gap-xs text-small">
+                  <span className="flex flex-wrap items-center gap-sm">
+                    <span className="text-text-primary">
+                      {attachment.kind === 'image' ? copy.imageKind : copy.videoKind}
+                    </span>
+                    <span className="text-text-secondary">
+                      {copy.scanStateLabel}: {copy.scanStates[attachment.scanState]}
+                    </span>
+                  </span>
+                  <span className="max-w-prose text-text-secondary">
+                    {description.trim() === '' ? copy.noDescription : description}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="max-w-prose text-caption text-text-secondary">{copy.notServed}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** The page links a submission list carries, when the record has more rows than this page. */
 export interface SubmissionsPagination {
   /** The next page of older submissions, when the record holds one (`C-032` `page.nextCursor`). */
@@ -38,14 +111,17 @@ export interface SubmissionsPagination {
 
 export interface SubmissionsPanelProps {
   readonly copy: Messages['myRecord'];
-  readonly submissions: readonly MyRecord['submissions'][number][];
+  readonly submissions: readonly MyRecordSubmissionWithMedia[];
   readonly pagination: SubmissionsPagination;
+  /** The shared media-indicator copy (`apps/web/messages`, `screens/13` `C-032`). */
+  readonly mediaIndicatorCopy: Messages['mediaIndicator'];
 }
 
 export function SubmissionsPanel({
   copy,
   submissions,
   pagination,
+  mediaIndicatorCopy,
 }: SubmissionsPanelProps): ReactNode {
   const links =
     pagination.olderHref === null && pagination.latestHref === null ? null : (
@@ -119,6 +195,12 @@ export function SubmissionsPanel({
                     )}
                   </div>
                 )}
+                <SubmissionMedia
+                  copy={copy.media}
+                  mediaIndicatorCopy={mediaIndicatorCopy}
+                  status={submission.status}
+                  media={submission.media}
+                />
               </li>
             );
           })}

@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { DECISION_COMMITMENT_STATUSES, DECISION_PILLARS } from '@odp/domain';
 import { Button, CommitmentRow, Notice, focusRingClasses } from '@odp/ui';
 import { interpolate } from '../../../../lib/i18n/format';
+import { MediaIndicatorBadge } from '../../../../lib/format/media-indicator.tsx';
 import type { Messages } from '../../../../messages';
 import type { RegisterFilters } from '../_lib/filters';
 import type { WardFilterChoices } from '../_lib/runtime';
@@ -219,7 +220,14 @@ function Rows({
                 ))}
               </span>
             }
-            flag={row.flag}
+            flag={
+              row.flag === null && !row.media.present ? null : (
+                <span className="flex flex-wrap items-center gap-sm">
+                  {row.flag === null ? null : <span>{row.flag}</span>}
+                  <MediaIndicatorBadge copy={messages.mediaIndicator} indicator={row.media} />
+                </span>
+              )
+            }
             status={{ statusKey: row.statusKey, word: row.statusWord }}
           />
           {staffMode ? (

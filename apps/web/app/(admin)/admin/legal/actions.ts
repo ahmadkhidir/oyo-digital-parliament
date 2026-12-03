@@ -20,6 +20,7 @@ import {
   LEGAL_DECISION_STATUSES,
   LEGAL_OUTCOME_REASON_MAX_LENGTH,
   LEGAL_PUBLIC_NOTE_MAX_LENGTH,
+  LEGAL_REASON_CATEGORIES,
   decideLegalReview,
   isLegalReviewId,
   type LegalCaller,
@@ -43,8 +44,12 @@ export interface LegalDecisionState {
 export interface LegalDecisionValues {
   readonly legalReviewId: string;
   readonly status: string;
+  /** The category the decision publishes; required on every decision (`C-054`). */
+  readonly reasonCategory: string;
   readonly outcomeReason: string;
   readonly publicNote: string;
+  /** Whether the law requires the attached media removed; permitted only with a takedown for `illegal_content`. */
+  readonly deleteMediaUnderLegalDuty: boolean;
   readonly idempotencyKey: string;
 }
 
@@ -62,13 +67,23 @@ function readField(formData: FormData, name: string): string {
   return typeof value === 'string' ? value : '';
 }
 
+/** Reads a checkbox field; absent, `off`, `false`, `0`, `''` are all false. */
+function readBooleanField(formData: FormData, name: string): boolean {
+  const value = formData.get(name);
+  if (value === null) return false;
+  if (typeof value !== 'string') return false;
+  return value !== '' && value !== 'off' && value !== 'false' && value !== '0';
+}
+
 /** Reads every field, preserving exactly what was submitted. */
 function readValues(formData: FormData): LegalDecisionValues {
   return {
     legalReviewId: readField(formData, 'legalReviewId'),
     status: readField(formData, 'status'),
+    reasonCategory: readField(formData, 'reasonCategory'),
     outcomeReason: readField(formData, 'outcomeReason'),
     publicNote: readField(formData, 'publicNote'),
+    deleteMediaUnderLegalDuty: readBooleanField(formData, 'deleteMediaUnderLegalDuty'),
     idempotencyKey: readField(formData, 'idempotencyKey') || randomUUID(),
   };
 }
@@ -85,6 +100,12 @@ function readFields(values: LegalDecisionValues): Readonly<Record<string, string
 
   if (values.status === '') fields['status'] = 'REQUIRED';
   else if (status === null) fields['status'] = 'ENUM_MISMATCH';
+
+  // `C-054` revision-1: a reason category is required on every decision.
+  if (values.reasonCategory === '') fields['reasonCategory'] = 'REQUIRED';
+  else if (!(LEGAL_REASON_CATEGORIES as readonly string[]).includes(values.reasonCategory)) {
+    fields['reasonCategory'] = 'ENUM_MISMATCH';
+  }
 
   if (values.outcomeReason.trim() === '') {
     fields['outcomeReason'] = 'REQUIRED';
@@ -127,10 +148,23 @@ function errorState(
 function refusalCause(failure: LegalFailure): string {
   switch (failure.code) {
     case 'POLICY_VIOLATION':
-      return failure.cause === 'PUBLIC_NOTE_REPEATS_ALLEGATION'
-        ? 'PUBLIC_NOTE_REPEATS_ALLEGATION'
-        : failure.cause === 'DIRECTOR_APPROVAL_REQUIRED'
-          ? 'DIRECTOR_APPROVAL_REQUIRED'
+      switch (failure.cause) {
+        case 'PUBLIC_NOTE_REPEATS_ALLEGATION':
+          return 'PUBLIC_NOTE_REPEATS_ALLEGATION';
+        case 'DIRECTOR_APPROVAL_REQUIRED':
+          return 'DIRECTOR_APPROVAL_REQUIRED';
+        case 'MEDIA_DELETION_NOT_PERMITTED':
+          return 'MEDIA_DELETION_NOT_PERMITTED';
+        case 'COMMENT_HAS_NO_MEDIA':
+          return 'COMMENT_HAS_NO_MEDIA';
+        default:
+          return 'DEGRADED';
+      }
+    case 'SERVICE_DEGRADED':
+      return failure.cause === 'MEDIA_DELETION_FAILED'
+        ? 'MEDIA_DELETION_FAILED'
+        : failure.cause === 'MEDIA_INVALIDATION_FAILED'
+          ? 'MEDIA_INVALIDATION_FAILED'
           : 'DEGRADED';
     case 'CONFLICT_ALREADY_DECIDED':
       return 'CASE_ALREADY_DECIDED';
@@ -149,7 +183,7 @@ function refusalCause(failure: LegalFailure): string {
 /** The validation fields among a domain refusal, limited to the controls this form owns. */
 function refusedFields(failure: LegalFailure): Readonly<Record<string, string>> | null {
   const fields: Record<string, string> = {};
-  for (const name of ['legalReviewId', 'status', 'outcomeReason', 'publicNote'] as const) {
+  for (const name of ['legalReviewId', 'status', 'reasonCategory', 'outcomeReason', 'publicNote'] as const) {
     const reason = failure.fields[name];
     if (reason !== undefined) fields[name] = reason;
   }
@@ -191,8 +225,11 @@ export async function decideLegalReviewAction(
   const result = await decideLegalReview(caller, legalPortsFor(runtime, locale), {
     legalReviewId: values.legalReviewId,
     status: values.status,
+    reasonCategory: values.reasonCategory,
     outcomeReason: values.outcomeReason,
     ...(values.publicNote.trim() === '' ? {} : { publicNote: values.publicNote }),
+    // `C-054`: legal-duty media deletion; permitted only with a takedown for `illegal_content`.
+    deleteMediaUnderLegalDuty: values.deleteMediaUnderLegalDuty,
     idempotencyKey: values.idempotencyKey,
   });
 
@@ -209,7 +246,13 @@ export async function decideLegalReviewAction(
   const outcome = result.restoredFrom === undefined ? result.legalReview.status : 'restored';
   const status = result.legalReview.status;
 
+  // `C-054`/`C-075`: a takedown removes the entry and its media in one action; a restore returns both.
+  // The public record, the register, the ledger and the member's own record are all invalidated.
   revalidatePath(LEGAL_REVIEW);
+  revalidatePath('/commitments');
+  revalidatePath('/declined');
+  revalidatePath('/me');
+  revalidatePath('/s', 'layout');
   const params = new URLSearchParams({
     status,
     case: result.legalReview.id,

@@ -190,4 +190,38 @@ describe('the public ledger view (screens/09-public-ledger.md, C-025)', () => {
     expect(view.totals[0]?.label).toBe(yo.ledger.totals.declined);
     expect(view.entries[0]?.outcomeWord).toBe(yo.ledger.outcomes.declined);
   });
+
+  it('carries no media indicator when the entry has none (screens/09, C-025)', () => {
+    const view = build();
+    expect(view.entries[0]?.media).toEqual({ present: false, kinds: [] });
+  });
+
+  it('renders the C-025 media indicator kinds; nothing about a path or byte count', () => {
+    const withMedia = {
+      ...entry(),
+      media: { present: true, kinds: ['image', 'video'] as const },
+    };
+    const view = buildLedgerView({
+      messages,
+      locale: 'en-NG',
+      page: page({ entries: [withMedia] }),
+      filters: NO_FILTERS,
+    });
+    expect(view.entries[0]?.media).toEqual({ present: true, kinds: ['image', 'video'] });
+    expect(JSON.stringify(view.entries[0]?.media)).not.toMatch(/path|storage|filename|byte/i);
+  });
+
+  it('a withheld entry carries no media indicator; nothing is served', () => {
+    const withheldWithMedia = {
+      ...entry({ outcomeLabel: 'withheld', legalNote: 'Withheld for legal review.' }),
+      media: { present: true, kinds: ['image'] as const },
+    };
+    const view = buildLedgerView({
+      messages,
+      locale: 'en-NG',
+      page: page({ entries: [withheldWithMedia] }),
+      filters: NO_FILTERS,
+    });
+    expect(view.entries[0]?.media).toEqual({ present: false, kinds: [] });
+  });
 });

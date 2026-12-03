@@ -375,6 +375,21 @@ export const enNG = {
         refer: 'Referred',
       },
     },
+    media: {
+      attachmentsHeading: 'Your photos and video on this submission',
+      noDescription: 'No description was supplied.',
+      imageKind: 'Photo',
+      videoKind: 'Video',
+      scanStateLabel: 'Safety scan',
+      scanStates: {
+        pending: 'Scan pending',
+        clean: 'Scan clear',
+        held: 'Scan hold',
+      },
+      scanHeld: 'The safety scan holds this submission. It is held back from publication, and its media is not shown.',
+      heldMediaNotShown: 'Its media is not shown while this submission is held.',
+      notServed: 'This view shows what is held; it serves no image or video.',
+    },
     heldItems: {
       heading: 'Withheld from publication',
       body: 'These items you wrote are held back while a legal review finishes. The reason is the reviewer\u2019s published note.',
@@ -1338,6 +1353,21 @@ export const enNG = {
       publicNoteLabel: 'Public note',
       publicNoteHint:
         'Required when you withhold or take down. State the category of the reason without repeating the allegation.',
+      reasonCategoryLabel: 'Reason category',
+      reasonCategoryHint: 'The category the decision publishes. State the category, never repeat the allegation.',
+      reasonCategoryChoose: 'Choose a category',
+      reasonCategoryOptions: {
+              "named_allegation": "Named allegation",
+              "content_standards": "Content standards",
+              "illegal_content": "Content the law requires removed",
+              "other": "Another reason"
+      },
+      mediaDeletionRequiredLabel: 'Media deletion required',
+      mediaDeletionRequiredHint: 'The law requires the attached media to be deleted with this decision. Permitted only with a takedown for content the law requires removed. The record of the submission stays.',
+      mediaDeletionNotPermitted: 'Media deletion is permitted only with a takedown for content the law requires removed on a submission case.',
+      commentHasNoMedia: 'A comment case carries no media, so no media deletion can be recorded.',
+      mediaDeletionFailed: 'The stored media could not be deleted, so the decision was not recorded as a success.',
+      mediaInvalidationFailed: 'The read cache could not confirm the media is unreachable, so the decision was not recorded as a success.',
       clear: 'Clear and publish',
       withhold: 'Withhold',
       takedown: 'Take down',
@@ -1360,11 +1390,29 @@ export const enNG = {
       readErrorHeading: 'The legal queue could not be read',
       readErrorBody: 'No case is shown without the reason it was raised. Try again in a moment.',
       retry: 'Try again',
+      media: {
+        panelHeading: 'Held photos and video',
+        none: 'This submission carries no photos or video.',
+        scanHeldNotice: 'This case reached the queue from the safety scan, not from a report. Nothing is published until you decide.',
+        reportedItems: 'A report named {count} media item(s).',
+        reportedItem: 'Reported item',
+        imageKind: 'Photo',
+        videoKind: 'Video',
+        scanStateLabel: 'Safety scan',
+        scanStates: { pending: 'Scan pending', clean: 'Scan clear', held: 'Scan hold' },
+        undescribed: 'No description was supplied.',
+        mediaDeleted: 'Media deleted under legal duty; the record stays',
+        notServed: 'The reviewer sees what is held; no member name or number is here, and no storage path is shown.',
+      },
       errors: {
         generic: 'Check this field.',
         status: {
           REQUIRED: 'Choose clear, withhold or take down.',
           ENUM_MISMATCH: 'Choose one of the three decisions.',
+        },
+        reasonCategory: {
+          REQUIRED: 'Choose a reason category.',
+          ENUM_MISMATCH: 'Choose one of the listed categories.',
         },
         outcomeReason: {
           REQUIRED: 'Say why you made this decision.',
@@ -2228,6 +2276,11 @@ export const enNG = {
     oneSecond: 'one second',
     minutes: 'about {minutes} minutes',
     oneMinute: 'about one minute',
+  },
+  mediaIndicator: {
+    images: 'Photos',
+    video: 'Video',
+    both: 'Photos and video',
   },
 } as const;
 

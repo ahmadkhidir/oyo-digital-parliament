@@ -26,7 +26,9 @@ import { newCorrelationId } from '../../../../lib/logging';
 import { readStaffAccess } from '../../../../lib/staff-session/session';
 import { decideLegalReviewAction, type LegalDecisionState } from './actions';
 import { LegalDecisionForm } from './_shared/decision-form';
+import { HeldMediaPanel } from './_shared/held-media-panel';
 import { buildLegalView } from './_lib/queue-view';
+import { readCaseMedia, type LegalMediaView } from './_lib/media';
 import { getLegalRuntime, readLegalQueuePage } from './_lib/runtime';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -36,6 +38,11 @@ export async function generateMetadata(): Promise<Metadata> {
 
 interface LegalReviewPageProps {
   readonly searchParams: Promise<Readonly<Record<string, string | string[] | undefined>>>;
+}
+
+/** The submission identifier a case concerns, or `null` for a comment case. */
+function submissionIdOf(queue: { readonly cases: readonly { readonly id: string; readonly submissionId: string | null }[] }, legalReviewId: string): string | null {
+  return queue.cases.find((row) => row.id === legalReviewId)?.submissionId ?? null;
 }
 
 /** Reads one query value as a single string, or `undefined`. */
@@ -54,8 +61,10 @@ function initialDecisionState(legalReviewId: string): LegalDecisionState {
     values: {
       legalReviewId,
       status: '',
+      reasonCategory: '',
       outcomeReason: '',
       publicNote: '',
+      deleteMediaUnderLegalDuty: false,
       idempotencyKey: randomUUID(),
     },
   };
@@ -170,6 +179,12 @@ export default async function LegalReviewPage({ searchParams }: LegalReviewPageP
   });
 
   const selected = view.selected;
+
+  // The held case's media panel (`screens/18`, `C-054`); a comment case carries no media.
+  const caseMedia: LegalMediaView =
+    selected === null || selected.caseType !== 'submission'
+      ? { items: [], scanHeld: false, reportedAttachmentIds: [] }
+      : await readCaseMedia(runtime, selected.id, submissionIdOf(read.queue, selected.id));
 
   return (
     <div className="flex flex-col gap-xl">
@@ -321,6 +336,10 @@ export default async function LegalReviewPage({ searchParams }: LegalReviewPageP
                 </section>
               </div>
 
+              {selected.caseType === 'submission' ? (
+                <HeldMediaPanel copy={copy} media={caseMedia} />
+              ) : null}
+
               {view.stateNotice === null ? null : (
                 <Notice
                   role="status"
@@ -344,6 +363,7 @@ export default async function LegalReviewPage({ searchParams }: LegalReviewPageP
                     action={decideLegalReviewAction}
                     initialState={initialDecisionState(selected.id)}
                     mode="open"
+                    caseType={selected.caseType}
                   />
                 </section>
               ) : selected.canRestore ? (
@@ -360,6 +380,7 @@ export default async function LegalReviewPage({ searchParams }: LegalReviewPageP
                     action={decideLegalReviewAction}
                     initialState={initialDecisionState(selected.id)}
                     mode="restore"
+                    caseType={selected.caseType}
                   />
                 </section>
               ) : null}

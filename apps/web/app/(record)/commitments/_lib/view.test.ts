@@ -193,4 +193,28 @@ describe('the commitment register view (screens/08-commitment-register.md, C-024
     expect(view.rows[0]?.statusWord).toBe(yo.submissionDetail.commitment.statuses.committed);
     expect(view.ledgerLabel).toBe(yo.commitments.ledgerLink);
   });
+
+  it('carries no media indicator when the row has none (screens/08, C-024)', () => {
+    const view = buildRegisterView({
+      messages,
+      locale: 'en-NG',
+      page: page({ commitments: [row()] }),
+      filters: NO_FILTERS,
+      wards: new Map(),
+    });
+    expect(view.rows[0]?.media).toEqual({ present: false, kinds: [] });
+  });
+
+  it('renders the C-024 media indicator kinds; nothing about a path or byte count', () => {
+    const withMedia = { ...row(), media: { present: true, kinds: ['image', 'video'] as const } };
+    const view = buildRegisterView({
+      messages,
+      locale: 'en-NG',
+      page: page({ commitments: [withMedia] }),
+      filters: NO_FILTERS,
+      wards: new Map(),
+    });
+    expect(view.rows[0]?.media).toEqual({ present: true, kinds: ['image', 'video'] });
+    expect(JSON.stringify(view.rows[0]?.media)).not.toMatch(/path|storage|filename|byte/i);
+  });
 });
