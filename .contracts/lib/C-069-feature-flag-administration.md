@@ -1,6 +1,6 @@
 ---
 id: C-069
-status: frozen-revision-1
+status: frozen-revision-2
 surface: server-action
 entities: [FeatureFlag, ModelEvaluation, StaffUser]
 ---
@@ -40,7 +40,7 @@ entities: [FeatureFlag, ModelEvaluation, StaffUser]
 }
 ```
 
-The seven flags are `ward_candidate_suggestions`, `similar_submission_suggestions`, `moderation_routing`, `assisted_intake`, `budget_line_extraction`, `report_card_workbench` and `session_reservations`.
+The eight flags are `ward_candidate_suggestions`, `similar_submission_suggestions`, `moderation_routing`, `assisted_intake`, `evidence_attachments`, `budget_line_extraction`, `report_card_workbench` and `session_reservations`. `evidence_attachments` is Off at launch like every other flag: while it is off the record accepts no attachments and no unscanned media publishes, and existing media stays with its submission. A change to it is audited as `flag.changed`, as every flag change is.
 
 ## Entities and storage
 
