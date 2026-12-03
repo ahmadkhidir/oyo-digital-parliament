@@ -1312,6 +1312,8 @@ export const enNG = {
           'Held because the author’s own text names a person or a company.',
         CLASSIFIED_NAMED_ALLEGATION:
           'Held because the text makes an allegation against a named person or company.',
+        MEDIA_SCAN_HELD:
+          'Held because the safety scan flagged a photograph or video, so a legal reviewer decides before it is published.',
       },
       requesterLabel: 'Raised by',
       requestedLabel: 'Raised',

@@ -17,3 +17,14 @@ describe('the consent record copy (FEAT-012, screens/13-my-record.md)', () => {
     }
   });
 });
+
+describe('the legal review reason copy (C-053, screens/18-legal-review.md)', () => {
+  it('names a machine safety hold as a sentence in both locales, never as its token', () => {
+    for (const locale of LAUNCH_LOCALES) {
+      const reason = catalogues[locale].staff.legal.reasonCategories.MEDIA_SCAN_HELD;
+      expect(reason.length).toBeGreaterThan(0);
+      expect(reason).not.toBe('MEDIA_SCAN_HELD');
+      expect(reason).not.toMatch(/^[A-Z][A-Z0-9_]+$/);
+    }
+  });
+});

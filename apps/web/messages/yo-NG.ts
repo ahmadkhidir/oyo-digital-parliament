@@ -1297,6 +1297,8 @@ export const yoNG: Messages = {
           'A dá a dúró nítorí pé ọ̀rọ̀ olùkọ̀wé fúnra rẹ̀ dárúkọ ẹni tàbí ilé-iṣẹ́.',
         CLASSIFIED_NAMED_ALLEGATION:
           'A dá a dúró nítorí pé ọ̀rọ̀ náà sọ ẹ̀sùn kan ẹni tàbí ilé-iṣẹ́ tí a dárúkọ.',
+        MEDIA_SCAN_HELD:
+          'A dá a dúró nítorí pé ẹ̀rọ ààbò ṣàyẹ̀wò àwòrán tàbí fídíò; olùṣàyẹ̀wò òfin yóò pinnu kí ó tó jáde.',
       },
       requesterLabel: 'Ẹni tó gbé e wá',
       requestedLabel: 'Àkókò tí a gbé e wá',
