@@ -11,17 +11,19 @@ import type { SubmissionFailure, SubmissionFieldReason } from '@odp/domain';
 /** The two launch locales a resident's account and messages use (`NFR-045`). */
 export type IntakeLocale = 'en-NG' | 'yo-NG';
 
-/** The resident captured at intake (`C-058`, `C-095`). */
+/** The resident captured at intake (`C-058`, `C-095`, `FEAT-004`). */
 export interface IntakeResident {
   /** The author's real name; never published. */
   readonly fullName: string;
-  /** E.164 number; a returned number attaches to the existing account, never a second one. */
-  readonly telephoneNumber: string;
+  /** E.164 number; a returned number attaches to the existing account, never a second one. `null` when no number is given; no member is created and no submission published without it. */
+  readonly telephoneNumber: string | null;
   /** The public name the resident chooses. */
   readonly displayName: string;
   readonly locale: IntakeLocale;
   /** An existing account; `null` when the organiser attests a new one. */
   readonly memberId: string | null;
+  /** The resident's real declared age, checked against the 18-to-35 band; never inferred or invented. `null` when not captured; no member is created without it. */
+  readonly declaredAge: number | null;
 }
 
 /** The resident's separately recorded consent to assisted recording (`FEAT-004`, `C-058`). */

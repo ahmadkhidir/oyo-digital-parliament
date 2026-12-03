@@ -146,6 +146,7 @@ function intakeFingerprint(input: RecordAssistedIntakeInput): string {
       displayName: input.resident.displayName,
       locale: input.resident.locale,
       memberId: input.resident.memberId,
+      declaredAge: input.resident.declaredAge,
     },
     consent: input.consent,
     submission: input.submission,
@@ -266,7 +267,7 @@ export async function recordAssistedIntake(
       return serviceDegraded('DRAFT_STORE_UNAVAILABLE', 'The draft could not be read, so nothing was published.');
     }
     if (draft === null) return notFound('DRAFT_NOT_FOUND', 'That draft is no longer available.');
-    if (draft.authorId !== member.id) return { ok: false, code: 'POLICY_VIOLATION', cause: 'ATTACHMENT_NOT_OWNED', message: 'An attachment belongs to another draft.', fields: {} };
+    if (draft.authorId !== undefined && draft.authorId !== null && draft.authorId !== member.id) return { ok: false, code: 'POLICY_VIOLATION', cause: 'ATTACHMENT_NOT_OWNED', message: 'An attachment belongs to another draft.', fields: {} };
     if (isDraftExpired(draft.expiresAt, now)) return notFound('DRAFT_EXPIRED', 'That draft is no longer available.');
     if ((draft.wardId ?? wardId) !== wardId) return wardNotAuthorised(caller.authorisedWardIds);
 
@@ -488,3 +489,4 @@ function attachmentGateRefusal(gate: { readonly causes: readonly { readonly caus
   }
   return validationFailed('SUBMISSION_PUBLICATION_INVALID', 'Check the highlighted fields before recording.', gate.fields);
 }
+

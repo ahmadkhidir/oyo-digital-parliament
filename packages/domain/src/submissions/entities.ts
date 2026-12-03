@@ -109,12 +109,16 @@ export interface Submission {
 /**
  * A private partial submission (`schema.md` SubmissionDraft).
  *
- * Every field but the author, the status and the timestamps is optional: a resident may save a draft
- * after typing one character, and `FEAT-003` requires that the draft is restored as they left it.
+ * Every field but the status and the timestamps is optional: a resident may save a draft after typing
+ * one character, and `FEAT-003` requires that the draft is restored as they left it. `authorId` is
+ * absent while no member exists, such as an assisted-intake draft for a resident who has not yet
+ * given a valid telephone number (`FEAT-004`, `C-095`); it is set when the member is created and
+ * linked before publication, and never a fabricated member.
  */
 export interface SubmissionDraft {
   readonly id: string;
-  readonly authorId: string;
+  /** References the Member who will author the submission; absent while no member exists. */
+  readonly authorId?: string;
   readonly recorderId?: string;
   readonly wardId?: string;
   readonly wardStatus: SubmissionWardStatus;

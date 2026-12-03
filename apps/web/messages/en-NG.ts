@@ -2191,6 +2191,8 @@ export const enNG = {
     residentLegend: 'Resident',
     residentName: 'Resident full name',
     residentNumber: 'Resident telephone number',
+    residentAge: 'Resident age',
+    residentAgeHint: 'The real age the resident declares, checked against the 18 to 35 band; never inferred or invented.',
     displayName: 'Display name',
     language: 'Language preference',
     languageEnglish: 'English',
@@ -2267,7 +2269,8 @@ export const enNG = {
 
     errorBody: 'Something went wrong reading this. Nothing was recorded; try again.',
     errorBodyTooShort: 'The resident’s words are shorter than thirty characters.',
-    errorResidentIncomplete: 'Resident name, telephone number and display name are all required.',
+    errorResidentIncomplete: 'Resident name and display name are both required.',
+    errorAgeOutOfBand: 'The resident must state a real whole-number age within the 18 to 35 band; no age is inferred or invented.',
     errorLocationRequired: 'Where it is, is required.',
     errorDescriptionRequired: 'Every capture needs a description in the resident’s own words.',
   },

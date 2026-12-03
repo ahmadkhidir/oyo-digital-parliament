@@ -61,6 +61,7 @@ export function IntakeScreen({ messages, locale, organiser, initialOffline }: In
   // resident
   const [residentName, setResidentName] = useState('');
   const [residentNumber, setResidentNumber] = useState('');
+  const [declaredAge, setDeclaredAge] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [residentLocale, setResidentLocale] = useState<'en-NG' | 'yo-NG'>(locale);
   const [residentMemberId, setResidentMemberId] = useState<string | null>(null);
@@ -100,7 +101,17 @@ export function IntakeScreen({ messages, locale, organiser, initialOffline }: In
     return () => { globalThis.removeEventListener?.('online', sync); globalThis.removeEventListener?.('offline', sync); };
   }, []);
 
-  /** Reserve a `C-095` draft before any capture uploads (only after consent read + agreed). */
+  /** Reads a resident-stated whole-number age in the 18-to-35 band; `null` when not captured. Never inferred or invented (`FEAT-004`, screen 14). */
+function readDeclaredAge(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return null;
+  if (!/^[0-9]+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  if (!Number.isInteger(value) || value < 18 || value > 35) return null;
+  return value;
+}
+
+/** Reserve a `C-095` draft before any capture uploads (only after consent read + agreed). */
   const reserveDraft = useCallback(async (): Promise<string | null> => {
     if (!consentGranted || wardId.length === 0) return null;
     clientCounter += 1;
@@ -112,7 +123,7 @@ export function IntakeScreen({ messages, locale, organiser, initialOffline }: In
         body: JSON.stringify({
           clientRecordId,
           wardId,
-          resident: { fullName: residentName, telephoneNumber: residentNumber, displayName, locale: residentLocale, memberId: residentMemberId },
+          resident: { fullName: residentName, telephoneNumber: residentNumber, displayName, locale: residentLocale, memberId: residentMemberId, declaredAge: readDeclaredAge(declaredAge) },
         }),
       });
       const data = await res.json();
@@ -124,7 +135,7 @@ export function IntakeScreen({ messages, locale, organiser, initialOffline }: In
       }
     } catch { /* offline: queue locally */ }
     return null;
-  }, [consentGranted, wardId, residentName, residentNumber, displayName, residentLocale, residentMemberId]);
+  }, [consentGranted, wardId, residentName, residentNumber, declaredAge, displayName, residentLocale, residentMemberId]);
 
   /** Uploads one capture through `C-094` + describes it; description read back in resident language. */
   const uploadCapture = useCallback(
@@ -161,7 +172,7 @@ export function IntakeScreen({ messages, locale, organiser, initialOffline }: In
   const removeCapture = useCallback((cap: Capture) => { /* removal handled by CaptureField; server-side removal retried on next upload */ void cap; }, []);
 
   const resetForNextResident = () => {
-    setResidentName(''); setResidentNumber(''); setDisplayName(''); setResidentMemberId(null); setReturning(null);
+    setResidentName(''); setResidentNumber(''); setDeclaredAge(''); setDisplayName(''); setResidentMemberId(null); setReturning(null);
     setConsentGranted(false); setConsentWithheld(false); setBody(''); setLocationText(''); setContainsNamedEntity(false);
     setCaptures([]); setDraftId(null); setOutcome(null); setError(null); setType('issue');
   };
@@ -170,7 +181,7 @@ export function IntakeScreen({ messages, locale, organiser, initialOffline }: In
   const buildPayload = (clientRecordId: string, submittedAt: string, attachmentIds: readonly string[]) => ({
     clientRecordId,
     draftId: draftId,
-    resident: { fullName: residentName, telephoneNumber: residentNumber, displayName, locale: residentLocale, memberId: residentMemberId },
+    resident: { fullName: residentName, telephoneNumber: residentNumber, displayName, locale: residentLocale, memberId: residentMemberId, declaredAge: readDeclaredAge(declaredAge) },
     consent: { purpose: 'assisted_recording', granted: true, recordedAt: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z') },
     submission: {
       type, body, pillar, locationText, locationScope, costBand, responsibleAuthority, containsNamedEntity, wardId, submittedAt,
@@ -207,7 +218,9 @@ export function IntakeScreen({ messages, locale, organiser, initialOffline }: In
 
     // submission fields must be valid before recording
     if (body.trim().length < 30) { setError(t.errorBodyTooShort); return; }
-    if (residentName.trim().length === 0 || residentNumber.trim().length === 0 || displayName.trim().length === 0) { setError(t.errorResidentIncomplete); return; }
+    if (residentName.trim().length === 0 || displayName.trim().length === 0) { setError(t.errorResidentIncomplete); return; }
+    // The resident's real declared age is required, checked against the 18-to-35 band; never inferred or invented (FEAT-004, screen 14).
+    if (readDeclaredAge(declaredAge) === null) { setError(t.errorAgeOutOfBand); return; }
     if (locationText.trim().length === 0) { setError(t.errorLocationRequired); return; }
     // every capture must carry its description before it is kept (`FEAT-015`)
     if (captures.some((c) => c.description.trim().length === 0)) { setError(t.errorDescriptionRequired); return; }
@@ -306,7 +319,12 @@ export function IntakeScreen({ messages, locale, organiser, initialOffline }: In
             </div>
             <div>
               <FieldLabel htmlFor="residentNumber">{t.residentNumber}</FieldLabel>
-              <TextInput id="residentNumber" type="tel" value={residentNumber} onChange={(e) => { setResidentNumber(e.target.value); setResidentMemberId(null); }} required />
+              <TextInput id="residentNumber" type="tel" value={residentNumber} onChange={(e) => { setResidentNumber(e.target.value); setResidentMemberId(null); }} />
+            </div>
+            <div>
+              <FieldLabel htmlFor="residentAge">{t.residentAge}</FieldLabel>
+              <TextInput id="residentAge" type="text" inputMode="numeric" value={declaredAge} onChange={(e) => setDeclaredAge(e.target.value)} required />
+              <p className="mt-xs text-caption text-text-secondary">{t.residentAgeHint}</p>
             </div>
             <div>
               <FieldLabel htmlFor="displayName">{t.displayName}</FieldLabel>

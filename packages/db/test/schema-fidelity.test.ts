@@ -122,8 +122,10 @@ const EXPECTED: Record<string, ExpectedEntity> = {
     optional: ['recorderId', 'wardId', 'costBand', 'responsibleAuthority', 'withdrawnAt'],
   },
   submission_draft: {
-    required: ['id', 'authorId', 'wardStatus', 'status', 'createdAt', 'updatedAt', 'expiresAt'],
+    // schema.md: uthorId absent while no member exists (member-less assisted-intake draft); FEAT-004, C-095.
+    required: ['id', 'wardStatus', 'status', 'createdAt', 'updatedAt', 'expiresAt'],
     optional: [
+      'authorId',
       'recorderId',
       'wardId',
       'type',

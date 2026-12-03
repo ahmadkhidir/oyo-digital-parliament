@@ -25,9 +25,10 @@ export const submissionDraft = pgTable(
   'submission_draft',
   {
     id: text('id').primaryKey(),
-    authorId: text('author_id')
-      .notNull()
-      .references(() => member.id),
+    // Absent while no member exists, e.g. an assisted-intake draft for a resident who has not yet
+    // given a valid telephone number (`schema.md`, `FEAT-004`, `C-095`); set before publication and
+    // never a fabricated member. Personal-data classification: pseudonymous account reference.
+    authorId: text('author_id').references(() => member.id),
     recorderId: text('recorder_id').references(() => staffUser.id),
     wardId: text('ward_id').references(() => ward.id),
     wardStatus: wardStatus('ward_status').notNull(),
@@ -63,7 +64,10 @@ export const submissionDraft = pgTable(
 
 export const submissionDraftRelations = relations(submissionDraft, ({ one, many }) => ({
   author: one(member, { fields: [submissionDraft.authorId], references: [member.id] }),
+  // `authorId` is nullable (member-less assisted-intake draft); a null never joins a member.
   recorder: one(staffUser, { fields: [submissionDraft.recorderId], references: [staffUser.id] }),
   ward: one(ward, { fields: [submissionDraft.wardId], references: [ward.id] }),
   attachments: many(attachment),
 }));
+
+

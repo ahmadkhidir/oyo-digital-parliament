@@ -11,7 +11,7 @@ const CALLER: IntakeCaller = { kind: 'staff', staffId: 'stf_TEST01', role: 'ward
 function baseInput(): RecordAssistedIntakeInput {
   return {
     clientRecordId: 'intake-1',
-    resident: { fullName: 'Rukayat Bello', telephoneNumber: '+2348051234567', displayName: 'Rukayat B.', locale: 'en-NG', memberId: null },
+    resident: { fullName: 'Rukayat Bello', telephoneNumber: '+2348051234567', displayName: 'Rukayat B.', locale: 'en-NG', memberId: null, declaredAge: 28 },
     consent: { purpose: 'assisted_recording', granted: true, recordedAt: '2026-11-19T12:00:00Z' },
     submission: { type: 'issue', body: 'The drain behind the school floods every rainy season and the classrooms take water.', pillar: 'infrastructure', locationText: 'Behind Anglican Primary School', locationScope: 'in_state', containsNamedEntity: false, wardId: 'wrd_1', submittedAt: '2026-11-19T11:58:00Z' },
   };
@@ -112,5 +112,28 @@ describe('recordAssistedIntake (C-058)', () => {
     const second = await recordAssistedIntake(CALLER, ports, baseInput(), readWardName);
     expect(first.ok).toBe(true);
     expect(second).toEqual(first);
+  });
+
+  it('refuses to create a member when a real in-band declared age is not captured (FEAT-004); no age is invented', async () => {
+    const input = baseInput();
+    const created: unknown[] = [];
+    const ports = makePorts({ members: { findByTelephone: async () => [], get: async () => null, create: async (m: unknown) => { created.push(m); }, updateProfile: async () => {}, isDisplayNameTaken: async () => false, anonymise: async () => {}, countAuthoredContent: async () => ({ submissions: 0, comments: 0 }) } });
+    const missing = await recordAssistedIntake(CALLER, ports, { ...input, resident: { ...input.resident, declaredAge: null } }, readWardName);
+    expect(missing.ok).toBe(false);
+    expect(created).toHaveLength(0);
+    const under = await recordAssistedIntake(CALLER, ports, { ...input, resident: { ...input.resident, declaredAge: 17 } }, readWardName);
+    expect(under.ok).toBe(false);
+    const over = await recordAssistedIntake(CALLER, ports, { ...input, resident: { ...input.resident, declaredAge: 36 } }, readWardName);
+    expect(over.ok).toBe(false);
+    expect(created).toHaveLength(0);
+  });
+
+  it('writes the resident’s real stated age, never a default or inferred one', async () => {
+    const input = baseInput();
+    const created: Array<{ declaredAge?: number }> = [];
+    const ports = makePorts({ members: { findByTelephone: async () => [], get: async () => null, create: async (m: { declaredAge?: number }) => { created.push(m); }, updateProfile: async () => {}, isDisplayNameTaken: async () => false, anonymise: async () => {}, countAuthoredContent: async () => ({ submissions: 0, comments: 0 }) } });
+    const result = await recordAssistedIntake(CALLER, ports, { ...input, resident: { ...input.resident, declaredAge: 31 } }, readWardName);
+    expect(result.ok).toBe(true);
+    expect(created[0]?.declaredAge).toBe(31);
   });
 });

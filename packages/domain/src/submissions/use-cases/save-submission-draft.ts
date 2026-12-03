@@ -267,7 +267,7 @@ export async function saveSubmissionDraft(
   const answer: DraftSaved = {
     ok: true,
     id: draft.id,
-    authorId: draft.authorId,
+    authorId: member.id,
     status: 'draft',
     createdAt: draft.createdAt,
     updatedAt: draft.updatedAt,
@@ -418,7 +418,7 @@ async function queueDraftSave(
       at: draft.updatedAt,
       payload: {
         draftId: draft.id,
-        authorId: draft.authorId,
+        ...(draft.authorId === undefined ? {} : { authorId: draft.authorId }),
         ...(draft.type === undefined ? {} : { type: draft.type }),
         ...(draft.body === undefined ? {} : { body: draft.body }),
         ...(draft.pillar === undefined ? {} : { pillar: draft.pillar }),
