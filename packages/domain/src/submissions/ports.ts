@@ -17,6 +17,7 @@ import type { AuditAppendPort } from '../audit/index.ts';
 import type { CacheInvalidationPort } from '../ports/cache.ts';
 import type { ClockPort } from '../ports/clock.ts';
 import type { IdentifierPort } from '../ports/identifiers.ts';
+import type { AttachmentRecord } from '../attachment/entities.ts';
 import type {
   SimilarSubmissionCandidate,
   Submission,
@@ -170,6 +171,32 @@ export interface SubmissionLegalHoldPort {
   }): Promise<string>;
 }
 
+/**
+ * The draft's attachments at publication (`C-014`, `FEAT-015`, `C-058`).
+ *
+ * Optional because a caller with no media store has no attachments to check; when supplied, publication
+ * applies the attachment gate, adopts the draft's media into the new submission in the same transaction,
+ * and reports a scan match on its own scan-held path (`packages/domain` owns the rule, this port only
+ * supplies rows and performs the one permitted parent move).
+ */
+export interface SubmissionAttachmentPort {
+  /** Every attachment a draft holds, in position order (`C-014`, `C-094`). */
+  listForDraft(draftId: string): Promise<readonly AttachmentRecord[]>;
+
+  /**
+   * Moves every attachment held by the draft to the submission (`C-014`, `C-058`).
+   *
+   * The one permitted parent change; the media row is not copied or deleted. Called inside the
+   * publication's transaction, before the draft is discarded.
+   *
+   * @returns The identifiers adopted, in position order.
+   */
+  adoptForSubmission(input: {
+    readonly draftId: string;
+    readonly submissionId: string;
+  }): Promise<readonly string[]>;
+}
+
 /** The commitment marker a withdrawal leaves on the register (`C-015`, `FEAT-008`). */
 export interface SubmissionCommitmentPort {
   /**
@@ -270,6 +297,13 @@ export interface SubmissionPorts {
   readonly records: SubmissionRecordPort;
   readonly search: SubmissionSearchPort;
   readonly legalHolds: SubmissionLegalHoldPort;
+  /**
+   * The draft's attachments at publication (`C-014`, `FEAT-015`, `C-058`).
+   *
+   * Absent, publication has no media to gate and adopts nothing; supplied, the attachment gate always
+   * runs and a draft's media is adopted in the publication's transaction.
+   */
+  readonly attachments?: SubmissionAttachmentPort;
   readonly commitments: SubmissionCommitmentPort;
   readonly idempotency: SubmissionIdempotencyPort;
   readonly rateLimits: SubmissionRateLimitPort;

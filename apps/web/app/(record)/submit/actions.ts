@@ -27,7 +27,6 @@ import {
   discardDraftAttachments,
   discardSubmissionDraft as discardSubmissionDraftUseCase,
   findSimilarSubmissions,
-  isDraftExpired,
   isSubmissionReference,
   publishSubmission as publishSubmissionUseCase,
   validatePublication,
@@ -38,7 +37,7 @@ import {
   type SubmissionCaller,
   type SubmissionFailure,
 } from '@odp/domain';
-import { createSubmissionDraftRepository, createSubmissionRepository, withTransaction, type TransactionScope } from '@odp/db';
+import { createSubmissionRepository, withTransaction, type TransactionScope } from '@odp/db';
 import {
   actionRefusal,
   readActionRequest,
@@ -75,11 +74,6 @@ import {
   type SuggestedCandidate,
 } from './_lib/state-store';
 import { readPostedDescriptions, savePostedDescriptions, type PostedDescription } from '../../../lib/media/descriptions';
-import {
-  adoptPublishedAttachments,
-  readPublicationGate,
-  type PublicationAttachmentGate,
-} from '../../../lib/media/publication';
 import { createAttachmentPorts } from '../../../lib/media/ports';
 
 /** The screen, and the registration door a signed-out visitor is sent through. */
@@ -160,6 +154,29 @@ async function returnWith(
 /** The field map a refusal carries, in the string form the echo stores. */
 function fieldMap(fields: Readonly<Record<string, string>>): Readonly<Record<string, string>> {
   return fields;
+}
+
+/**
+ * The attachment refusal token a `C-014` gate cause maps to, or `null`. `screens/06` already words
+ * each token; `VALIDATION_FAILED` field names travel on `fieldErrors`.
+ */
+function attachmentRefusalToken(code: string, cause: string): string | null {
+  if (code === 'SERVICE_DEGRADED' && cause === 'ATTACHMENT_STORE_UNAVAILABLE') return 'attachment_unavailable';
+  if (code !== 'POLICY_VIOLATION') return null;
+  switch (cause) {
+    case 'ATTACHMENT_PROCESSING':
+      return 'attachment_processing';
+    case 'ATTACHMENT_SCAN_PENDING':
+      return 'attachment_scan_pending';
+    case 'ATTACHMENT_PROCESSING_FAILED':
+      return 'attachment_failed';
+    case 'ATTACHMENT_NOT_OWNED':
+    case 'ATTACHMENT_OMITTED':
+    case 'ATTACHMENT_LIMIT_EXCEEDED':
+      return 'attachment_refused';
+    default:
+      return null;
+  }
 }
 
 /** The member session, or the state that stops the action (`C-001`). */
@@ -326,29 +343,13 @@ async function publish(
   }
 
   // `C-014` / `FEAT-015`: every capture must belong to the draft, be processed and described, and
-  // the publish action waits while one is transferring or awaiting its scan. A description the
-  // resident typed is written first, so the gate reads the same words the form posted.
+  // publication waits while one is transferring or awaiting its scan. A description the resident
+  // typed is written first, so the publication's own attachment gate reads the same words the form
+  // posted. The attachment gate itself, a scan-held publication, adopting the draft's media into the
+  // submission and discarding the draft are the domain `publishSubmission` use case's own work in
+  // one transaction; this action stays a thin caller.
   const draftId = fields.draftId;
-  let release: PublicationAttachmentGate | null = null;
   if (draftId !== null) {
-    const draft = await createSubmissionDraftRepository(runtime.database.db)
-      .findById(draftId)
-      .catch(() => null);
-    if (draft !== null && draft.authorId !== memberId) {
-      return returnWith(runtime, memberId, fields, 'draft_expired');
-    }
-    if (
-      draft !== null &&
-      isDraftExpired(
-        draft.expiresAt,
-        runtime.platform.clock.now().toISOString().replace(/\.\d{3}Z$/, 'Z'),
-      )
-    ) {
-      return returnWith(runtime, memberId, fields, 'draft_expired');
-    }
-    if (draft !== null && draft.status === 'held_for_review') {
-      return returnWith(runtime, memberId, fields, 'draft_held');
-    }
     const saved = await savePostedDescriptions(
       runtime.database.db,
       runtime.platform,
@@ -361,59 +362,20 @@ async function publish(
         fieldErrors: fieldMap(saved.fields),
       });
     }
-    release = await readPublicationGate(runtime.database.db, runtime.platform, draftId);
-    if (!release.ok) {
-      const cause = release.causes[0]?.cause;
-      const error =
-        cause === 'ATTACHMENT_PROCESSING'
-          ? 'attachment_processing'
-          : cause === 'ATTACHMENT_SCAN_PENDING'
-            ? 'attachment_scan_pending'
-            : cause === 'ATTACHMENT_PROCESSING_FAILED'
-              ? 'attachment_failed'
-              : cause === 'ATTACHMENT_STORE_UNAVAILABLE'
-                ? 'attachment_unavailable'
-                : 'attachment_refused';
-      return returnWith(runtime, memberId, fields, error, {
-        fieldErrors: fieldMap(release.fields as Readonly<Record<string, string>>),
-      });
-    }
   }
 
-  const withheldByScan =
-    release !== null && release.ok && release.release.publication === 'withheld';
+  const input = publicationInput(fields, {
+    idempotencyKey: post.idempotencyKey,
+    ...(continuedFromSuggestion ? { similarSubmissionChoice: 'continued' as const } : {}),
+  });
 
-  const input = {
-    ...publicationInput(
-      {
-        ...fields,
-        // A scan match holds the whole submission: the domain's withheld status and its legal case
-        // are the record's own path, so the publication is asked for a withheld creation.
-        containsNamedEntity: fields.containsNamedEntity || withheldByScan,
-      },
-      {
-        idempotencyKey: post.idempotencyKey,
-        ...(continuedFromSuggestion ? { similarSubmissionChoice: 'continued' as const } : {}),
-      },
-    ),
-    // The draft is discarded after its media are adopted, never before: the attachment parent moves
-    // only through publication (`C-014`, `C-058`).
-    draftId: null,
-  };
-
-  const result = await inTransaction(runtime, async (scope) => {
-    const published = await publishSubmissionUseCase(
+  const result = await inTransaction(runtime, (scope) =>
+    publishSubmissionUseCase(
       caller,
       buildSubmissionPorts(scope, runtime.platform, memberId, locale, correlationId),
       input,
-    );
-    if (published.ok && published.queued !== true) {
-      if (draftId !== null) {
-        await adoptPublishedAttachments(scope, draftId, published.submission.id);
-      }
-    }
-    return published;
-  });
+    ),
+  );
 
   if (!result.ok) {
     if (result.code === 'VALIDATION_FAILED') {
@@ -429,6 +391,14 @@ async function publish(
     if (result.code === 'NOT_FOUND') {
       await forgetDraft();
       return returnWith(runtime, memberId, fields, 'draft_expired');
+    }
+    // `C-014` / `FEAT-015`: an attachment refusal names what stops publication; the resident keeps
+    // every value and every description. The domain owns the rule; this only words it.
+    const attachmentError = attachmentRefusalToken(result.code, result.cause);
+    if (attachmentError !== null) {
+      return returnWith(runtime, memberId, fields, attachmentError, {
+        fieldErrors: fieldMap(result.fields),
+      });
     }
     if (result.code === 'POLICY_VIOLATION') {
       return returnWith(runtime, memberId, fields, 'draft_held');

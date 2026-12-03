@@ -46,6 +46,21 @@ export const LEGAL_REVIEWED_NOTE = 'legal.note.reviewed';
 /** The stable note a restored item carries (`C-054`). */
 export const LEGAL_RESTORED_NOTE = 'legal.note.removed_and_restored';
 
+/**
+ * `C-014` `LegalReview.reason` token for a scan match (`FEAT-015`).
+ *
+ * A scan-held publication opens its own case with this reason; it never claims an author declared a
+ * named person or company, and no person opened the case by hand (`schema.md` LegalReview).
+ */
+export const LEGAL_SCAN_HELD_REASON = 'MEDIA_SCAN_HELD';
+/** `C-014` `LegalReview.reason` token for an author-declared named person or company. */
+export const LEGAL_NAMED_ENTITY_REASON = 'AUTHOR_DECLARED_NAMED_ENTITY';
+/** The stable procedural note a held case publishes while undecided; never repeats the allegation (`C-023`). */
+export const LEGAL_HELD_NOTE = 'This submission is held for legal review before it is published.';
+/** The stable procedural note a scan-held case publishes while undecided (`C-014`, `C-023`, `FEAT-015`). */
+export const LEGAL_SCAN_HELD_NOTE =
+  'This submission is held for legal review after a safety scan match before it is published.';
+
 /** `C-001` identifier forms for the records this module reads and writes. */
 export const LEGAL_REVIEW_ID_PATTERN = /^lrv_[0-9A-Z]{4,26}$/;
 export const SUBMISSION_ID_PATTERN = /^sub_[0-9A-Z]{4,26}$/;

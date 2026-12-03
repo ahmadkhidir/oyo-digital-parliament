@@ -19,6 +19,7 @@
  */
 import {
   createAnalyticsEventRepository,
+  createAttachmentRepository,
   createAuditEventRepository,
   createBackingRepository,
   createFeatureFlagRepository,
@@ -47,6 +48,7 @@ import {
   type SessionMemberProjection,
 } from '@odp/domain';
 import type { Platform } from '@odp/platform';
+import { createAttachmentPorts } from '../../../../lib/media/ports';
 import {
   getMyRecordRuntime,
   readWardName as readRecordWardName,
@@ -303,6 +305,8 @@ export function buildSubmissionPorts(
 ): SubmissionPorts {
   const dispatcher = createDispatcher(executor, platform, memberId, locale, correlationId);
   const submissions = createSubmissionRepository(executor);
+  const attachments = createAttachmentPorts(executor, platform);
+  const attachmentRepository = createAttachmentRepository(executor);
   const analytics: SubmissionAnalyticsPort = {
     async emit(event) {
       await emitSubmissionEvent(dispatcher, event);
@@ -315,6 +319,17 @@ export function buildSubmissionPorts(
     records: submissions,
     search: createSubmissionSearchRepository(executor),
     legalHolds: submissions,
+    // `C-014` / `FEAT-015`: publication applies the attachment gate and adopts a draft's media in the
+    // same transaction; the domain owns the rule, this only supplies rows and performs the move.
+    attachments: {
+      async listForDraft(draftId) {
+        return attachments.attachments.listForDraft(draftId);
+      },
+      async adoptForSubmission(input) {
+        const adopted = await attachmentRepository.adoptForSubmission(input.draftId, input.submissionId);
+        return adopted.map((row) => row.id);
+      },
+    },
     commitments: submissions,
     idempotency: createSubmissionIdempotencyRepository(executor),
     rateLimits: createSubmissionRateLimits(platform),
