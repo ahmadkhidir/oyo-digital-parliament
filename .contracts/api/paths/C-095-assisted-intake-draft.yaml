@@ -2,7 +2,7 @@
 # HTTP/JSON contract: two Path Items, referenced by api/openapi.yaml.
 
 x-contract-id: "C-095"
-x-contract-status: "frozen"
+x-contract-status: "frozen-revision-1"
 x-contract-entities: ["SubmissionDraft", "Member", "Ward", "Attachment"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Staff session (ward_organiser)"
@@ -638,6 +638,13 @@ paths:
                         type: "object"
                         additionalProperties: true
                         description: "Transport-only; C-001 failure metadata."
+                        properties:
+                          authorisedWardIds:
+                            type: "array"
+                            items:
+                              type: "string"
+                              pattern: "^wrd_[0-9A-Z]{4,26}$"
+                            description: "Optional; present on an authorisation refusal for a ward (`POLICY_VIOLATION` `WARD_NOT_AUTHORISED`); opaque `wrd_` identifiers naming the wards the caller may act on (`StaffUser.authorisedWardIds`, `C-001`); `[]` when the caller holds no ward; no ward name or personal data. Transport-only; C-001 failure metadata."
                     required:
                       - "code"
                 required:
