@@ -2,7 +2,7 @@
 # HTTP/JSON contract: two Path Items, referenced by api/openapi.yaml.
 
 x-contract-id: "C-095"
-x-contract-status: "frozen-revision-2"
+x-contract-status: "frozen-revision-3"
 x-contract-entities: ["SubmissionDraft", "Member", "Ward", "Attachment"]
 x-contract-surface: "route-handler"
 x-contract-auth: "Staff session (ward_organiser)"
@@ -21,13 +21,13 @@ paths:
           **Auth:** Staff session (ward_organiser)
           **Surface:** Route handler `POST /api/admin/intake/drafts`
           **Spec anchors:** FEAT-004, FEAT-015, NFR-008, NFR-027, `screens/14-assisted-intake.md`
-          **Authority:** Creates the private SubmissionDraft an assisted intake needs before a capture can be uploaded, or returns the live draft the same intake item already holds. The draft is attributed to the resident's Member when one exists or can be created: when `resident.memberId` names an account the draft is linked to it; when `resident.memberId` is null and a valid `resident.telephoneNumber` already belongs to an account the draft is linked to that one account, never a second; and when no member can be established — `resident.memberId` null and no valid `resident.telephoneNumber` given — the reservation is a member-less draft: no member is created, `draft.authorId` is absent, every captured detail is kept, the draft is `status:"draft"` and unpublished, nothing is published from it until a member is created and linked, and `C-058` still requires a valid number + in-band age + separate consent before publication. When a member is created it is an organiser-attested Member in the Registered state exactly as `C-058` creates one, with `verificationMethod:"organiser_attestation"`, the organiser in `attestedById` and `attestedAt` set, carrying the resident's real `resident.declaredAge`, created only when a valid telephone number, a real in-band `resident.declaredAge` (integer 18-35, required to create a member, never inferred, estimated, defaulted or invented) and separate consent are recorded, so `C-058` attaches to that same Member rather than creating a second account; no member record carries a fabricated age, and no member is created when a real in-band age cannot be captured. The draft is created `status:"draft"` with `wardStatus:"resolved"` for the organiser's ward. The intake screen calls it only after the consent statement has been read and the resident agreed; the assisted-recording consent itself is recorded by `C-058` before publication, and a draft with no recorded consent never publishes. The organiser is recorded as `recorderId`; the draft is owned by that organiser and reachable only through a staff session that holds its ward. The submission published from the draft keeps the Member as author and the organiser as recorder.
+          **Authority:** Creates the private SubmissionDraft an assisted intake needs before a capture can be uploaded, or returns the live draft the same intake item already holds. The draft is attributed to the resident's Member only when that account already exists: when `resident.memberId` names an account the draft is linked to it; when `resident.memberId` is null and a valid `resident.telephoneNumber` already belongs to an account the draft is linked to that one account, never a second; and when no account can be established - `resident.memberId` null and no valid `resident.telephoneNumber` belongs to an account - the reservation is a member-less draft: `draft.authorId` is absent, every captured detail is kept, the draft is `status:"draft"` and unpublished, and nothing is published from it until a member exists. This interface creates no Member: member creation happens only at publication through `C-058` or its replay through `C-059`, and `C-058` creates the organiser-attested Member in the Registered state exactly as its own contract states, with `verificationMethod:"organiser_attestation"`, the organiser in `attestedById` and `attestedAt` set, carrying the resident's real `resident.declaredAge`, only when a valid telephone number, a real in-band `resident.declaredAge` (integer 18-35, required to create a member, never inferred, estimated, defaulted or invented) and separate consent are recorded. A `resident.memberId` or number that already belongs to an account links that account rather than creating a second; no member record carries a fabricated age, and no member is created when a real in-band age cannot be captured. The draft is created `status:"draft"` with `wardStatus:"resolved"` for the organiser's ward. The intake screen calls it only after the consent statement has been read and the resident agreed; the assisted-recording consent itself is recorded by `C-058` before publication, and a draft with no recorded consent never publishes. The organiser is recorded as `recorderId`; the draft is owned by that organiser and reachable only through a staff session that holds its ward. The submission published from the draft keeps the Member as author and the organiser as recorder.
 
           The draft is private: it never appears on the public record, in search, or in any read other than the organiser's own intake screen, no public reference is issued for it, and it is addressed only by its `sdr_` identifier. No resident name, telephone number or media content appears in a URL, a cache key, an analytics event or a log. Captures are uploaded against it through `C-094` under the same staff session; the draft's author and ward are the ownership check there. The draft expires thirty days after creation, and a draft past `expiresAt` is unknown to every interface and is discarded with each attachment it holds and each attachment's stored media and derived variants, on the rule `C-013` states for a discard. Discarding the draft never deletes the resident's account.
 
           The call is idempotent on the intake item: the same `clientRecordId` returns the live draft with `meta.idempotentReplay:true` and never creates a second draft, so a retried or replayed reconnect leaves one draft per resident. The same `clientRecordId` carrying different resident details is refused rather than answered with the earlier draft, because it names a different person. A draft that has expired or been discarded is not returned; the intake is recorded again only under a new `clientRecordId`.
 
-          `VALIDATION_FAILED` with `fields` for `clientRecordId` (`REQUIRED`), `wardId` (`REQUIRED`), `resident.fullName` (`REQUIRED`, `TOO_LONG` at 160), `resident.telephoneNumber` (`PATTERN_MISMATCH` outside E.164 when present; not required, because a member-less draft is allowed), `resident.displayName` (`REQUIRED`, `TOO_LONG` at 60), `resident.locale` (`ENUM_MISMATCH`), `resident.declaredAge` (`REQUIRED`, `OUT_OF_BAND` for outside 18-35; integer 18-35, the real age the resident declared, never inferred, estimated, defaulted or invented) when a member is created, and `UNKNOWN_FIELD` for any other key. `POLICY_VIOLATION` with `cause:"WARD_NOT_AUTHORISED"` (the correct organiser's ward is named in `meta.authorisedWardIds`). `NOT_FOUND` when `resident.memberId` or `wardId` does not exist. `CONFLICT_ALREADY_DECIDED` with `cause:"DUPLICATE_CLIENT_RECORD_ID"` when the item already holds a draft for a different resident. `UNAUTHENTICATED`, `FORBIDDEN_ROLE`, `RATE_LIMITED` and `SERVICE_DEGRADED` with `cause:"PRIMARY_WRITE_UNAVAILABLE"`, which leaves the intake queued on the device and retried with the same `clientRecordId`.
+          `VALIDATION_FAILED` with `fields` for `clientRecordId` (`REQUIRED`), `wardId` (`REQUIRED`), `resident.fullName` (`REQUIRED`, `TOO_LONG` at 160), `resident.telephoneNumber` (`PATTERN_MISMATCH` outside E.164 when present; not required, because a member-less draft is allowed), `resident.displayName` (`REQUIRED`, `TOO_LONG` at 60), `resident.locale` (`ENUM_MISMATCH`), and `resident.declaredAge` (`OUT_OF_BAND` outside 18-35 when present; integer 18-35, the real age the resident declared, never inferred, estimated, defaulted or invented; not required here because this interface creates no Member, while `C-058` requires it to create one). A key this interface does not declare is ignored rather than refused. `POLICY_VIOLATION` with `cause:"WARD_NOT_AUTHORISED"` (the correct organiser's ward is named in `meta.authorisedWardIds`). `NOT_FOUND` when `resident.memberId` or `wardId` does not exist. `CONFLICT_ALREADY_DECIDED` with `cause:"DUPLICATE_CLIENT_RECORD_ID"` when the item already holds a draft for a different resident. `UNAUTHENTICATED`, `FORBIDDEN_ROLE`, `RATE_LIMITED` and `SERVICE_DEGRADED` with `cause:"PRIMARY_WRITE_UNAVAILABLE"`, which leaves the intake queued on the device and retried with the same `clientRecordId`.
       tags:
         - "staff"
       security:
@@ -74,11 +74,11 @@ paths:
                       anyOf:
                         - $ref: "../../schemas/Member.json#/properties/id"
                         - type: "null"
-                      description: "The resident's existing account; null when the resident has none; when it is null and no valid telephone number is given the reservation is member-less; a valid number that already belongs to an account links that account."
+                      description: "The resident's existing account; null when the resident has none. When it is null and no valid telephone number is given, or the number belongs to no account, the reservation is member-less; a valid number that already belongs to an account links that account."
                     declaredAge:
                       $ref: "../../schemas/Member.json#/properties/declaredAge"
                       type: "integer"
-                      description: "Contract field: the resident's real declared age as captured, integer 18-35; required when a member is created, never inferred, estimated, defaulted or invented; `REQUIRED`/`OUT_OF_BAND` otherwise."
+                      description: "Contract field: the resident's real declared age as captured, integer 18-35 when present; this reservation creates no Member, so it is not required here, but `C-058` requires it to create one. Never inferred, estimated, defaulted or invented; `OUT_OF_BAND` outside 18-35."
                   required:
                     - "fullName"
                     - "displayName"
@@ -148,10 +148,10 @@ paths:
                         properties:
                           created:
                             type: "boolean"
-                            description: "Contract field: whether this call created the organiser-attested account."
+                            description: "Contract field: `false` on every answer; this reservation creates no Member and no account. Member creation happens only at publication (`C-058` or `C-059`)."
                           verificationMethod:
                             $ref: "../../schemas/Member.json#/properties/verificationMethod"
-                        description: "Contract field: how the resident's account came to be, not the whole Member."
+                        description: "Contract field: the resident's linked account as this interface reports it; this call never creates one."
                       resident:
                         type: "object"
                         properties:
@@ -193,7 +193,7 @@ paths:
                         createdAt: "2026-11-19T12:00:00Z"
                         expiresAt: "2026-12-19T12:00:00Z"
                       account:
-                        created: true
+                        created: false
                         verificationMethod: "organiser_attestation"
                       resident:
                         memberId: "mbr_01J9ZJ3M5N7P9Q1R3S5T7V9WXY"
@@ -269,10 +269,10 @@ paths:
                         properties:
                           created:
                             type: "boolean"
-                            description: "Contract field: false on a resume, because this call created nothing."
+                            description: "Contract field: `false` on every answer; a resume creates nothing, and this interface never creates a Member."
                           verificationMethod:
                             $ref: "../../schemas/Member.json#/properties/verificationMethod"
-                        description: "Contract field: how the resident's account came to be, not the whole Member."
+                        description: "Contract field: the resident's linked account as this interface reports it; this call never creates one."
                       resident:
                         type: "object"
                         properties:
