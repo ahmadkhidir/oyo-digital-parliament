@@ -19,8 +19,6 @@ import { getStaffAdminDependencies } from '../../../../lib/staff-session/deps';
 import { resolveLocale } from '../../../../lib/i18n/locale';
 import { buildIntakePorts, type RecordAssistedIntakeInput, type RecordAssistedIntakeResult } from '../../../../lib/intake';
 
-const INTAKE_PATH = '/admin/intake';
-
 /** Builds the `C-058` caller from a satisfied ward-organiser session. */
 async function intakeCaller(correlationId: string) {
   const access = await readStaffAccess();
@@ -115,6 +113,3 @@ class Refused {
     this.result = result;
   }
 }
-
-/** Re-exported path constant for the screen. */
-export const INTAKE_SCREEN_PATH = INTAKE_PATH;

@@ -51,6 +51,29 @@ type IntakeOutcome =
   | { readonly ok: true; readonly data: { readonly held?: boolean; readonly referenceSlip?: { readonly reference: string; readonly wardName: string }; readonly submissionDraft?: { readonly heldReason: string }; readonly submission?: { readonly reference: string } } }
   | { readonly ok: false; readonly code: string; readonly cause: string; readonly message: string; readonly fields: Readonly<Record<string, string>> };
 
+/**
+ * Reads a resident-stated whole-number age in the 18-to-35 band; `null` when not captured.
+ *
+ * The real age the resident declared is required, never inferred, estimated, defaulted or invented
+ * (`FEAT-004`, `C-058`, screen 14).
+ */
+function readDeclaredAge(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return null;
+  if (!/^[0-9]+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  if (!Number.isInteger(value) || value < 18 || value > 35) return null;
+  return value;
+}
+
+/** One item's answer in the `C-059` replay batch. */
+interface ReplayResult {
+  readonly clientRecordId: string;
+  readonly outcome: 'created' | 'replayed' | 'held' | 'rejected';
+  readonly reference?: string | null;
+  readonly heldReason?: string;
+}
+
 let clientCounter = 0;
 
 /** Renders screen 14. */
@@ -92,6 +115,7 @@ export function IntakeScreen({ messages, locale, organiser, initialOffline }: In
   const [error, setError] = useState<string | null>(null);
   const [queuedCount, setQueuedCount] = useState(0);
   const consentRef = useRef<HTMLInputElement>(null);
+  const replayInFlight = useRef(false);
 
   useEffect(() => {
     const sync = () => { setOnline(isOnline()); setQueuedCount(readQueue().length); };
@@ -101,17 +125,7 @@ export function IntakeScreen({ messages, locale, organiser, initialOffline }: In
     return () => { globalThis.removeEventListener?.('online', sync); globalThis.removeEventListener?.('offline', sync); };
   }, []);
 
-  /** Reads a resident-stated whole-number age in the 18-to-35 band; `null` when not captured. Never inferred or invented (`FEAT-004`, screen 14). */
-function readDeclaredAge(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (trimmed.length === 0) return null;
-  if (!/^[0-9]+$/.test(trimmed)) return null;
-  const value = Number(trimmed);
-  if (!Number.isInteger(value) || value < 18 || value > 35) return null;
-  return value;
-}
-
-/** Reserve a `C-095` draft before any capture uploads (only after consent read + agreed). */
+  /** Reserve a `C-095` draft before any capture uploads (only after consent read + agreed). */
   const reserveDraft = useCallback(async (): Promise<string | null> => {
     if (!consentGranted || wardId.length === 0) return null;
     clientCounter += 1;
@@ -268,9 +282,10 @@ function readDeclaredAge(raw: string): number | null {
   };
 
   /** Replays the local queue once (`C-059`); idempotent on clientRecordId. */
-  const replayQueued = async () => {
+  const replayQueued = useCallback(async () => {
     const items = readQueue();
-    if (items.length === 0 || !online) return;
+    if (items.length === 0 || !isOnline() || replayInFlight.current) return;
+    replayInFlight.current = true;
     try {
       const res = await fetch('/api/admin/intake/replay', {
         method: 'POST',
@@ -278,15 +293,28 @@ function readDeclaredAge(raw: string): number | null {
         body: JSON.stringify({ batchId: `batch-${Date.now()}`, items: items.map((q) => ({ ...q.payload as object, clientRecordId: q.clientRecordId, submittedAt: q.submittedAt })) }),
       });
       const data = await res.json();
-      const results: Array<{ clientRecordId: string; outcome: string }> = data?.data?.results ?? [];
-      for (const r of results) {
-        if (r.outcome === 'created' || r.outcome === 'replayed') dequeue(r.clientRecordId);
-      }
+      const results: readonly ReplayResult[] = data?.data?.results ?? [];
+      const replayed = results.filter((r) => r.outcome === 'created' || r.outcome === 'replayed');
+      for (const r of replayed) dequeue(r.clientRecordId);
       setQueuedCount(readQueue().length);
-    } catch { /* still offline; keep queued */ }
-  };
+      // Replace the queued notice with what the replay actually recorded, so the organiser can write
+      // the resident's reference slip (`C-059`, screen 14). A held item keeps its queued draft.
+      const recorded = replayed.filter((r) => typeof r.reference === 'string' && r.reference.length > 0).at(-1);
+      const held = results.filter((r) => r.outcome === 'held').at(-1);
+      if (recorded?.reference !== undefined && recorded.reference !== null) {
+        setError(null);
+        setOutcome({ ok: true, data: { referenceSlip: { reference: recorded.reference, wardName: organiser.wardName ?? t.wardUnknown } } });
+      } else if (held !== undefined) {
+        setError(null);
+        setOutcome({ ok: true, data: { held: true, submissionDraft: { heldReason: held.heldReason ?? t.heldBody } } });
+      }
+    } catch { /* still offline; keep queued */ } finally {
+      replayInFlight.current = false;
+    }
+  }, [organiser.wardName, t.heldBody, t.wardUnknown]);
 
-  // replay once when connectivity returns (`C-059`)\n  useEffect(() => { if (online) void replayQueued(); }, [online]);
+  // Replay once when connectivity returns (`C-059`); the guard keeps a second signal from duplicating.
+  useEffect(() => { if (online) void replayQueued(); }, [online, replayQueued]);
 
   const consentStatement = t.consentStatement;
 
