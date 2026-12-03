@@ -130,6 +130,10 @@ function ports(overrides: Partial<MediaProcessPorts> = {}): {
 
   const base: MediaProcessPorts = {
     attachments: attachments.repo,
+    async recordProcessed(id, media, scanState) {
+      await attachments.repo.advanceProcessing(id, 'processed', media);
+      await attachments.repo.recordScan(id, scanState);
+    },
     runs: ledger,
     stagedStorage: staged,
     mediaStorage,
@@ -248,6 +252,29 @@ describe('runMediaProcess (C-096)', () => {
     expect(blob.toLowerCase()).not.toContain('.png');
     expect(blob).not.toContain('media-staging');
     expect(blob).not.toContain('sha256');
+  });
+
+  it('writes the terminal processed row and its scan result through one port call (C-096 rev-2)', async () => {
+    const recorded: { id: string; scanState: string }[] = [];
+    const p = ports({
+      scanner: CLEAN_SCANNER,
+      async recordProcessed(id, _media, scanState) {
+        recorded.push({ id, scanState });
+      },
+    });
+    await stage(p);
+    const result = await runMediaProcess(request(), CONTEXT, p.ports);
+    expect(result.kind).toBe('completed');
+
+    // One delegated write: the job never persists `processed` and the scan result separately.
+    expect(recorded).toEqual([{ id: ATT, scanState: 'clean' }]);
+    const separateTerminalWrites = p.attachments.calls.filter(
+      (call) =>
+        (call.op === 'advanceProcessing' &&
+          (call.arg as { state?: string } | undefined)?.state === 'processed') ||
+        call.op === 'recordScan',
+    );
+    expect(separateTerminalWrites).toEqual([]);
   });
 
   it('held: processed + held, match_class known_illegal_imagery, one media.scan_held + EVT-050, submissionHeld, never publishes, variants private', async () => {
