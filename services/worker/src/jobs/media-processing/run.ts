@@ -661,6 +661,10 @@ export async function runMediaProcess(
       await advanceProcessed(ports, request.attachmentId, finishedAt, stored);
       await recordScan(ports, request.attachmentId, 'held');
 
+      // A held item is terminal: its processed variants are stored and the staged original is never
+      // retained (`C-096`), exactly as on the clean path. It stays private and unpublishable.
+      await deleteStaged(ports, stagedStorageReference);
+
       const parentRef = parentReferenceOf(attachment);
       await appendMediaAudit(
         context,
