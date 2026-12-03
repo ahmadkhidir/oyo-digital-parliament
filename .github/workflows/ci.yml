@@ -234,6 +234,14 @@ jobs:
         run: pnpm build
       - name: Boot the built application and the worker
         run: node scripts/verify/boot-check.mjs
+      # The boot check starts `next start` from the workspace, which does not prove the standalone
+      # bundle carries what the deployment resolves at run time. These two steps load sharp's native
+      # binding and the pinned ffmpeg/ffprobe from inside the bundle, then process one image and one
+      # short video through them (FEAT-015, NFR-017).
+      - name: Verify the standalone bundle carries its media binaries
+        run: node scripts/verify/media-binaries.mjs
+      - name: Process one image and one short video from the built bundle
+        run: node scripts/verify/media-check.mjs
       - name: Stop the disposable services
         if: always()
         run: node scripts/dev/services.mjs down
