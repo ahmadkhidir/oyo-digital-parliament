@@ -14,7 +14,11 @@ import {
   type SubmissionHarness,
 } from '../fakes.ts';
 import { ledgerOutcomeLabel } from '../../reporting/policies.ts';
+import { fakeAttachmentRecord } from '../../attachment/fakes.ts';
+import type { AttachmentRecord } from '../../attachment/entities.ts';
+import { LEGAL_NAMED_ENTITY_REASON, LEGAL_SCAN_HELD_REASON } from '../../legal/policies.ts';
 import type { SubmissionCaller } from '../entities.ts';
+import type { SubmissionAttachmentPort, SubmissionPorts } from '../ports.ts';
 
 const caller: SubmissionCaller = {
   kind: 'member',
@@ -395,5 +399,153 @@ describe('publishSubmission', () => {
       code: 'UNAUTHENTICATED',
       meta: { recoveryPath: '/sign-in' },
     });
+  });
+});
+
+// `C-014`, `FEAT-015`: the attachment gate and scan-held path live in publication itself (`C-058`).
+
+const DRAFT_ID = 'sdr_DRAFT1';
+const ATTACHMENT_ID = 'att_AAAA1';
+const draftAuthor = { kind: 'draft' as const, draftId: DRAFT_ID, authorId: member.id, status: 'draft' as const };
+
+function heldAttachment(overrides: Partial<Parameters<typeof fakeAttachmentRecord>[0]> = {}): AttachmentRecord {
+  return fakeAttachmentRecord({
+    id: ATTACHMENT_ID,
+    parent: draftAuthor,
+    altText: 'A flooded road in Agbowo',
+    scanState: 'clean',
+    ...overrides,
+  });
+}
+
+interface AttachmentRig {
+  readonly ports: SubmissionPorts;
+  readonly adopted: { draftId: string; submissionId: string }[];
+  readonly openedLegal: { reason: string; publicNote: string; submissionId: string }[];
+}
+
+/** A submission harness whose draft holds `held`, with an attachment port and a captured legal case. */
+function attachmentRig(held: readonly AttachmentRecord[], fakes: SubmissionHarness): AttachmentRig {
+  const adopted: { draftId: string; submissionId: string }[] = [];
+  const openedLegal: { reason: string; publicNote: string; submissionId: string }[] = [];
+  const attachments: SubmissionAttachmentPort = {
+    async listForDraft(draftId) {
+      return held.filter((row) => row.parent.kind === 'draft' && row.parent.draftId === draftId);
+    },
+    async adoptForSubmission(input) {
+      adopted.push({ draftId: input.draftId, submissionId: input.submissionId });
+      return held.map((row) => row.attachment.id);
+    },
+  };
+  const ports: SubmissionPorts = {
+    ...fakes.ports,
+    attachments,
+    legalHolds: {
+      async findOpenForSubmission() {
+        return null;
+      },
+      async openForDeclaration(input) {
+        openedLegal.push({ reason: input.reason, publicNote: input.publicNote, submissionId: input.submissionId });
+        return input.reviewId;
+      },
+    },
+  };
+  return { ports, adopted, openedLegal };
+}
+
+describe('publishSubmission attachment gate (C-014, FEAT-015)', () => {
+  const base = {
+    type: 'issue',
+    body: proposal.body,
+    pillar: proposal.pillar,
+    locationText: proposal.locationText,
+    locationScope: proposal.locationScope,
+    containsNamedEntity: false,
+    draftId: DRAFT_ID,
+  };
+
+  it('refuses an undescribed attachment and publishes nothing', async () => {
+    const fakes = harness({ drafts: [fakeDraft({ id: DRAFT_ID, authorId: member.id })] });
+    const { attachment } = heldAttachment();
+    const undescribed = { ...attachment };
+    delete undescribed.altText;
+    const rig = attachmentRig([{ ...heldAttachment(), attachment: undescribed }], fakes);
+    const result = await publishSubmission(caller, rig.ports, { ...base, attachmentIds: [ATTACHMENT_ID] });
+    expect(result).toMatchObject({ ok: false, code: 'VALIDATION_FAILED', fields: { 'attachments[0].altText': 'REQUIRED' } });
+    expect(fakes.submissions).toHaveLength(0);
+    expect(rig.adopted).toHaveLength(0);
+  });
+
+  it('refuses an unprocessed attachment', async () => {
+    const fakes = harness({ drafts: [fakeDraft({ id: DRAFT_ID, authorId: member.id })] });
+    const rig = attachmentRig([heldAttachment({ processingState: 'processing' })], fakes);
+    const result = await publishSubmission(caller, rig.ports, { ...base, attachmentIds: [ATTACHMENT_ID] });
+    expect(result).toMatchObject({ ok: false, code: 'POLICY_VIOLATION', cause: 'ATTACHMENT_PROCESSING' });
+    expect(fakes.submissions).toHaveLength(0);
+  });
+
+  it('refuses an unscanned attachment', async () => {
+    const fakes = harness({ drafts: [fakeDraft({ id: DRAFT_ID, authorId: member.id })] });
+    const rig = attachmentRig([heldAttachment({ scanState: 'pending' })], fakes);
+    const result = await publishSubmission(caller, rig.ports, { ...base, attachmentIds: [ATTACHMENT_ID] });
+    expect(result).toMatchObject({ ok: false, code: 'POLICY_VIOLATION', cause: 'ATTACHMENT_SCAN_PENDING' });
+    expect(fakes.submissions).toHaveLength(0);
+  });
+
+  it('refuses an attachment the request omits', async () => {
+    const fakes = harness({ drafts: [fakeDraft({ id: DRAFT_ID, authorId: member.id })] });
+    const rig = attachmentRig([heldAttachment()], fakes);
+    const result = await publishSubmission(caller, rig.ports, { ...base, attachmentIds: [] });
+    expect(result).toMatchObject({ ok: false, code: 'POLICY_VIOLATION', cause: 'ATTACHMENT_OMITTED' });
+    expect(fakes.submissions).toHaveLength(0);
+  });
+
+  it('refuses an attachment that is not held by this draft', async () => {
+    const fakes = harness({ drafts: [fakeDraft({ id: DRAFT_ID, authorId: member.id })] });
+    const rig = attachmentRig([heldAttachment()], fakes);
+    const result = await publishSubmission(caller, rig.ports, { ...base, attachmentIds: ['att_BBBB2'] });
+    expect(result).toMatchObject({ ok: false, code: 'POLICY_VIOLATION', cause: 'ATTACHMENT_NOT_OWNED' });
+    expect(fakes.submissions).toHaveLength(0);
+  });
+
+  it('adopts the draft media into the submission in the same transaction and discards the draft', async () => {
+    const fakes = harness({ drafts: [fakeDraft({ id: DRAFT_ID, authorId: member.id })] });
+    const rig = attachmentRig([heldAttachment()], fakes);
+    const result = await publishSubmission(caller, rig.ports, { ...base, attachmentIds: [ATTACHMENT_ID] });
+    expect(result).toMatchObject({ ok: true, submission: { status: 'awaiting_decision' } });
+    if (!result.ok || result.queued === true) throw new Error('expected a publication');
+    expect(rig.adopted).toEqual([{ draftId: DRAFT_ID, submissionId: result.submission.id }]);
+    expect(fakes.drafts.find((draft) => draft.id === DRAFT_ID)).toBeUndefined();
+  });
+
+  it('a scan-held attachment creates a withheld submission on its own scan-held path, containsNamedEntity untouched', async () => {
+    const fakes = harness({ drafts: [fakeDraft({ id: DRAFT_ID, authorId: member.id })] });
+    const rig = attachmentRig([heldAttachment({ scanState: 'held' })], fakes);
+    const result = await publishSubmission(caller, rig.ports, { ...base, attachmentIds: [ATTACHMENT_ID] });
+    expect(result).toMatchObject({ ok: true, submission: { status: 'withheld', ledgerEligible: true } });
+    if (!result.ok || result.queued === true) throw new Error('expected a publication');
+    expect(result.submission.legalReviewId).toBeDefined();
+    const submission = fakes.submissions.find((row) => row.id === result.submission.id);
+    expect(submission?.containsNamedEntity).toBe(false);
+    expect(submission?.status).toBe('withheld');
+    // the scan-held case carries its own accurate reason, not an author named-entity declaration
+    expect(rig.openedLegal).toHaveLength(1);
+    expect(rig.openedLegal[0]?.reason).toBe(LEGAL_SCAN_HELD_REASON);
+    expect(rig.openedLegal[0]?.reason).not.toBe(LEGAL_NAMED_ENTITY_REASON);
+    // the scan-held media is still adopted; nothing stays public before a reviewer decides
+    expect(rig.adopted).toEqual([{ draftId: DRAFT_ID, submissionId: result.submission.id }]);
+    expect(fakes.indexed).not.toContain(result.submission.id);
+  });
+
+  it('the named-entity path is untouched: containsNamedEntity opens its own named-entity case', async () => {
+    const fakes = harness();
+    const rig = attachmentRig([], fakes);
+    const result = await publishSubmission(caller, rig.ports, { ...proposal, containsNamedEntity: true });
+    expect(result).toMatchObject({ ok: true, submission: { status: 'withheld' } });
+    if (!result.ok || result.queued === true) throw new Error('expected a publication');
+    const submission = fakes.submissions.find((row) => row.id === result.submission.id);
+    expect(submission?.containsNamedEntity).toBe(true);
+    expect(rig.openedLegal).toHaveLength(1);
+    expect(rig.openedLegal[0]?.reason).toBe(LEGAL_NAMED_ENTITY_REASON);
   });
 });

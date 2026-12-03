@@ -37,6 +37,19 @@ import {
   readSubmissionType,
   toIsoSeconds,
 } from '../policies.ts';
+import {
+  attachmentPublicationGate,
+  gateItemsOf,
+  isAttachmentId,
+  type AttachmentGateRefused,
+} from '../../attachment/policies.ts';
+import type { AttachmentRecord } from '../../attachment/entities.ts';
+import {
+  LEGAL_HELD_NOTE,
+  LEGAL_NAMED_ENTITY_REASON,
+  LEGAL_SCAN_HELD_NOTE,
+  LEGAL_SCAN_HELD_REASON,
+} from '../../legal/policies.ts';
 import type { NewSubmission, SubmissionPorts } from '../ports.ts';
 import type { CacheFamily } from '../../ports/cache.ts';
 import {
@@ -69,6 +82,12 @@ export interface PublishSubmissionInput {
    * store could not take the write.
    */
   readonly clientSubmittedAt?: string | null;
+  /**
+   * `C-014` ordered attachment identifiers. Absent, every attachment the draft holds is taken (the
+   * shipped form names them by holding them); an explicit list is checked strictly - one held but not
+   * named is `ATTACHMENT_OMITTED`, one named but not held is `ATTACHMENT_NOT_OWNED`.
+   */
+  readonly attachmentIds?: readonly string[] | null;
   /** The transport's `Idempotency-Key` (`C-001`). */
   readonly idempotencyKey?: string;
 }
@@ -308,13 +327,58 @@ export async function publishSubmission(
     }
   }
 
+  // `C-014` / `FEAT-015`: every attachment named in the request is checked against the draft before
+  // the submission is created. An undescribed, unprocessed, unscanned or omitted attachment refuses
+  // the publication and the draft keeps everything already written; a scan match takes a scan-held
+  // path rather than being forced through `containsNamedEntity`.
+  let scanHeld = false;
+  if (deps.attachments !== undefined && draftId !== null) {
+    let held: readonly AttachmentRecord[];
+    try {
+      held = await deps.attachments.listForDraft(draftId);
+    } catch {
+      return fail(
+        submissionFailure(
+          'SERVICE_DEGRADED',
+          'ATTACHMENT_STORE_UNAVAILABLE',
+          'Your attachments could not be read, so nothing was published.',
+        ),
+      );
+    }
+    const requested = readAttachmentIds(input.attachmentIds);
+    if (!requested.ok) {
+      return fail(
+        submissionFailure(
+          'VALIDATION_FAILED',
+          'SUBMISSION_PUBLICATION_INVALID',
+          'Check the highlighted fields before publishing.',
+          { attachmentIds: 'PATTERN_MISMATCH' },
+        ),
+      );
+    }
+    const requestedIds = requested.value ?? held.map((row) => row.attachment.id);
+    const gate = attachmentPublicationGate({
+      draftId,
+      heldByDraft: gateItemsOf(held.map((row) => ({ ...row, draftId: row.attachment.draftId ?? draftId }))),
+      named: gateItemsOf(held.map((row) => ({ ...row, draftId: row.attachment.draftId ?? draftId }))),
+      requestedIds,
+    });
+    if (!gate.ok) return fail(attachmentGateRefusal(gate));
+    scanHeld = gate.release.publication === 'withheld';
+  }
+
   const now = toIsoSeconds(deps.clock.now());
   const submittedAt = readClientSubmittedAt(input.clientSubmittedAt) ?? now;
   const containsNamedEntity = readContainsNamedEntity(input.containsNamedEntity).ok
     ? (input.containsNamedEntity ?? false)
     : false;
   const locationScope = input.locationScope as LocationScope;
-  const status = initialSubmissionStatus({ containsNamedEntity, locationScope });
+  // `C-014` `FEAT-015`: a scan match holds the whole submission on its own scan-held path. It is
+  // never folded into `containsNamedEntity`, so no false named-entity declaration is recorded, and it
+  // is not the named-entity legal case either; the two holds differ in the case's reason.
+  const status: SubmissionStatus = scanHeld
+    ? 'withheld'
+    : initialSubmissionStatus({ containsNamedEntity, locationScope });
   const similarChoice = readSimilarSubmissionChoice(input.similarSubmissionChoice);
 
   const fingerprint = fingerprintOf([
@@ -329,6 +393,9 @@ export async function publishSubmission(
     input.containsNamedEntity,
     input.similarSubmissionChoice,
     input.clientSubmittedAt,
+    input.attachmentIds === undefined || input.attachmentIds === null
+      ? null
+      : [...input.attachmentIds].join(','),
   ]);
   if (input.idempotencyKey !== undefined) {
     const replay = await lookupReplay(
@@ -368,19 +435,26 @@ export async function publishSubmission(
   try {
     submission = await deps.submissions.create(candidate);
     if (status === 'withheld') {
+      // `C-014`, `C-054`: a withheld record carries its legal case. A scan-held publication opens its
+      // own case with the scan-held reason; it never claims an author declared a named entity, and no
+      // person opened it. The note is procedural and says what is happening, not who is involved
+      // (`C-023`); a named-entity case keeps its existing reason.
       legalReviewId = await deps.legalHolds.openForDeclaration({
         reviewId: deps.identifiers.next('lrv'),
         submissionId: submission.id,
         requestedById: member.id,
-        reason: 'AUTHOR_DECLARED_NAMED_ENTITY',
-        // `C-023`: a withheld record returns its legal note with no body text. The note is
-        // procedural and says what is happening, not who is involved.
-        publicNote: 'This submission is held for legal review before it is published.',
+        reason: scanHeld ? LEGAL_SCAN_HELD_REASON : LEGAL_NAMED_ENTITY_REASON,
+        publicNote: scanHeld ? LEGAL_SCAN_HELD_NOTE : LEGAL_HELD_NOTE,
         requestedAt: submittedAt,
       });
     }
     if (status === 'awaiting_decision') {
       await deps.search.indexPublished(submission, now);
+    }
+    if (deps.attachments !== undefined && draftId !== null) {
+      // `C-014`, `C-058`: the draft's media moves to the submission in the same transaction, before
+      // the draft is discarded; the one permitted parent change.
+      await deps.attachments.adoptForSubmission({ draftId, submissionId: submission.id });
     }
     if (draftId !== null) {
       await deps.drafts.discard(draftId);
@@ -507,6 +581,39 @@ export function readPublicationFields(
   }
 
   return fields;
+}
+
+/**
+ * Reads `C-014` `attachmentIds`. `null` value means the field was not supplied; an explicit list must
+ * be an ordered array of `att_` identifiers (`C-001`), or `{ok:false}`.
+ */
+function readAttachmentIds(
+  value: unknown,
+): { readonly ok: true; readonly value: readonly string[] | null } | { readonly ok: false } {
+  if (value === undefined || value === null) return { ok: true, value: null };
+  if (!Array.isArray(value)) return { ok: false };
+  for (const id of value as readonly unknown[]) {
+    if (!isAttachmentId(id)) return { ok: false };
+  }
+  return { ok: true, value: [...(value as readonly string[])] };
+}
+
+/** Maps a refused attachment gate onto the `C-014` `C-001` shape (`VALIDATION_FAILED` / `POLICY_VIOLATION`). */
+function attachmentGateRefusal(gate: AttachmentGateRefused): SubmissionFailure {
+  if (gate.causes.length > 0) {
+    return submissionFailure(
+      'POLICY_VIOLATION',
+      gate.causes[0]?.cause ?? 'ATTACHMENT_REFUSED',
+      'An attachment stops this publication.',
+      gate.fields,
+    );
+  }
+  return submissionFailure(
+    'VALIDATION_FAILED',
+    'SUBMISSION_PUBLICATION_INVALID',
+    'Check the highlighted fields before publishing.',
+    gate.fields,
+  );
 }
 
 /** Reads a `C-001` instant; `null` when it is not one. */
