@@ -197,6 +197,21 @@ export async function similarSuggestionsEnabled(database: DatabaseHandle): Promi
   );
 }
 
+/**
+ * Whether evidence attachments may be accepted (`C-069`, `C-094`, `release.md`).
+ *
+ * The upload route consults this before it reads or stages a byte, so turning the flag off refuses a
+ * new attachment instead of accepting one the record cannot publish. A store that cannot answer reads
+ * as off, which stops acceptance rather than running the capability unauthorised. Existing media is
+ * untouched: the read path never consults this flag.
+ */
+export async function evidenceAttachmentsEnabled(database: DatabaseHandle): Promise<boolean> {
+  return isFeatureFlagEnabled(
+    { flags: createFeatureFlagRepository(database.db) },
+    'evidence_attachments',
+  );
+}
+
 /** The durable queue `C-001` promises but the record does not model yet (#228). */
 const QUEUE_REFUSAL = {
   async enqueue(): Promise<never> {

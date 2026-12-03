@@ -14,18 +14,19 @@
  * bar for that capability, and the operator panel states the threshold when no run has passed yet.
  */
 
-/** The seven flags `release.md` declares, in the order that file lists them. */
+/** The eight flags `release.md` declares, in the order that file lists them. */
 export const FEATURE_FLAG_NAMES = [
   'ward_candidate_suggestions',
   'similar_submission_suggestions',
   'moderation_routing',
   'assisted_intake',
+  'evidence_attachments',
   'budget_line_extraction',
   'report_card_workbench',
   'session_reservations',
 ] as const;
 
-/** One of the seven release flags. A name is never reused for a different flag. */
+/** One of the eight release flags. A name is never reused for a different flag. */
 export type FeatureFlagName = (typeof FEATURE_FLAG_NAMES)[number];
 
 /** The four model capabilities a flag may gate (`schema.md` FeatureFlag `capability`). */
@@ -53,8 +54,9 @@ export interface FeatureFlagDeclaration {
 /**
  * Every flag's declaration.
  *
- * The four model flags each gate one capability; `assisted_intake`, `report_card_workbench` and
- * `session_reservations` gate none, so they are shown with their state and their fallback only.
+ * The four model flags each gate one capability; `assisted_intake`, `evidence_attachments`,
+ * `report_card_workbench` and `session_reservations` gate none, so they are shown with their state and
+ * their fallback only.
  */
 export const FEATURE_FLAG_DECLARATIONS: Readonly<Record<FeatureFlagName, FeatureFlagDeclaration>> =
   {
@@ -73,6 +75,11 @@ export const FEATURE_FLAG_DECLARATIONS: Readonly<Record<FeatureFlagName, Feature
     assisted_intake: {
       capability: null,
       fallback: 'Intake stops; residents register themselves',
+    },
+    evidence_attachments: {
+      capability: null,
+      fallback:
+        'Attachments stop being accepted and no unscanned media publishes; existing media stays with its submission',
     },
     budget_line_extraction: {
       capability: 'budget_line_extraction',

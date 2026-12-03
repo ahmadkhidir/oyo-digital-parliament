@@ -1,7 +1,7 @@
 /**
  * The flag rules (`C-069`, `release.md`, `nfr.md` `NFR-050` to `NFR-053`).
  *
- * Each test fails when its rule is removed: the seven-flag vocabulary, the operator-only surface, the
+ * Each test fails when its rule is removed: the eight-flag vocabulary, the operator-only surface, the
  * pass-at-the-bar authorisation, and the bar each refusal reports.
  */
 import { describe, expect, it } from 'vitest';
@@ -54,16 +54,16 @@ function evaluation(
   };
 }
 
-describe('the seven release flags', () => {
+describe('the eight release flags', () => {
   it('names exactly the flags release.md declares, and refuses any other', () => {
-    expect(FEATURE_FLAG_NAMES).toHaveLength(7);
+    expect(FEATURE_FLAG_NAMES).toHaveLength(8);
     for (const name of FEATURE_FLAG_NAMES) expect(isFeatureFlagName(name)).toBe(true);
     expect(isFeatureFlagName('similar_submission')).toBe(false);
     expect(isFeatureFlagName('')).toBe(false);
     expect(isFeatureFlagName(undefined)).toBe(false);
   });
 
-  it('gates four flags on a capability and leaves three with none', () => {
+  it('gates four flags on a capability and leaves four with none', () => {
     const model = FEATURE_FLAG_NAMES.filter((name) => isModelFlag(name));
     expect(model).toEqual([
       'ward_candidate_suggestions',
@@ -72,6 +72,7 @@ describe('the seven release flags', () => {
       'budget_line_extraction',
     ]);
     expect(capabilityOf('assisted_intake')).toBeNull();
+    expect(capabilityOf('evidence_attachments')).toBeNull();
     expect(capabilityOf('report_card_workbench')).toBeNull();
     expect(capabilityOf('session_reservations')).toBeNull();
   });

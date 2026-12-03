@@ -5,7 +5,7 @@
  * Three rules decide the whole surface, and each is a pure function so a second caller cannot state it
  * differently:
  *
- * - **The seven flags, and only those.** A name outside `release.md`'s table is refused rather than
+ * - **The eight flags, and only those.** A name outside `release.md`'s table is refused rather than
  *   created, so a typo cannot become a flag nobody reviews.
  * - **A model flag needs a passing evaluation at the pinned version.** Enabling one without it is a
  *   policy refusal carrying the bar it missed; disabling one never is, because switching a capability
@@ -28,7 +28,7 @@ import {
   type FeatureFlagName,
 } from './entities.ts';
 
-/** Whether a value is one of the seven flags `release.md` declares. */
+/** Whether a value is one of the eight flags `release.md` declares. */
 export function isFeatureFlagName(value: unknown): value is FeatureFlagName {
   return typeof value === 'string' && (FEATURE_FLAG_NAMES as readonly string[]).includes(value);
 }

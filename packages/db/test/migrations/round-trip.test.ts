@@ -21,7 +21,9 @@ import {
   createTestDatabase,
   readDownMigration,
   readMigration,
+  testId,
 } from '../../src/testing/index.ts';
+import { featureFlag } from '../../src/schema/feature-flag.ts';
 
 /** The second migration: the staff credential and the nullable member identifiers. */
 const CREDENTIAL_MIGRATION = '0001_staff_credential_and_nullable_member_identifiers';
@@ -43,6 +45,9 @@ const ATTACHMENT_MIGRATION = '0008_evidence_attachment';
 
 /** The reason category, the reported media and the legal-duty marker (`C-022`, `C-054`, `#415`). */
 const MEDIA_MIGRATION = '0009_legal_review_reason_category_and_media';
+
+/** The eighth release flag: the evidence-attachment gate (`release.md`, `#446`). */
+const ATTACHMENT_FLAG_MIGRATION = '0011_big_miracleman';
 
 describe('initial migration', () => {
   it('builds every table, then drops them all through the down path and builds again', async () => {
@@ -331,6 +336,43 @@ describe('one account per number migration', () => {
           where schemaname = 'public' and indexname = 'member_telephone_live_key'`,
       );
       expect(enforced.rows[0]?.indexdef).toMatch(/unique index/i);
+    } finally {
+      await database.dispose();
+    }
+  });
+});
+
+describe('evidence attachments flag migration', () => {
+  it('adds the flag to the name enum and reverses it', async () => {
+    const database = await createTestDatabase();
+    try {
+      const labels = async (): Promise<readonly string[]> => {
+        const result = await database.pool.query<{ enumlabel: string }>(
+          `select e.enumlabel from pg_enum e
+             join pg_type t on t.oid = e.enumtypid
+            where t.typname = 'feature_flag_name'
+            order by e.enumsortorder`,
+        );
+        return result.rows.map((row) => row.enumlabel);
+      };
+
+      expect(await labels()).toContain('evidence_attachments');
+      await database.db.insert(featureFlag).values({
+        id: testId('flg'),
+        name: 'evidence_attachments',
+        enabled: false,
+      });
+
+      await database.pool.query(await readDownMigration(ATTACHMENT_FLAG_MIGRATION));
+      expect(await labels()).not.toContain('evidence_attachments');
+      const remaining = await database.pool.query(
+        'select 1 from feature_flag where name::text = $1',
+        ['evidence_attachments'],
+      );
+      expect(remaining.rowCount).toBe(0);
+
+      await database.pool.query(await readMigration(ATTACHMENT_FLAG_MIGRATION));
+      expect(await labels()).toContain('evidence_attachments');
     } finally {
       await database.dispose();
     }

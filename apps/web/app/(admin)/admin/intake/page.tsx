@@ -15,6 +15,7 @@ import { resolveLocale } from '../../../../lib/i18n/locale';
 import { readStaffAccess } from '../../../../lib/staff-session/session';
 import { getStaffAdminDependencies } from '../../../../lib/staff-session/deps';
 import { IntakeScreen } from './_shared/intake-screen';
+import { assistedIntakeEnabled } from './_lib/flags';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,23 @@ export default async function AssistedIntakePage() {
   const locale = await resolveLocale();
   const messages = getMessages(locale);
   const dependencies = await getStaffAdminDependencies();
+
+  // `release.md` kill switch: with `assisted_intake` off the route stops. The organiser is otherwise
+  // authorised, so the refusal is stated as the pause it is rather than a role error (`C-069`,
+  // `FEAT-004`).
+  if (!(await assistedIntakeEnabled(dependencies.database))) {
+    return (
+      <div className="mx-auto w-full max-w-2xl">
+        <h1 className="font-display text-display text-text-primary">
+          {messages.intake.disabledHeading}
+        </h1>
+        <p role="alert" className="mt-md text-body text-text-secondary">
+          {messages.intake.disabledBody}
+        </p>
+      </div>
+    );
+  }
+
   const wardNames = createWardRepository(dependencies.database.db);
   const authorisedWardIds = access.staff.authorisedWardIds;
   const wardId = authorisedWardIds[0] ?? null;

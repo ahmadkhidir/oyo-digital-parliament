@@ -1,0 +1,1 @@
+ALTER TYPE "public"."feature_flag_name" ADD VALUE 'evidence_attachments' BEFORE 'budget_line_extraction';

@@ -1,7 +1,7 @@
 /**
  * The release-flag module (`C-069`, `release.md` Rollout Phases & Feature Flags).
  *
- * It owns the seven flags the campaign ships behind, the rule that a model flag may be enabled only on
+ * It owns the eight flags the campaign ships behind, the rule that a model flag may be enabled only on
  * a passing evaluation at its judged bar, the read the suggestion flow makes before it offers a
  * capability, and the operator panel's read. It never stores a flag in a cache, never decides what a
  * capability means, and never names a resident: a flag row holds a staff actor and nothing about a

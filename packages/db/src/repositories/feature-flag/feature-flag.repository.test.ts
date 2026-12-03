@@ -155,25 +155,25 @@ describe('feature flag repository', () => {
 });
 
 describe('the flag seed', () => {
-  it('writes the seven flags off and changes nothing on a second run', async () => {
+  it('writes the eight flags off and changes nothing on a second run', async () => {
     const database = await createTestDatabase();
     try {
       const first = await seedFeatureFlags(database.db);
-      expect(first).toEqual({ inserted: 7, existing: 0 });
+      expect(first).toEqual({ inserted: 8, existing: 0 });
 
       const rows = await createFeatureFlagRepository(database.db).list();
-      expect(rows).toHaveLength(7);
+      expect(rows).toHaveLength(8);
       for (const row of rows) {
         expect(row.enabled).toBe(false);
         expect(row).not.toHaveProperty('lastChangedAt');
       }
 
       const second = await seedFeatureFlags(database.db);
-      expect(second).toEqual({ inserted: 0, existing: 7 });
+      expect(second).toEqual({ inserted: 0, existing: 8 });
       // A seed never rewrites a row an operator changed.
       const similar = rows.find((row) => row.name === 'similar_submission_suggestions');
       expect(similar?.capability).toBe('similar_submission');
-      expect(rows.filter((row) => row.capability === undefined)).toHaveLength(3);
+      expect(rows.filter((row) => row.capability === undefined)).toHaveLength(4);
     } finally {
       await database.dispose();
     }

@@ -909,7 +909,7 @@ export const enNG = {
       flagsEntry: 'Release flags',
       flagsHeading: 'Release flags',
       flagsBody:
-        'The live state of the seven release flags. Turning a capability off is always available, because switching it off is the first response to a quality regression.',
+        'The live state of the eight release flags. Turning a capability off is always available, because switching it off is the first response to a quality regression.',
       flagsLoading: 'Reading the release flags',
       flags: {
         empty: 'No release flag is defined.',
@@ -965,6 +965,7 @@ export const enNG = {
           similar_submission_suggestions: 'Similar submission suggestions',
           moderation_routing: 'Moderation routing',
           assisted_intake: 'Assisted intake',
+          evidence_attachments: 'Evidence attachments',
           budget_line_extraction: 'Budget line extraction',
           report_card_workbench: 'Report card workbench',
           session_reservations: 'Session reservations',
@@ -977,6 +978,8 @@ export const enNG = {
           moderation_routing:
             'Chronological moderation queue; moderators read everything in order.',
           assisted_intake: 'Intake stops; residents register themselves.',
+          evidence_attachments:
+            'Attachments stop being accepted and no unscanned media publishes; existing media stays with its submission.',
           budget_line_extraction: 'Manual reconciliation; commitments show as unmatched.',
           report_card_workbench:
             'The previous published card remains readable; no new card is published.',
@@ -2185,6 +2188,9 @@ export const enNG = {
   },
   intake: {
     heading: 'Assisted intake',
+    disabledHeading: 'Assisted intake is paused',
+    disabledBody:
+      'Assisted intake is not open just now. Ask the resident to register at the record home; nothing already recorded is lost.',
     wardLabel: 'Ward',
     organiserLabel: 'Organiser',
     wardUnknown: 'Your ward',

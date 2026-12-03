@@ -18,7 +18,7 @@ import type { FeatureFlagStateDeps } from './types.ts';
  * Whether one flag is on.
  *
  * @param deps - The flag store.
- * @param name - One of the seven flags `release.md` declares.
+ * @param name - One of the eight flags `release.md` declares.
  */
 export async function isFeatureFlagEnabled(
   deps: FeatureFlagStateDeps,

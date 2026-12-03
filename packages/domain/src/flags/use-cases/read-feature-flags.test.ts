@@ -25,7 +25,7 @@ const OPERATOR: IdentityCaller = {
 };
 
 describe('the flag panel read', () => {
-  it('lists the seven flags in release order, all off, each with its fallback', async () => {
+  it('lists the eight flags in release order, all off, each with its fallback', async () => {
     const fakes = featureFlagFakes();
     const result = await readFeatureFlags(OPERATOR, fakes.ports);
 
@@ -36,6 +36,7 @@ describe('the flag panel read', () => {
       'similar_submission_suggestions',
       'moderation_routing',
       'assisted_intake',
+      'evidence_attachments',
       'budget_line_extraction',
       'report_card_workbench',
       'session_reservations',
