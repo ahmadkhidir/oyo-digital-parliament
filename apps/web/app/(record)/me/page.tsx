@@ -41,6 +41,7 @@ import { getMyRecordRuntime, readWardName, resolveMyRecordSession } from './_lib
 import { readRecordEcho, recordEchoKey } from './_lib/echo';
 import { noticeForOutcome } from './_lib/outcome';
 import { formatRecordDate } from './_lib/dates';
+import { withSubmissionMedia } from './_lib/media';
 import {
   LATEST_SUBMISSIONS_HREF,
   SUBMISSION_PAGE_SIZE,
@@ -208,6 +209,8 @@ export default async function MyRecordPage({ searchParams }: MyRecordPageProps) 
   }
 
   const record = result.record;
+  // `C-032` `media`: each submission's own attachments, descriptions and scan state; no media served.
+  const submissionsWithMedia = await withSubmissionMedia(runtime.database.db, record.submissions);
   const wardName = await readWardName(record.member.wardId);
   const status = queryValue(query, 'st');
   const error = queryValue(query, 'e');
@@ -245,7 +248,8 @@ export default async function MyRecordPage({ searchParams }: MyRecordPageProps) 
 
       <SubmissionsPanel
         copy={copy}
-        submissions={record.submissions}
+        mediaIndicatorCopy={messages.mediaIndicator}
+        submissions={submissionsWithMedia}
         pagination={{
           olderHref: result.nextCursor === null ? null : olderSubmissionsHref(result.nextCursor),
           latestHref: cursor === null ? null : LATEST_SUBMISSIONS_HREF,
@@ -264,7 +268,7 @@ export default async function MyRecordPage({ searchParams }: MyRecordPageProps) 
         action={correctMyDetailsAction}
         languages={messages.footer.languages}
         consentCount={record.consents.length}
-        submissionCount={record.submissions.length}
+        submissionCount={submissionsWithMedia.length}
         backingCount={record.heldBackings.length}
         requestCount={record.dataRequests.length}
         heldItemCount={record.heldItems.length}

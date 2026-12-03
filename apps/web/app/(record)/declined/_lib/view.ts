@@ -15,6 +15,7 @@
  */
 import type { PublicLedgerPage, PublicLedgerEntry } from '@odp/domain';
 import type { StatusKey } from '@odp/ui';
+import { NO_MEDIA_INDICATOR, type MediaIndicator } from '../../../../lib/format/media-indicator';
 import { formatInstant, interpolate } from '../../../../lib/i18n/format';
 import type { LaunchLocale, Messages } from '../../../../messages';
 import { formatRecordDate } from '../../me/_lib/dates';
@@ -51,6 +52,8 @@ export interface LedgerEntryView {
   readonly decision: LedgerDecisionView | null;
   readonly legalNote: string | null;
   readonly legalNoteLabel: string;
+  /** `C-025` `media` indicator: kinds carried, never a path; `present:false` carries nothing. */
+  readonly media: MediaIndicator;
 }
 
 /** One figure above the rows. */
@@ -142,6 +145,17 @@ function decisionView(
   };
 }
 
+/**
+ * The `C-025` `media` indicator `readLedger` adds; a withheld entry carries none. A row without one
+ * carries none. `packages/domain` `PublicLedgerEntry` is not modified; the web layer passes it down.
+ */
+function readEntryMedia(entry: PublicLedgerEntry): MediaIndicator {
+  // A withheld entry carries `present:false` and no kinds; its media is private with the record.
+  if (entry.outcomeLabel === 'withheld') return NO_MEDIA_INDICATOR;
+  const media = (entry as PublicLedgerEntry & { readonly media?: MediaIndicator }).media;
+  return media ?? NO_MEDIA_INDICATOR;
+}
+
 /** One row, resolved. */
 export function entryView(
   messages: Messages,
@@ -172,6 +186,7 @@ export function entryView(
     decision: entry.decision === null ? null : decisionView(copy, locale, entry.decision),
     legalNote: entry.legalNote,
     legalNoteLabel: copy.entry.legalNoteLabel,
+    media: readEntryMedia(entry),
   };
 }
 

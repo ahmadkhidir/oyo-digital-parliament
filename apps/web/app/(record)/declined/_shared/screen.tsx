@@ -13,6 +13,7 @@
 import type { ReactNode } from 'react';
 import { Button, DecisionReasonBlock, Notice, StatusLabel, focusRingClasses } from '@odp/ui';
 import { interpolate } from '../../../../lib/i18n/format';
+import { MediaIndicatorBadge } from '../../../../lib/format/media-indicator';
 import type { Messages } from '../../../../messages';
 import type { LedgerFilters } from '../_lib/filters';
 import type { WardFilterChoices } from '../../commitments/_lib/runtime';
@@ -22,7 +23,13 @@ import type { LedgerEntryView, LedgerTotalView, LedgerView } from '../_lib/view'
 type LedgerCopy = Messages['ledger'];
 
 /** One ledger row. */
-function Entry({ entry }: { readonly entry: LedgerEntryView }): ReactNode {
+function Entry({
+  entry,
+  mediaIndicatorCopy,
+}: {
+  readonly entry: LedgerEntryView;
+  readonly mediaIndicatorCopy: Messages['mediaIndicator'];
+}): ReactNode {
   return (
     <li className="flex flex-col gap-sm border-b border-border py-lg last:border-b-0">
       <div className="flex flex-wrap items-center gap-sm">
@@ -33,6 +40,8 @@ function Entry({ entry }: { readonly entry: LedgerEntryView }): ReactNode {
           {entry.reference}
         </a>
         <StatusLabel statusKey={entry.outcomeKey} word={entry.outcomeWord} />
+        {/* `C-025` `media` indicator; a withheld entry carries none; no media served. */}
+        <MediaIndicatorBadge copy={mediaIndicatorCopy} indicator={entry.media} />
       </div>
       <div className="flex flex-col gap-xs">
         <p className="text-small text-text-secondary">{entry.wardLine}</p>
@@ -295,7 +304,11 @@ export function PublicLedgerScreen({
         <>
           <ul aria-label={view.entriesLabel} className="flex list-none flex-col gap-md p-0">
             {view.entries.map((entry) => (
-              <Entry key={entry.reference} entry={entry} />
+              <Entry
+                key={entry.reference}
+                entry={entry}
+                mediaIndicatorCopy={messages.mediaIndicator}
+              />
             ))}
           </ul>
           <Pager copy={copy} view={view} />
