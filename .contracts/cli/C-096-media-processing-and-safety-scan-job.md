@@ -1,6 +1,6 @@
 ---
 id: C-096
-status: frozen-revision-1
+status: frozen-revision-2
 surface: job
 entities: [Attachment, Submission]
 ---
@@ -17,20 +17,19 @@ entities: [Attachment, Submission]
 
 **Authority:** Turns one upload accepted by `C-094` into a publishable attachment or a terminal failure, and is the only pre-publication gate on media. `C-094` answers `201` with `processingState:"queued"` and hands the attachment here; this job owns the queue item, every transition the upload's state read reports, and the scan result that decides whether the attachment may publish. It never publishes a submission and never edits the text, description or position of an attachment.
 
-Processing runs before the scan. The item carries no media bytes: the job reads the upload's staged object through the Attachment's opaque `storageReference` and replaces it with the processed variants, and that reference never appears in a key, a URL, an event or a log. An image is decoded, reduced to a 2048-pixel longest edge, re-encoded and stripped of location, device and capture metadata, with a thumbnail derived from it; the original is never kept. A video is transcoded to 1280 pixels wide with a poster frame; its MP4 container, H.264 video and AAC audio were checked at upload, and the 30-second and 25 MB ceilings are enforced again here before a frame is written. On success the job writes the stored `contentType`, `byteSize`, `width`, `height`, `durationSeconds` for a video and the variant references that the state read reports. The scan then submits the processed bytes for malware and known illegal imagery matching under a bounded timeout. Only a `clean` answer makes the attachment publishable; a timeout, an unreachable scanner or an answer outside the declared classes is `unavailable`, never clean, and never a silent pass.
+Processing runs before the scan, and both run inside `processing`. The item carries no media bytes: the job reads the upload's staged object through the Attachment's opaque `storageReference` and replaces it with the processed variants, and that reference never appears in a key, a URL, an event or a log. An image is decoded, reduced to a 2048-pixel longest edge, re-encoded and stripped of location, device and capture metadata, with a thumbnail derived from it; the original is never kept. A video is transcoded to 1280 pixels wide with a poster frame; its MP4 container, H.264 video and AAC audio were checked at upload, and the 30-second and 25 MB ceilings are enforced again here before a frame is written. The processed bytes are then submitted for malware and known illegal imagery matching under a bounded timeout. Only a `clean` answer makes the attachment publishable; a timeout, an unreachable scanner or an answer outside the declared classes is `unavailable`, never clean, and never a silent pass. Only after the scan has answered does the job write the terminal `processed` row with the stored `contentType`, `byteSize`, `width`, `height`, `durationSeconds` for a video, the variant references that the state read reports, and the scan result; a scan that cannot complete fails the item from `processing` instead.
 
-The processing lifecycle is `queued -> processing -> processed | failed`, and the scan stage within it is `pending -> clean | held | unavailable`:
+The processing lifecycle is `queued -> processing -> processed | failed`. The scan runs only inside `processing`, and `clean` and `held` are the only scan states the job records on a `processed` row: `processed` + `scanState:"pending"` is not a waiting stage the lifecycle uses, and a `processed` row is never moved to `failed`. A scan that cannot complete fails the item from `processing` as `failed` with `failureCode:"SCAN_UNAVAILABLE"`.
 
 | `processingState` | `scanState` | Meaning | Publishable |
 |---|---|---|---|
 | `queued` | `pending` | Accepted and waiting for a worker; no bytes processed | No |
-| `processing` | `pending` | Claimed; the image is being re-encoded or the video transcoded | No |
-| `processed` | `pending` | Variants written; the scan is running | No |
+| `processing` | `pending` | Claimed; the image re-encodes or the video transcodes, and the processed bytes are scanned | No |
 | `processed` | `clean` | Terminal success; every variant is stored and matched nothing | Yes |
 | `processed` | `held` | Terminal; the scan matched and the whole parent is held from publication | No |
 | `failed` | `pending` | Terminal failure after the permitted attempts; `failureCode` states why and no variant is stored | No |
 
-`Attachment.scanState` is the entity enum `pending`, `clean` or `held`, so `unavailable` is a job-stage outcome rather than a stored scan state: it is recorded as `processingState:"failed"` with `failureCode:"SCAN_UNAVAILABLE"`, and the entity's `scanState` stays `pending`. `processingState` and `failureCode` are contract fields beside the entity, as `C-094` already reports them. A `failed` row carries no stored media, so the form offers a retry that uploads a fresh copy and discards the row.
+`Attachment.scanState` is the entity enum `pending`, `clean` or `held`, so `unavailable` is a job-stage outcome rather than a stored scan state: a scan that cannot complete is recorded as `processingState:"failed"` with `failureCode:"SCAN_UNAVAILABLE"`, and the entity's `scanState` stays `pending`. `processingState` and `failureCode` are contract fields beside the entity, as `C-094` already reports them. A `failed` row carries no stored media, so the form offers a retry that uploads a fresh copy and discards the row.
 
 A scan match holds the whole parent, not only the matching attachment. The job writes `scanState:"held"` and `submissionHeld:true` for the item, where `submissionHeld` reports the parent hold rather than only this attachment's scan state, and every attachment of that parent remains unpublishable as public: `C-014` and `C-058` refuse a parent whose attachment is still `pending` and create one whose attachment is `held` as `status:"withheld"` with a legal review, so the submission and all of its media stay private until the legal reviewer decides through `C-054`. A clean sibling never releases the hold, and a held or failed attachment never publishes. A clean result only makes the attachment publishable; publication remains the author's action through `C-014` or the organiser's through `C-058`. No person reviews the media before publication.
 
