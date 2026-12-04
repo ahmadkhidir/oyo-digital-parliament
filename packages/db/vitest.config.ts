@@ -14,8 +14,10 @@ export default defineConfig({
     // Creating and migrating a disposable database is real DDL work, not a wait on a clock.
     testTimeout: 120_000,
     hookTimeout: 180_000,
-    // Two workers keep the suite honest about isolation without eight simultaneous CREATE DATABASE
-    // and migration runs against one PostgreSQL server, which is slower than the work itself.
-    maxWorkers: 2,
+    // Each worker migrates one template and clones it per suite (`src/testing/database.ts`), so
+    // isolation no longer costs a migration replay. Four workers clone cheaply; the template is
+    // migrated once per process and removed by this suite's global teardown.
+    maxWorkers: 4,
+    globalSetup: ['./test/global-setup.ts'],
   },
 });
