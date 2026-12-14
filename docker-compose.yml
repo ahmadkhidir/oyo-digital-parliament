@@ -69,7 +69,7 @@ services:
   object-storage:
     # VersityGW serves the S3 API over a POSIX directory: a private bucket, SigV4 authentication and
     # short-lived presigned reads, which is what `C-036` requires. No web console, no public bucket.
-    image: versity/versitygw:v1.11.0
+    image: versity/versitygw:v1.12.0
     command: ['--port', ':7070', 'posix', '/data']
     environment:
       ROOT_ACCESS_KEY: '${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is not set; run node scripts/dev/services.mjs up}'
@@ -93,7 +93,7 @@ services:
     # profile so `up --wait` never waits on a container that exits by design. It talks to the service
     # by its in-network name; the host endpoint in `.env` would be wrong from inside the network.
     # Creating the bucket twice is harmless: the script checks with `head-bucket` first.
-    image: amazon/aws-cli:2.40.3
+    image: amazon/aws-cli:2.43.7
     profiles: ['init']
     depends_on:
       object-storage:
